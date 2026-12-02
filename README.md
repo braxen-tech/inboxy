@@ -1,36 +1,202 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Inboxy
 
-## Getting Started
+Atendimento com IA para pequenos negócios brasileiros (pet shop, clínica, salão, consultório).
+Um agente de IA responde no WhatsApp, no Telegram e no chat do site, tira dúvidas pela base de conhecimento,
+agenda, cobra por Pix, boleto ou cartão e passa para um humano quando precisa. Tudo cai num Inbox único,
+e cada pessoa que conversou vira um lead organizado pela IA.
 
-First, run the development server:
+Produção: https://inboxy.braxentech.com · Operação do dia a dia: [`docs/runbook.md`](docs/runbook.md)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## Funcionalidades e por que existem
+
+### 1. Canais de atendimento
+| Canal | Como funciona | Por quê |
+|---|---|---|
+| **WhatsApp (Cloud API da Meta)** | Webhook em `/api/webhooks/channel/...`; credenciais por empresa em `channel_connections`, criptografadas. | É onde o cliente brasileiro está. Usamos a API oficial (não Evolution/Baileys) para não ter número banido. |
+| **Telegram** | Bot por empresa; mesmo pipeline. | Canal grátis e sem janela de 24h. Bom para testar e para nichos. |
+| **Chat no site** | A empresa cola `<script src=".../widget.js" data-key="pk_...">`. O widget roda num iframe e conversa com `/api/widget/*` por polling. | Captura o visitante que não chamaria no WhatsApp. O visitante vira contato `web:<sessão>`. |
+
+Os três seguem a mesma porta, `MessagingChannel`. Um canal novo é só um adaptador, e a IA, o Inbox e a cobrança ficam iguais.
+
+### 2. Agente de IA
+- **Instruções e tom** definidos pela empresa (Agente de IA → Comportamento).
+- **Base de conhecimento:** texto livre e documentos (PDF, DOCX). Os documentos são quebrados em trechos,
+  transformados em vetores (Voyage AI) e consultados pela ferramenta `lookup_knowledge` (RAG).
+  *Por quê:* a IA só responde o que está na base e não inventa preço nem política.
+- **Ferramentas** que a IA chama sozinha:
+  - agendar (`check_calendar_availability`, `book_calendar_appointment`);
+  - cobrar (`list_billable_services`, `create_payment_link`, `check_payment_status`);
+  - passar para humano (`transfer_to_human`);
+  - follow-up (`schedule_followup`);
+  - salvar e-mail e consentimento (`save_contact_email`, `record_marketing_consent`).
+- **Contexto longo:** janela de histórico e cache de prompt da Anthropic, para baixar custo e latência.
+- **IA própria (BYOK):** a empresa pode colar a chave da OpenAI ou da Anthropic (Integrações) e escolher o modelo.
+  O consumo vai para a conta dela. Sem chave, usamos a nossa (Anthropic). Ver `src/lib/ai-models.ts`.
+- **Processamento assíncrono (Inngest):** o webhook só grava a mensagem e emite `message.received`, e um job roda a IA.
+  *Por quê:* o WhatsApp exige resposta rápida ao webhook, e o job tenta de novo em caso de falha, com trava por conversa
+  (sem respostas duplicadas). Se tudo falhar, a conversa vai para a fila humana com uma nota. O cliente nunca fica sem resposta.
+
+### 3. Inbox e handoff IA ↔ humano
+- Inbox único com abas (fila, minhas, IA, encerradas), chip do canal e prévia.
+- **Assumir / devolver para IA:** quando um humano assume, a IA para de responder naquela conversa.
+- **Nota interna:** visível só para a equipe e nunca enviada ao cliente.
+- **Cobrar:** o atendente gera um link de pagamento a partir da tabela de serviços.
+- **Janela de 24h do WhatsApp** respeitada no envio.
+
+### 4. Agendamento (Cal.com)
+A empresa conecta a própria conta do Cal.com. A IA consulta horários livres, pede nome e e-mail e agenda.
+*Por quê:* o Cal.com já resolve agenda, lembretes e remarcação, e não reinventamos calendário.
+
+### 5. Cobrança pelo chat (provedores plugáveis, Asaas primeiro)
+- **Conexão:** a empresa ativa pagamentos em Integrações, o que cria uma subconta Asaas com webhook próprio.
+- **Serviços e preços:** a empresa cadastra a **tabela de serviços** com preço fixo. A IA escolhe o item e o servidor calcula o total, então **a IA nunca inventa valor**.
+- **Regras de pagamento:** texto livre ("cobre antes de agendar") que entra no prompt com prioridade.
+- **Confirmação:** o webhook confirma o pagamento.
+  - Se a conversa está com a IA, ela continua ("[PAGAMENTO CONFIRMADO]").
+  - Se está com um humano, ele recebe uma nota interna.
+- **Split:** percentual da plataforma (`PLATFORM_FEE_PERCENT` ou `organizations.platform_fee_percent`) é enviado no split do Asaas.
+- **Provedores novos** (Pagar.me, Stripe, Abacate Pay): é só um adaptador `PaymentProvider` novo.
+
+### 6. Leads
+- Tela **Leads** com status, interesses, último contato, total pago e e-mail, filtros e exportação CSV (admin).
+- **Status por fatos:** cobrança aberta → *aguardando pagamento*; pagou ou agendou → *cliente*, que nunca é rebaixado;
+  cobrança vencida → *perdido*.
+- **Classificação pela IA:** 30 min depois da última mensagem (job `classify-lead`, com debounce), um modelo barato
+  preenche status (*novo*, *interessado* ou *perdido*), interesses e um resumo de uma frase.
+- **E-mail e consentimento (LGPD):** a IA salva o e-mail e, depois de agendar ou pagar, pergunta **uma vez** se o cliente
+  quer novidades. Só um "sim" claro grava o consentimento.
+- *Por quê:* é a base das campanhas por e-mail (próxima etapa, em [`docs/plans/leads-e-campanhas.md`](docs/plans/leads-e-campanhas.md)).
+
+### 7. Follow-up automático
+Cron Inngest a cada 15 min. Ele retoma conversas paradas com uma mensagem gerada pela IA, dentro da janela de 24h do WhatsApp.
+
+### 8. Empresas, equipe e acesso
+- **Acesso por convite** (sem cadastro aberto), com papéis *admin* e *agente*.
+- **Módulos por empresa:** `atendimento` (tudo acima) e `criador` (loja, cursos e mentorias para influenciadores:
+  catálogo, produtos digitais, cursos com vídeo Mux, aulas ao vivo LiveKit, clientes e broadcasts por e-mail).
+- **Master admin** (`/admin`, e-mails em `PLATFORM_ADMIN_EMAILS`): cria empresas, liga módulos e vê pagamentos.
+
+### 9. Assinatura do Inboxy (como cobramos os clientes)
+- **Planos** em `src/lib/plans.ts`: Free, Starter, Professional e Business, com cota mensal de **mensagens da IA**.
+  Ao estourar a cota, a conversa vai para humano e a empresa recebe aviso.
+- **Checkout** pela Stripe (Price IDs nas variáveis `STRIPE_PRICE_ID_*`).
+- **Modo piloto** (`INBOXY_PILOT_MODE=true`): todos usam o plano Business de graça.
+
+---
+
+## Arquitetura em 1 minuto
+- **Next.js 16** (App Router, Server Actions) + **MUI v9** no painel, hospedado na **Vercel**.
+- **Supabase** (Postgres + Auth + Storage). Migrações em `supabase/migrations/`, numeradas e só aditivas.
+- **Portas e adaptadores** (`src/domain/ports` → `src/infrastructure/adapters`): canal, IA, calendário, pagamentos,
+  embeddings e segredos. Trocar fornecedor = trocar adaptador ([ADR-001](docs/adr/001-ports-and-adapters.md)).
+- **Inngest** para tudo que é assíncrono ([ADR-003](docs/adr/003-inngest-over-sync.md)): `process-incoming-message`,
+  `ingest-kb-document`, `followup-dispatch` e `classify-lead`.
+- **Segredos de terceiros** (tokens da Meta, Cal.com, Asaas, chave de IA da empresa) ficam criptografados com AES-GCM
+  (`ENCRYPTION_KEY`) e nunca voltam para o navegador.
+
+```
+WhatsApp / Telegram / Site ──► webhook / API pública ──► grava mensagem ──► Inngest
+                                                                         │
+                                  ┌──────────────────────────────────────┘
+                                  ▼
+                       IA (Claude ou chave da empresa) + ferramentas
+                       (KB/Voyage · Cal.com · Asaas · handoff · follow-up · leads)
+                                  │
+                                  ▼
+                       resposta pelo mesmo canal ──► Inbox / Leads
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## O que precisa estar funcionando em produção
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Serviços externos
+| Serviço | Para quê | Se cair ou faltar |
+|---|---|---|
+| **Supabase** | Banco, login, arquivos da base de conhecimento | Tudo para. |
+| **Vercel** | Hospeda o app, os webhooks e a API do widget | Tudo para. |
+| **Inngest** | Roda a IA, a ingestão de documentos, o follow-up e a classificação de leads | Mensagens chegam e ficam sem resposta. **Crítico.** O app precisa estar sincronizado no painel do Inngest a cada deploy (a integração da Vercel faz isso). |
+| **Anthropic** | Modelo da IA (quando a empresa não usa chave própria) | A IA falha e as conversas vão para a fila humana. |
+| **Voyage AI** | Embeddings dos documentos da base de conhecimento (upload e busca) | Upload de documentos trava em *processing* e o `lookup_knowledge` não acha nada. O texto livre continua funcionando. |
+| **Meta (WhatsApp Cloud API)** | Receber e enviar WhatsApp | Canal WhatsApp para. App Meta e webhook verificados ([ADR-005](docs/adr/005-meta-developer-app-setup.md)). |
+| **Telegram Bot API** | Canal Telegram | Canal Telegram para. |
+| **Cal.com** | Agenda da empresa | A IA não agenda e oferece o link de agendamento ou o humano. |
+| **Asaas** | Subcontas, links de pagamento, split e webhooks | Cobrança pelo chat para. Hoje aponta para o **sandbox** (`ASAAS_API_BASE_URL`) até a homologação. |
+| **Stripe** | Assinatura do Inboxy (planos) e loja do módulo Criador | Sem checkout de plano novo. |
+| **Resend** | E-mails: convites, redefinição de senha, avisos de cota e broadcasts | Convites e avisos não saem. O código só registra um aviso no log. Domínio de envio já verificado. |
+| **PostHog** | Analytics e traces da IA | Nada quebra; perde-se visibilidade. |
+| **Sentry** | Erros | Nada quebra; perde-se visibilidade. |
+| **Mux / LiveKit** | Vídeo de cursos e aulas ao vivo (módulo Criador) | Só o módulo Criador é afetado. |
 
-## Learn More
+### Variáveis de ambiente (Vercel → Production)
+Modelo completo em [`.env.example`](.env.example). Obrigatórias para o atendimento funcionar:
 
-To learn more about Next.js, take a look at the following resources:
+| Variável | Para quê |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase |
+| `NEXT_PUBLIC_APP_URL` | Links de e-mail, webhooks e o script do widget (`https://inboxy.braxentech.com`) |
+| `ENCRYPTION_KEY` | 64 caracteres hex. Criptografa credenciais. **Nunca trocar sem migrar os dados.** |
+| `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | Fila de jobs |
+| `ANTHROPIC_API_KEY` | IA da plataforma |
+| `VOYAGE_API_KEY` | RAG dos documentos |
+| `META_APP_ID`, `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`, `NEXT_PUBLIC_META_*` | WhatsApp (cadastro incorporado e webhook) |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | E-mails |
+| `PLATFORM_ADMIN_EMAILS` | Quem acessa `/admin` |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Por funcionalidade:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Variável | Funcionalidade |
+|---|---|
+| `ASAAS_API_KEY`, `ASAAS_API_BASE_URL`, `ASAAS_PLATFORM_WALLET_ID` | Cobrança pelo chat e split |
+| `PLATFORM_FEE_PERCENT` | % da plataforma em cada cobrança. **Ainda não definida em produção**: hoje o split sai 0%. |
+| `ASAAS_BILLING_WEBHOOK_SECRET` | Webhook de cobrança da assinatura via Asaas |
+| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_*`, `STRIPE_PLATFORM_FEE_PERCENT` | Planos do Inboxy e loja do Criador |
+| `CAL_COM_API_BASE_URL` | Opcional (padrão `https://api.cal.com`) |
+| `INBOXY_PILOT_MODE` | Piloto gratuito |
+| `NEXT_PUBLIC_POSTHOG_*`, `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID`, `SENTRY_DSN` | Observabilidade |
+| `MUX_*`, `LIVEKIT_*` | Módulo Criador (vídeo) |
+| `DEPLOYMENT_ENV`, `NEXT_PUBLIC_DEPLOYMENT_ENV` | Rótulo do ambiente nos logs |
+| `RESEND_WEBHOOK_SECRET`, `UNSUBSCRIBE_SIGNING_SECRET` | **Futuras:** campanhas por e-mail (etapa 2 de Leads) |
 
-## Deploy on Vercel
+### Checklist depois de cada deploy
+1. Migrações novas aplicadas no Supabase de produção **antes** do push.
+2. `GET /api/health` devolve `healthy`.
+3. Inngest: o app aparece sincronizado com todas as funções (incluindo `classify-lead`).
+4. Mandar uma mensagem de teste (Telegram ou chat do site) e ver a resposta da IA e a conversa no Inbox.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Rodar localmente
+
+```bash
+cp .env.example .env.local   # preencha as chaves
+npm install
+npm run dev:inngest          # Next.js com Inngest em modo dev (terminal 1)
+npm run inngest:dev          # painel local do Inngest (terminal 2)
+```
+
+Testes e checagens:
+
+```bash
+npx vitest run
+npx tsc --noEmit
+npx next build
+```
+
+Ambiente de staging: Supabase separado (`cwlgroaygsiaumnfaqrn`, hoje pausado) e branch `staging`. Ver o runbook.
+
+## Mapa do código
+| Pasta | Conteúdo |
+|---|---|
+| `src/app/(dashboard)/[orgSlug]/` | Telas do painel: inbox, leads, agent, integrations, team, billing, payments… |
+| `src/app/api/` | Webhooks (canais, Asaas, Stripe), API pública do widget, Inngest, health |
+| `src/app/widget/`, `public/widget.js` | Chat no site |
+| `src/application/` | Casos de uso e serviços (processar mensagem, cobrança, leads, inbox…) |
+| `src/domain/` | Entidades e portas (interfaces) |
+| `src/infrastructure/` | Adaptadores (Meta, Telegram, web, Claude/OpenAI, Cal.com, Asaas, Voyage), ferramentas da IA e repositórios |
+| `src/inngest/functions/` | Jobs assíncronos |
+| `src/lib/` | Regras puras e utilitários (planos, modelos de IA, leads, CSV…) |
+| `supabase/migrations/` | Esquema do banco |
+| `docs/` | Runbook, ADRs e planos de funcionalidades |
