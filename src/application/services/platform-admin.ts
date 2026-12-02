@@ -146,6 +146,8 @@ export async function inviteCompany(
   await db
     .from("organization_members")
     .upsert({ organization_id: org.id, user_id: owner.id, role: "admin" }, { onConflict: "organization_id,user_id" });
+  // Keep the legacy profile row pointing at the company (used by creator/billing code paths).
+  await db.from("users").update({ organization_id: org.id }).eq("id", owner.id).is("organization_id", null);
 
   const invite = await createInvite(db, { orgId: org.id as string, email, role: "admin", invitedBy: input.invitedBy });
   if (!invite.ok) return { ok: false, error: invite.error };

@@ -4,6 +4,7 @@ import { MuiProvider } from "@/components/mui-provider";
 import { PostHogIdentify } from "@/components/posthog-identify";
 import { isPilotMode } from "@/lib/billing-setup";
 import { getOrgAccess } from "@/lib/authz-server";
+import { isPlatformAdminEmail } from "@/lib/authz";
 import { countUnassignedConversations } from "@/application/services/inbox";
 import { SuspendedNotice } from "@/components/dashboard/suspended-notice";
 
@@ -51,6 +52,7 @@ export default async function DashboardLayout({ children, params }: LayoutProps)
           billingEnabled={!isPilotMode()}
           modules={org.modules}
           unassignedCount={unassignedCount}
+          isPlatformAdmin={isPlatformAdminEmail(user.email)}
         >
           {children}
         </DashboardShell>

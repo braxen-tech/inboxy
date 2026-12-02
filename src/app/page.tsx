@@ -46,6 +46,9 @@ export default async function HomePage() {
     return <NoCompany email={user.email} />;
   }
 
+  // Braxen staff always land on the platform admin (they can still open a company they belong to).
+  if (isPlatformAdminEmail(user.email)) redirect("/admin");
+
   let orgs = await listUserOrgs(user.id);
 
   if (orgs.length === 0 && publicSignupEnabled()) {
@@ -54,7 +57,6 @@ export default async function HomePage() {
   }
 
   if (orgs.length === 0) {
-    if (isPlatformAdminEmail(user.email)) redirect("/admin");
     return <NoCompany email={user.email} />;
   }
 
