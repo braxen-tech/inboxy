@@ -6,8 +6,6 @@ import { Ok, Err } from "@/domain/errors";
 import { logger } from "@/lib/logger";
 import { logAgentToolCall } from "@/lib/operational-telemetry";
 import { buildHandoffSystemInstructions } from "@/lib/handoff";
-import { buildConversationLabelSystemInstructions } from "@/lib/conversation-labels";
-import { buildChatwootContactSystemInstructions } from "@/lib/chatwoot-contact";
 import { resolveAgentModel } from "@/lib/agent-models";
 import { wrapAgentModelForPostHog } from "@/lib/agent-telemetry";
 
@@ -17,7 +15,7 @@ const MAX_STEPS_WITH_TOOLS = 10;
 
 export class ClaudeAdapter implements AgentRunner {
   async run(params: AgentRunParams): Promise<Result<AgentOutput, AgentError>> {
-    const { systemPrompt, knowledgeBase, history, tools, toolContext, model, language, availableLabels, availableAgents } =
+    const { systemPrompt, knowledgeBase, history, tools, toolContext, model, language, availableAgents } =
       params;
     const resolvedModel = resolveAgentModel(model);
 
@@ -38,12 +36,16 @@ export class ClaudeAdapter implements AgentRunner {
       minute: "2-digit",
     });
 
-    const systemParts = [
-      systemPrompt,
-      "",
+    // Date/time changes every minute: it goes in a separate system block AFTER the cached one,
+    // otherwise the prompt cache (prompt + knowledge base) would miss on almost every reply.
+    const dateTimeBlock = [
       `## Data e hora atual`,
       `Hoje é ${currentDateStr}, ${currentTimeStr} (fuso ${toolContext.calendar?.timezone ?? "America/Sao_Paulo"}).`,
       `Use sempre esta data como referência para interpretar "hoje", "amanhã", "semana que vem", etc.`,
+    ].join("\n");
+
+    const systemParts = [
+      systemPrompt,
       "",
       `## Base de Conhecimento`,
       knowledgeBase,
@@ -71,28 +73,10 @@ export class ClaudeAdapter implements AgentRunner {
       }
     }
 
-    if (toolContext.chatwoot) {
+    if (tools.some((t) => t.name === "transfer_to_human")) {
       systemParts.push("");
       systemParts.push(`## Transferência para atendente humano`);
       for (const line of buildHandoffSystemInstructions(availableAgents ?? [])) {
-        systemParts.push(line);
-      }
-    }
-
-    const hasConversationLabels = tools.some((t) => t.name === "manage_conversation_labels");
-    if (toolContext.chatwoot && hasConversationLabels) {
-      systemParts.push("");
-      systemParts.push(`## Labels de conversa (Chatwoot)`);
-      for (const line of buildConversationLabelSystemInstructions(availableLabels ?? [])) {
-        systemParts.push(line);
-      }
-    }
-
-    const hasContactSync = tools.some((t) => t.name === "update_chatwoot_contact");
-    if (toolContext.chatwoot && hasContactSync) {
-      systemParts.push("");
-      systemParts.push(`## CRM / Contato (Chatwoot)`);
-      for (const line of buildChatwootContactSystemInstructions(availableLabels ?? [])) {
         systemParts.push(line);
       }
     }
@@ -134,15 +118,24 @@ export class ClaudeAdapter implements AgentRunner {
 
     const systemContent = systemParts.join("\n");
 
+    // Cache breakpoint on the LAST message: the next reply reuses the whole conversation so far
+    // (tools → system → messages prefix). The history window is size-bounded upstream.
     const messages = history.map((msg, i) => ({
       role: msg.direction === "inbound" ? "user" as const : "assistant" as const,
       content: msg.content,
-      ...(i < 3 ? {
+      ...(i === history.length - 1 ? {
         providerOptions: {
           anthropic: { cacheControl: { type: "ephemeral" } },
         },
       } : {}),
     }));
+
+    const cachedSystem = {
+      role: "system" as const,
+      content: systemContent,
+      providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
+    };
+    const dateTimeSystem = { role: "system" as const, content: dateTimeBlock };
 
     const aiTools: ToolSet = {};
     for (const t of tools) {
@@ -182,13 +175,7 @@ export class ClaudeAdapter implements AgentRunner {
       const result = await Promise.race([
         generateText({
           model: tracedModel,
-          system: {
-            role: "system" as const,
-            content: systemContent,
-            providerOptions: {
-              anthropic: { cacheControl: { type: "ephemeral" } },
-            },
-          },
+          system: [cachedSystem, dateTimeSystem],
           messages,
           ...(hasTools ? { tools: aiTools, stopWhen: stepCountIs(MAX_STEPS_WITH_TOOLS) } : {}),
           maxOutputTokens: 1024,
@@ -222,18 +209,18 @@ export class ClaudeAdapter implements AgentRunner {
         const fallback = await Promise.race([
           generateText({
             model: tracedModel,
-            system: {
-              role: "system" as const,
-              content: [
-                systemContent,
-                "",
-                "## Resposta final obrigatória",
-                "As ferramentas não estão mais disponíveis. Responda agora ao cliente com um resumo claro do resultado das ações já executadas. Não tente chamar outras ferramentas.",
-              ].join("\n"),
-              providerOptions: {
-                anthropic: { cacheControl: { type: "ephemeral" } },
+            system: [
+              cachedSystem,
+              {
+                role: "system" as const,
+                content: [
+                  dateTimeBlock,
+                  "",
+                  "## Resposta final obrigatória",
+                  "As ferramentas não estão mais disponíveis. Responda agora ao cliente com um resumo claro do resultado das ações já executadas. Não tente chamar outras ferramentas.",
+                ].join("\n"),
               },
-            },
+            ],
             messages: [...messages, ...result.response.messages],
             maxOutputTokens: 1024,
           }),

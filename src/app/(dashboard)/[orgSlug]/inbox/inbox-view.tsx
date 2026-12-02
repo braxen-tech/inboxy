@@ -1,0 +1,512 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import Alert from "@mui/material/Alert";
+import Avatar from "@mui/material/Avatar";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
+import Divider from "@mui/material/Divider";
+import IconButton from "@mui/material/IconButton";
+import InputAdornment from "@mui/material/InputAdornment";
+import List from "@mui/material/List";
+import ListItemButton from "@mui/material/ListItemButton";
+import MenuItem from "@mui/material/MenuItem";
+import Paper from "@mui/material/Paper";
+import Stack from "@mui/material/Stack";
+import Tab from "@mui/material/Tab";
+import Tabs from "@mui/material/Tabs";
+import TextField from "@mui/material/TextField";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
+import Tooltip from "@mui/material/Tooltip";
+import Typography from "@mui/material/Typography";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import { ArrowLeft, Bot, CheckCircle2, Hand, RotateCcw, Search, Send, StickyNote } from "lucide-react";
+import type { ConversationThread, InboxListItem, InboxTab, ThreadMessage } from "@/application/services/inbox";
+import {
+  assignConversationAction,
+  conversationAction,
+  getThreadAction,
+  listConversationsAction,
+  sendReplyAction,
+} from "./actions";
+
+const POLL_MS = 5000;
+const WINDOW_MS = 24 * 60 * 60 * 1000;
+
+const TAB_LABEL: Record<InboxTab, string> = {
+  mine: "Minhas",
+  unassigned: "Não atribuídas",
+  ai: "Com a IA",
+  all: "Todas",
+  resolved: "Resolvidas",
+};
+
+const STATUS_CHIP: Record<string, { label: string; color: "default" | "primary" | "success" | "warning" }> = {
+  pending: { label: "IA atendendo", color: "primary" },
+  open: { label: "Humano", color: "warning" },
+  closed: { label: "Resolvida", color: "success" },
+};
+
+const CHANNEL_LABEL: Record<string, string> = { whatsapp_cloud: "WhatsApp", telegram: "Telegram" };
+
+type Member = { id: string; name: string };
+
+function timeLabel(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const today = new Date();
+  return d.toDateString() === today.toDateString()
+    ? d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+}
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join("") || "?";
+}
+
+export function InboxView(props: {
+  orgSlug: string;
+  role: "admin" | "agent";
+  currentUserId: string;
+  tabs: InboxTab[];
+  initialTab: InboxTab;
+  initialItems: InboxListItem[];
+  initialConversationId: string | null;
+  members: Member[];
+}) {
+  const { orgSlug, role, currentUserId, tabs, members } = props;
+  const router = useRouter();
+  const isDesktop = useMediaQuery((t) => t.breakpoints.up("md"));
+  const [tab, setTab] = useState<InboxTab>(props.initialTab);
+  const [items, setItems] = useState(props.initialItems);
+  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(props.initialConversationId);
+
+  const refreshList = useCallback(async () => {
+    const res = await listConversationsAction(orgSlug, tab, search);
+    if ("items" in res) setItems(res.items);
+  }, [orgSlug, tab, search]);
+
+  useEffect(() => {
+    const first = setTimeout(() => void refreshList(), 0);
+    const id = setInterval(() => void refreshList(), POLL_MS);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, [refreshList]);
+
+  // Keep tab / open conversation in the URL (shareable, survives refresh) without a navigation.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", tab);
+    if (selectedId) url.searchParams.set("c", selectedId);
+    else url.searchParams.delete("c");
+    window.history.replaceState(null, "", url);
+  }, [tab, selectedId]);
+
+  const memberName = useCallback(
+    (id: string | null) => (id ? (id === currentUserId ? "você" : members.find((m) => m.id === id)?.name ?? "—") : null),
+    [members, currentUserId],
+  );
+
+  const showList = isDesktop || !selectedId;
+  const showThread = isDesktop || !!selectedId;
+
+  return (
+    <Box sx={{ display: "flex", height: "100%", minHeight: 0, bgcolor: "background.default" }}>
+      {showList && (
+        <Paper
+          square
+          variant="outlined"
+          sx={{ width: { xs: "100%", md: 360 }, flexShrink: 0, display: "flex", flexDirection: "column", borderTop: 0, borderBottom: 0, borderLeft: 0 }}
+        >
+          <Box sx={{ px: 2, pt: 2, pb: 1 }}>
+            <Typography variant="h6">Inbox</Typography>
+            <TextField
+              size="small"
+              fullWidth
+              placeholder="Buscar por nome ou telefone"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              sx={{ mt: 1 }}
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Search size={16} />
+                    </InputAdornment>
+                  ),
+                },
+              }}
+            />
+          </Box>
+          <Tabs
+            value={tab}
+            onChange={(_, v: InboxTab) => {
+              setTab(v);
+              setSelectedId(null);
+            }}
+            variant="scrollable"
+            scrollButtons="auto"
+            sx={{ px: 1, minHeight: 40, "& .MuiTab-root": { minHeight: 40, px: 1.5 } }}
+          >
+            {tabs.map((t) => (
+              <Tab key={t} value={t} label={TAB_LABEL[t]} />
+            ))}
+          </Tabs>
+          <Divider />
+          <List disablePadding sx={{ flex: 1, overflowY: "auto" }}>
+            {items.length === 0 && (
+              <Typography color="text.secondary" sx={{ p: 3, textAlign: "center", fontSize: 14 }}>
+                {tab === "unassigned"
+                  ? "Nenhuma conversa esperando atendimento humano."
+                  : tab === "mine"
+                    ? "Você não tem conversas atribuídas."
+                    : "Nenhuma conversa aqui."}
+              </Typography>
+            )}
+            {items.map((it) => (
+              <ListItemButton
+                key={it.id}
+                selected={it.id === selectedId}
+                onClick={() => setSelectedId(it.id)}
+                sx={{ alignItems: "flex-start", gap: 1.5, py: 1.5, borderBottom: 1, borderColor: "divider" }}
+              >
+                <Avatar sx={{ width: 36, height: 36, fontSize: 14, bgcolor: "primary.main" }}>{initials(it.contactName)}</Avatar>
+                <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Box sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
+                    <Typography noWrap sx={{ fontWeight: 600, flex: 1, fontSize: 14 }}>
+                      {it.contactName}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {timeLabel(it.lastMessageAt)}
+                    </Typography>
+                  </Box>
+                  <Typography noWrap variant="body2" color="text.secondary" sx={{ fontWeight: it.previewFromCustomer ? 600 : 400 }}>
+                    {it.preview || "—"}
+                  </Typography>
+                  <Stack direction="row" spacing={0.5} sx={{ mt: 0.5 }}>
+                    {it.channel && <Chip size="small" variant="outlined" label={CHANNEL_LABEL[it.channel] ?? it.channel} sx={{ height: 20, fontSize: 11 }} />}
+                    {tab === "all" && STATUS_CHIP[it.status] && (
+                      <Chip size="small" color={STATUS_CHIP[it.status]!.color} label={STATUS_CHIP[it.status]!.label} sx={{ height: 20, fontSize: 11 }} />
+                    )}
+                    {it.assignedTo && tab !== "mine" && (
+                      <Chip size="small" label={memberName(it.assignedTo)} sx={{ height: 20, fontSize: 11 }} />
+                    )}
+                  </Stack>
+                </Box>
+              </ListItemButton>
+            ))}
+          </List>
+        </Paper>
+      )}
+
+      {showThread && (
+        <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+          {selectedId ? (
+            <ThreadPane
+              key={selectedId}
+              orgSlug={orgSlug}
+              role={role}
+              currentUserId={currentUserId}
+              conversationId={selectedId}
+              members={members}
+              memberName={memberName}
+              onBack={isDesktop ? undefined : () => setSelectedId(null)}
+              onChanged={() => {
+                void refreshList();
+                router.refresh(); // sidebar badge
+              }}
+              onGone={() => setSelectedId(null)}
+            />
+          ) : (
+            <Box sx={{ flex: 1, display: "grid", placeItems: "center", color: "text.secondary", p: 4, textAlign: "center" }}>
+              <Typography>Selecione uma conversa para ver as mensagens.</Typography>
+            </Box>
+          )}
+        </Box>
+      )}
+    </Box>
+  );
+}
+
+function ThreadPane(props: {
+  orgSlug: string;
+  role: "admin" | "agent";
+  currentUserId: string;
+  conversationId: string;
+  members: Member[];
+  memberName: (id: string | null) => string | null;
+  onBack?: () => void;
+  onChanged: () => void;
+  onGone: () => void;
+}) {
+  const { orgSlug, role, currentUserId, conversationId, members, memberName, onBack, onChanged, onGone } = props;
+  const [thread, setThread] = useState<ConversationThread | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [mode, setMode] = useState<"reply" | "note">("reply");
+  const [pending, start] = useTransition();
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const lastCount = useRef(0);
+  // Parent callbacks change identity every render; keep the latest without restarting the poll.
+  const onGoneRef = useRef(onGone);
+  useEffect(() => {
+    onGoneRef.current = onGone;
+  }, [onGone]);
+
+  // "Now" for the WhatsApp 24h window, refreshed on every poll (no Date.now() during render).
+  const [now, setNow] = useState(() => Date.now());
+
+  const load = useCallback(async () => {
+    const res = await getThreadAction(orgSlug, conversationId);
+    setNow(Date.now());
+    if ("thread" in res) setThread(res.thread);
+    else onGoneRef.current();
+  }, [orgSlug, conversationId]);
+
+  useEffect(() => {
+    const first = setTimeout(() => void load(), 0);
+    const id = setInterval(() => void load(), POLL_MS);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, [load]);
+
+  useEffect(() => {
+    const count = thread?.messages.length ?? 0;
+    if (count !== lastCount.current) {
+      lastCount.current = count;
+      bottomRef.current?.scrollIntoView({ block: "end" });
+    }
+  }, [thread?.messages.length]);
+
+  if (!thread) {
+    return <Box sx={{ p: 4, color: "text.secondary" }}>Carregando…</Box>;
+  }
+
+  const mine = thread.assignedTo === currentUserId;
+  const windowClosed =
+    thread.channel === "whatsapp_cloud" &&
+    (!thread.lastInboundAt || now - new Date(thread.lastInboundAt).getTime() > WINDOW_MS);
+  const canReply = thread.status !== "closed" && (role === "admin" || mine || thread.assignedTo === null);
+
+  function act(fn: () => Promise<{ error?: string } | { success: true }>, after?: () => void) {
+    setError(null);
+    start(async () => {
+      const res = await fn();
+      if ("error" in res && res.error) setError(res.error);
+      else {
+        after?.();
+        await load();
+        onChanged();
+      }
+    });
+  }
+
+  const status = STATUS_CHIP[thread.status];
+
+  return (
+    <>
+      <Paper square variant="outlined" sx={{ px: 2, py: 1.5, borderTop: 0, borderLeft: 0, borderRight: 0 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
+          {onBack && (
+            <IconButton aria-label="Voltar para a lista" onClick={onBack} edge="start">
+              <ArrowLeft size={18} />
+            </IconButton>
+          )}
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Typography noWrap sx={{ fontWeight: 700 }}>
+              {thread.contactName}
+            </Typography>
+            <Typography noWrap variant="body2" color="text.secondary">
+              {[CHANNEL_LABEL[thread.channel ?? ""] ?? thread.channel, thread.contactPhone].filter(Boolean).join(" · ")}
+              {thread.assignedTo && ` · com ${memberName(thread.assignedTo)}`}
+            </Typography>
+          </Box>
+          {status && <Chip size="small" color={status.color} label={status.label} />}
+        </Box>
+
+        <Stack direction="row" spacing={1} sx={{ mt: 1.5, flexWrap: "wrap", rowGap: 1 }}>
+          {thread.status !== "closed" && !mine && (role === "admin" || thread.assignedTo === null) && (
+            <Button size="small" variant="contained" color="secondary" startIcon={<Hand size={14} />} disabled={pending}
+              onClick={() => act(() => conversationAction(orgSlug, conversationId, "claim"))}>
+              Assumir
+            </Button>
+          )}
+          {role === "admin" && thread.status !== "closed" && (
+            <TextField
+              select
+              size="small"
+              label="Atribuir a"
+              value={thread.assignedTo ?? ""}
+              disabled={pending}
+              sx={{ minWidth: 180 }}
+              onChange={(e) => act(() => assignConversationAction(orgSlug, conversationId, e.target.value || null))}
+            >
+              <MenuItem value="">Ninguém (fila)</MenuItem>
+              {members.map((m) => (
+                <MenuItem key={m.id} value={m.id}>
+                  {m.name}
+                </MenuItem>
+              ))}
+            </TextField>
+          )}
+          {thread.status !== "pending" && thread.status !== "closed" && canReply && (
+            <Tooltip title="A IA volta a responder esta conversa">
+              <Button size="small" variant="outlined" startIcon={<Bot size={14} />} disabled={pending}
+                onClick={() => act(() => conversationAction(orgSlug, conversationId, "return_to_ai"))}>
+                Devolver para a IA
+              </Button>
+            </Tooltip>
+          )}
+          {thread.status !== "closed" && canReply && (
+            <Button size="small" variant="outlined" color="success" startIcon={<CheckCircle2 size={14} />} disabled={pending}
+              onClick={() => act(() => conversationAction(orgSlug, conversationId, "resolve"))}>
+              Resolver
+            </Button>
+          )}
+          {thread.status === "closed" && (
+            <Button size="small" variant="outlined" startIcon={<RotateCcw size={14} />} disabled={pending}
+              onClick={() => act(() => conversationAction(orgSlug, conversationId, "reopen"))}>
+              Reabrir
+            </Button>
+          )}
+        </Stack>
+      </Paper>
+
+      <Box sx={{ flex: 1, overflowY: "auto", px: { xs: 1.5, sm: 3 }, py: 2 }}>
+        <Stack spacing={1}>
+          {thread.messages.map((m) => (
+            <MessageBubble key={m.id} m={m} memberName={memberName} />
+          ))}
+          <div ref={bottomRef} />
+        </Stack>
+      </Box>
+
+      <Paper square variant="outlined" sx={{ p: 1.5, borderBottom: 0, borderLeft: 0, borderRight: 0 }}>
+        {error && (
+          <Alert severity="error" sx={{ mb: 1 }} onClose={() => setError(null)}>
+            {error}
+          </Alert>
+        )}
+        {mode === "reply" && windowClosed && thread.status !== "closed" && (
+          <Alert severity="warning" sx={{ mb: 1 }}>
+            Mais de 24h desde a última mensagem do cliente: o WhatsApp não permite responder agora. Use uma nota interna ou
+            aguarde o cliente escrever.
+          </Alert>
+        )}
+        {!canReply && thread.status !== "closed" && (
+          <Alert severity="info" sx={{ mb: 1 }}>
+            Esta conversa está com {memberName(thread.assignedTo)}.
+          </Alert>
+        )}
+        <Box
+          component="form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const content = text.trim();
+            if (!content) return;
+            act(() => sendReplyAction({ orgSlug, conversationId, content, internalNote: mode === "note" }), () => setText(""));
+          }}
+          sx={{ display: "flex", gap: 1, alignItems: "flex-end" }}
+        >
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={mode}
+            onChange={(_, v) => v && setMode(v)}
+            sx={{ alignSelf: "stretch" }}
+          >
+            <ToggleButton value="reply" aria-label="Responder ao cliente">
+              <Tooltip title="Responder ao cliente"><Send size={14} /></Tooltip>
+            </ToggleButton>
+            <ToggleButton value="note" aria-label="Nota interna">
+              <Tooltip title="Nota interna (o cliente não vê)"><StickyNote size={14} /></Tooltip>
+            </ToggleButton>
+          </ToggleButtonGroup>
+          <TextField
+            fullWidth
+            multiline
+            maxRows={6}
+            size="small"
+            placeholder={mode === "note" ? "Nota interna — só a equipe vê" : "Escreva sua resposta…"}
+            value={text}
+            disabled={pending || (mode === "reply" && (!canReply || windowClosed))}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                (e.currentTarget.closest("form") as HTMLFormElement | null)?.requestSubmit();
+              }
+            }}
+            sx={mode === "note" ? { "& .MuiOutlinedInput-root": { bgcolor: "rgba(255, 196, 0, 0.08)" } } : undefined}
+          />
+          <Button type="submit" variant="contained" disabled={pending || !text.trim() || (mode === "reply" && (!canReply || windowClosed))}>
+            {mode === "note" ? "Salvar" : "Enviar"}
+          </Button>
+        </Box>
+      </Paper>
+    </>
+  );
+}
+
+function MessageBubble({ m, memberName }: { m: ThreadMessage; memberName: (id: string | null) => string | null }) {
+  const fromCustomer = m.sender === "contact";
+  const who = m.isInternalNote
+    ? `Nota de ${memberName(m.senderUserId) ?? "equipe"}`
+    : m.sender === "ai"
+      ? "IA"
+      : m.sender === "human"
+        ? memberName(m.senderUserId) ?? "Atendente"
+        : m.sender === "system"
+          ? "Sistema"
+          : null;
+
+  const bg = m.isInternalNote
+    ? "rgba(255, 196, 0, 0.16)"
+    : fromCustomer
+      ? "background.paper"
+      : m.sender === "ai"
+        ? "rgba(35, 64, 255, 0.10)"
+        : "rgba(11, 110, 79, 0.12)";
+
+  return (
+    <Box sx={{ display: "flex", justifyContent: fromCustomer ? "flex-start" : "flex-end" }}>
+      <Box
+        sx={{
+          maxWidth: { xs: "88%", sm: "70%" },
+          bgcolor: bg,
+          border: 1,
+          borderColor: "divider",
+          borderRadius: 2,
+          px: 1.5,
+          py: 1,
+        }}
+      >
+        {who && (
+          <Typography variant="caption" sx={{ fontWeight: 700, display: "block", mb: 0.25 }} color="text.secondary">
+            {who}
+          </Typography>
+        )}
+        <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+          {m.content}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block", textAlign: "right", mt: 0.25 }}>
+          {timeLabel(m.createdAt)}
+          {m.status === "failed" && " · falhou"}
+        </Typography>
+      </Box>
+    </Box>
+  );
+}

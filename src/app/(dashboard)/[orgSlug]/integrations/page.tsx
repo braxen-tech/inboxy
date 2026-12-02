@@ -1,12 +1,13 @@
 import { getOrgBySlug } from "@/lib/get-org";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
 import { IntegrationCard } from "./integration-card";
-import { ChatwootCredentialsForm } from "./chatwoot-credentials-form";
 import { CalComCredentialsForm } from "./cal-com-credentials-form";
 import { StripeOnboarding } from "./stripe-onboarding";
-import { buildAgentBotWebhookUrl } from "@/lib/chatwoot-agent-bot";
 import { TelegramConnectForm, WhatsAppConnectForm } from "./channel-connect-forms";
+import { requireOrgAdmin } from "@/lib/authz-server";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { buildChannelWebhookUrl } from "@/application/use-cases/connect-channel";
 
@@ -50,14 +51,6 @@ interface Props {
   params: Promise<{ orgSlug: string }>;
 }
 
-function ChatwootIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="size-5" fill="none">
-      <path d="M12 2C6.48 2 2 6.03 2 11c0 2.76 1.36 5.22 3.5 6.87V22l3.93-2.16c.82.22 1.68.16 2.57.16 5.52 0 10-4.03 10-9S17.52 2 12 2z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 function CalComIcon() {
   return (
     <svg viewBox="0 0 24 24" className="size-5" fill="none">
@@ -81,11 +74,15 @@ function StripeIcon() {
 
 export default async function IntegrationsPage({ params }: Props) {
   const { orgSlug } = await params;
+  const auth = await requireOrgAdmin(orgSlug);
+  if (!auth.ok) notFound();
   const [org, t] = await Promise.all([
     getOrgBySlug(orgSlug),
     getTranslations("integrations"),
   ]);
   if (!org) notFound();
+  const atendimento = auth.org.modules.includes("atendimento");
+  const criador = auth.org.modules.includes("criador");
 
   const connections = await getChannelConnections(org.id);
   const wa = connections.find((c) => c.channel === "whatsapp_cloud");
@@ -93,21 +90,21 @@ export default async function IntegrationsPage({ params }: Props) {
   const isWaActive = wa?.status === "active";
   const isTgActive = tg?.status === "active";
 
-  const isChatwootActive = org.chatwoot_status === "active";
-  const chatwootWebhookUrl = org.chatwoot_agent_bot_webhook_secret
-    ? buildAgentBotWebhookUrl(org.chatwoot_agent_bot_webhook_secret)
-    : null;
   const isCalActive = !!org.cal_managed_user_id && !!org.cal_access_token_enc;
   const isStripeActive = org.stripe_account_status === "active";
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">{t("title")}</h1>
-        <p className="text-sm text-muted-foreground mt-1">{t("description")}</p>
-      </div>
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+      <Box>
+        <Typography variant="h5">{t("title")}</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          {t("description")}
+        </Typography>
+      </Box>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", lg: "1fr 1fr 1fr" } }}>
+        {atendimento && (
+        <>
         <IntegrationCard
           name="WhatsApp"
           description="API oficial da Meta (WhatsApp Cloud API) com o agente de IA"
@@ -142,28 +139,6 @@ export default async function IntegrationsPage({ params }: Props) {
         </IntegrationCard>
 
         <IntegrationCard
-          name="Chatwoot"
-          description="Conecte WhatsApp, Instagram e chat com agente de IA"
-          summary={
-            isChatwootActive
-              ? `Account ${org.chatwoot_account_id}`
-              : t("pending")
-          }
-          icon={<ChatwootIcon />}
-          status={isChatwootActive ? "active" : "pending"}
-        >
-          <ChatwootCredentialsForm
-            orgSlug={orgSlug}
-            isConnected={isChatwootActive}
-            savedApiUrl={org.chatwoot_api_url ?? ""}
-            savedAccountId={org.chatwoot_account_id ?? ""}
-            savedAgentBotId={org.chatwoot_agent_bot_id ?? ""}
-            agentBotWebhookUrl={chatwootWebhookUrl}
-            hasBotAccessToken={!!org.chatwoot_agent_bot_access_token}
-          />
-        </IntegrationCard>
-
-        <IntegrationCard
           name="Cal.com"
           description={t("calDescription")}
           summary={
@@ -181,6 +156,10 @@ export default async function IntegrationsPage({ params }: Props) {
             savedTimezone={org.cal_timezone ?? "America/Sao_Paulo"}
           />
         </IntegrationCard>
+        </>
+        )}
+
+        {criador && (
 
         <IntegrationCard
           name="Stripe"
@@ -203,7 +182,8 @@ export default async function IntegrationsPage({ params }: Props) {
             payoutsEnabled={org.stripe_payouts_enabled ?? false}
           />
         </IntegrationCard>
-      </div>
-    </div>
+        )}
+      </Box>
+    </Box>
   );
 }

@@ -1,32 +1,12 @@
-import {
-  ChatwootClient,
-  type ChatwootAccountAgent,
-} from "@/infrastructure/adapters/chatwoot/client";
-
+/** Team member the AI can route a handoff to (Inbox assignee). */
 export interface AccountAgentSummary {
-  id: number;
+  id: string;
   name: string;
   email: string;
 }
 
-const ASSIGNABLE_ROLES = new Set(["agent", "administrator"]);
-
 function normalizeLookup(value: string): string {
   return value.trim().toLowerCase();
-}
-
-function isAssignableAgent(agent: ChatwootAccountAgent): boolean {
-  if (!agent.name?.trim() || !agent.email?.trim()) return false;
-  if (!agent.role) return true;
-  return ASSIGNABLE_ROLES.has(agent.role);
-}
-
-export function toAccountAgentSummary(agent: ChatwootAccountAgent): AccountAgentSummary {
-  return {
-    id: agent.id,
-    name: agent.name.trim(),
-    email: agent.email.trim(),
-  };
 }
 
 export function resolveAgentByName(
@@ -90,22 +70,7 @@ export function resolveAgentByName(
     ok: false,
     error:
       `Atendente "${name}" não encontrado. ` +
-      `Use um destes nomes: ${available.length > 0 ? available.map((n) => `"${n}"`).join(", ") : "nenhum atendente configurado na conta"}.`,
+      `Use um destes nomes: ${available.length > 0 ? available.map((n) => `"${n}"`).join(", ") : "nenhum atendente na equipe"}.`,
     available,
   };
-}
-
-export async function fetchAccountAgents(params: {
-  apiUrl: string;
-  apiToken: string;
-  accountId: string;
-}): Promise<AccountAgentSummary[]> {
-  const client = new ChatwootClient(params.apiUrl, params.apiToken);
-  const result = await client.listAccountAgents(params.accountId);
-  if (!result.ok) return [];
-
-  return result.data
-    .filter(isAssignableAgent)
-    .map(toAccountAgentSummary)
-    .sort((a, b) => a.name.localeCompare(b.name));
 }

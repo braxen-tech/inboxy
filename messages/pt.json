@@ -71,7 +71,9 @@
     "finances": "Financeiro",
     "billing": "Assinatura",
     "openMenu": "Abrir menu",
-    "closeMenu": "Fechar menu"
+    "closeMenu": "Fechar menu",
+    "inbox": "Inbox",
+    "team": "Equipe"
   },
   "auth": {
     "login": "Entrar",
@@ -109,7 +111,9 @@
     "chatwootActive": "Chatwoot ativo",
     "chatwootPending": "Chatwoot pendente",
     "statusActive": "Ativo",
-    "statusPending": "Pendente"
+    "statusPending": "Pendente",
+    "roleAdmin": "Admin",
+    "roleAgent": "Agente"
   },
   "store": {
     "title": "Minha Loja",

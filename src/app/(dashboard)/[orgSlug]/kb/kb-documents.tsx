@@ -2,8 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import posthog from "posthog-js";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
+import Paper from "@mui/material/Paper";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import { UploadCloud } from "lucide-react";
 import {
   confirmKbUpload,
   createKbUpload,
@@ -46,17 +52,17 @@ function statusLabel(status: string): string {
   }
 }
 
-function statusVariant(status: string): "default" | "secondary" | "destructive" | "outline" {
+function statusColor(status: string): "success" | "error" | "warning" | "default" {
   switch (status) {
     case "ready":
-      return "default";
+      return "success";
     case "failed":
-      return "destructive";
+      return "error";
     case "processing":
     case "pending":
-      return "secondary";
+      return "warning";
     default:
-      return "outline";
+      return "default";
   }
 }
 
@@ -188,16 +194,15 @@ export function KbDocuments({
   const accept = KB_ALLOWED_EXTENSIONS.join(",");
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-medium">Documentos</h2>
-        <p className="text-sm text-muted-foreground mt-1">
+    <Stack spacing={2}>
+      <Box>
+        <Typography variant="h6">Documentos</Typography>
+        <Typography variant="body2" color="text.secondary">
           Envie PDF, DOCX, TXT, MD ou CSV. O agente consulta estes documentos via busca semântica.
-        </p>
-      </div>
+        </Typography>
+      </Box>
 
-      <div
-        className="border border-dashed rounded-lg p-6 text-center cursor-pointer hover:bg-muted/40 transition-colors"
+      <Box
         onDragOver={(e) => e.preventDefault()}
         onDrop={onDrop}
         onClick={() => inputRef.current?.click()}
@@ -206,74 +211,80 @@ export function KbDocuments({
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") inputRef.current?.click();
         }}
+        sx={{
+          border: 2,
+          borderStyle: "dashed",
+          borderColor: "divider",
+          borderRadius: 3,
+          p: 4,
+          textAlign: "center",
+          cursor: "pointer",
+          bgcolor: "background.paper",
+          transition: "border-color .2s, background-color .2s",
+          "&:hover": { borderColor: "primary.main" },
+        }}
       >
-        <input
-          ref={inputRef}
-          type="file"
-          accept={accept}
-          className="hidden"
-          onChange={onInputChange}
-          disabled={isUploading}
-        />
-        <p className="text-sm font-medium">
-          {isUploading ? "Enviando arquivo..." : "Arraste um arquivo ou clique para selecionar"}
-        </p>
-        <p className="text-xs text-muted-foreground mt-1">
+        <input ref={inputRef} type="file" accept={accept} hidden onChange={onInputChange} disabled={isUploading} />
+        <UploadCloud size={24} style={{ opacity: 0.7 }} />
+        <Typography sx={{ fontWeight: 600, mt: 1 }}>
+          {isUploading ? "Enviando arquivo…" : "Arraste um arquivo ou clique para selecionar"}
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
           Máx. 10 MB · PDF, DOCX, TXT, MD, CSV
-        </p>
-      </div>
+        </Typography>
+      </Box>
 
-      <p className="text-xs text-muted-foreground">
-        {usage.fileCount}/{usage.maxFiles} arquivos · {formatBytes(usage.totalBytes)} /{" "}
-        {formatBytes(usage.maxTotalBytes)}
-      </p>
+      <Typography variant="caption" color="text.secondary">
+        {usage.fileCount}/{usage.maxFiles} arquivos · {formatBytes(usage.totalBytes)} / {formatBytes(usage.maxTotalBytes)}
+      </Typography>
 
-      {message && (
-        <p className={`text-sm ${message.type === "error" ? "text-destructive" : "text-green-600"}`}>
-          {message.text}
-        </p>
-      )}
+      {message && <Alert severity={message.type}>{message.text}</Alert>}
 
       {documents.length > 0 && (
-        <div className="border rounded-lg divide-y">
-          {documents.map((doc) => (
-            <div key={doc.id} className="flex items-start justify-between gap-4 p-3">
-              <div className="min-w-0 space-y-1">
-                <p className="text-sm font-medium truncate">{doc.filename}</p>
-                <p className="text-xs text-muted-foreground">
+        <Paper variant="outlined">
+          {documents.map((doc, i) => (
+            <Box
+              key={doc.id}
+              sx={{
+                display: "flex",
+                alignItems: "flex-start",
+                justifyContent: "space-between",
+                gap: 2,
+                p: 1.5,
+                borderTop: i === 0 ? 0 : 1,
+                borderColor: "divider",
+              }}
+            >
+              <Box sx={{ minWidth: 0 }}>
+                <Typography noWrap sx={{ fontWeight: 600, fontSize: 14 }}>
+                  {doc.filename}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
                   {formatBytes(doc.file_size_bytes)}
                   {doc.char_count != null ? ` · ${doc.char_count.toLocaleString()} caracteres` : ""}
                   {doc.chunk_count > 0 ? ` · ${doc.chunk_count} trechos` : ""}
-                </p>
+                </Typography>
                 {doc.error_message && (
-                  <p className="text-xs text-destructive">{doc.error_message}</p>
+                  <Typography variant="caption" color="error" sx={{ display: "block" }}>
+                    {doc.error_message}
+                  </Typography>
                 )}
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <Badge variant={statusVariant(doc.status)}>{statusLabel(doc.status)}</Badge>
+              </Box>
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexShrink: 0 }}>
+                <Chip size="small" color={statusColor(doc.status)} label={statusLabel(doc.status)} />
                 {doc.status === "failed" && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={pendingAction}
-                    onClick={() => handleRetry(doc.id)}
-                  >
-                    Retry
+                  <Button size="small" variant="outlined" disabled={pendingAction} onClick={() => handleRetry(doc.id)}>
+                    Tentar de novo
                   </Button>
                 )}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={pendingAction}
-                  onClick={() => handleDelete(doc.id)}
-                >
+                <Button size="small" color="error" disabled={pendingAction} onClick={() => handleDelete(doc.id)}>
                   Excluir
                 </Button>
-              </div>
-            </div>
+              </Stack>
+            </Box>
           ))}
-        </div>
+        </Paper>
       )}
-    </div>
+    </Stack>
   );
 }

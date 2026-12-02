@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { MessagingChannel, SecretStore } from "@/domain/ports";
+import type { NativeChannelKind, MessagingChannel, SecretStore } from "@/domain/ports";
 import { sendFollowupMessage } from "./send-followup-message";
 import { isBotQueueStatus } from "@/lib/conversation-status";
 import { logger } from "@/lib/logger";
@@ -9,7 +9,7 @@ const BATCH_LIMIT = 50;
 
 interface Deps {
   db: SupabaseClient;
-  messagingChannel: MessagingChannel;
+  resolveChannel: (kind: NativeChannelKind) => MessagingChannel;
   secretStore: SecretStore;
 }
 

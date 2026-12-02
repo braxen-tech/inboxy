@@ -58,10 +58,8 @@ export const PLANS = {
   }
 >;
 
-/** Always available when Chatwoot is connected (not plan-gated). */
-export const CHATWOOT_HANDOFF_TOOL = "transfer_to_human";
-export const CHATWOOT_LABEL_TOOL = "manage_conversation_labels";
-export const CHATWOOT_CONTACT_TOOL = "update_chatwoot_contact";
+/** Always available (not plan-gated): the AI can hand the conversation to the human queue. */
+export const HANDOFF_TOOL = "transfer_to_human";
 
 /** Enabled when org has at least one indexed KB document. */
 export const LOOKUP_KNOWLEDGE_TOOL = "lookup_knowledge";
@@ -93,9 +91,6 @@ export function resolveEnabledToolsForOrg(org: {
   cal_event_type_id?: string | null;
   stripe_account_status?: string | null;
   stripe_account_id?: string | null;
-  chatwoot_status?: string | null;
-  chatwoot_api_token?: string | null;
-  chatwoot_account_id?: string | null;
   tools_enabled?: string[] | null;
   hasKbDocuments?: boolean;
   followup_enabled?: boolean | null;
@@ -119,30 +114,18 @@ export function resolveEnabledToolsForOrg(org: {
     if (!base.includes(name)) base.push(name);
   }
 
-  const chatwootConnected =
-    org.chatwoot_status === "active" && !!org.chatwoot_api_token && !!org.chatwoot_account_id;
-
-  if (chatwootConnected && !base.includes(CHATWOOT_HANDOFF_TOOL)) {
-    base.push(CHATWOOT_HANDOFF_TOOL);
-  }
-
-  if (chatwootConnected && !base.includes(CHATWOOT_LABEL_TOOL)) {
-    base.push(CHATWOOT_LABEL_TOOL);
-  }
-
-  if (chatwootConnected && !base.includes(CHATWOOT_CONTACT_TOOL)) {
-    base.push(CHATWOOT_CONTACT_TOOL);
-  }
+  if (!base.includes(HANDOFF_TOOL)) base.push(HANDOFF_TOOL);
 
   if (org.hasKbDocuments && !base.includes(LOOKUP_KNOWLEDGE_TOOL)) {
     base.push(LOOKUP_KNOWLEDGE_TOOL);
   }
 
-  if (org.followup_enabled && chatwootConnected && !base.includes(SCHEDULE_FOLLOWUP_TOOL)) {
+  if (org.followup_enabled && !base.includes(SCHEDULE_FOLLOWUP_TOOL)) {
     base.push(SCHEDULE_FOLLOWUP_TOOL);
   }
 
-  return base;
+  // Legacy Chatwoot-only tools may linger in tools_enabled; they no longer exist.
+  return base.filter((n) => n !== "manage_conversation_labels" && n !== "update_chatwoot_contact");
 }
 
 export const QUOTA_WARNING_RATIO = 0.8;

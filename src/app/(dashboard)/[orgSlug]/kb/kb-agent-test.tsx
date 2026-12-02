@@ -2,9 +2,14 @@
 
 import { useState, useTransition } from "react";
 import posthog from "posthog-js";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
+import Paper from "@mui/material/Paper";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import type { KbAgentTestOutput } from "@/application/services/test-kb-agent";
 import { testKbAgent } from "./actions";
 
@@ -23,30 +28,39 @@ function ChunkList({
 }) {
   if (chunks.length === 0) {
     return (
-      <div className="space-y-1">
-        <p className="text-xs font-medium text-muted-foreground">{title}</p>
-        <p className="text-xs text-muted-foreground italic">Nenhum trecho encontrado.</p>
-      </div>
+      <Box>
+        <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+          {title}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block", fontStyle: "italic" }}>
+          Nenhum trecho encontrado.
+        </Typography>
+      </Box>
     );
   }
 
   return (
-    <div className="space-y-2">
-      <p className="text-xs font-medium text-muted-foreground">{title}</p>
-      <div className="space-y-2">
-        {chunks.map((chunk, index) => (
-          <div key={`${chunk.documentTitle}-${index}`} className="rounded-md border bg-muted/30 p-3">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs font-medium truncate">{chunk.documentTitle}</span>
-              <Badge variant="outline" className="text-[10px] shrink-0">
-                {chunk.score.toFixed(2)}
-              </Badge>
-            </div>
-            <p className="text-xs whitespace-pre-wrap line-clamp-4">{chunk.content}</p>
-          </div>
-        ))}
-      </div>
-    </div>
+    <Stack spacing={1}>
+      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+        {title}
+      </Typography>
+      {chunks.map((chunk, index) => (
+        <Paper key={`${chunk.documentTitle}-${index}`} variant="outlined" sx={{ p: 1.5, bgcolor: "background.default" }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}>
+            <Typography noWrap variant="caption" sx={{ fontWeight: 600 }}>
+              {chunk.documentTitle}
+            </Typography>
+            <Chip size="small" variant="outlined" label={chunk.score.toFixed(2)} sx={{ height: 18, fontSize: 10 }} />
+          </Box>
+          <Typography
+            variant="caption"
+            sx={{ whiteSpace: "pre-wrap", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" }}
+          >
+            {chunk.content}
+          </Typography>
+        </Paper>
+      ))}
+    </Stack>
   );
 }
 
@@ -85,86 +99,91 @@ export function KbAgentTest({ orgSlug, hasReadyDocuments, hasManualKb }: Props) 
   }
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-medium">Testar agente</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          Simule uma pergunta de cliente e veja a resposta da IA, incluindo se ela consultou os
-          documentos indexados. Não passa pelo WhatsApp e não consome cota de mensagens.
-        </p>
-      </div>
+    <Stack spacing={2}>
+      <Box>
+        <Typography variant="h6">Testar agente</Typography>
+        <Typography variant="body2" color="text.secondary">
+          Simule uma pergunta de cliente e veja a resposta da IA, incluindo se ela consultou os documentos indexados.
+          Não passa pelo WhatsApp e não consome cota de mensagens.
+        </Typography>
+      </Box>
 
       {!canTest && (
-        <p className="text-sm text-muted-foreground">
-          Adicione texto manual ou envie documentos indexados para habilitar o teste.
-        </p>
+        <Alert severity="info">Adicione texto manual ou envie documentos indexados para habilitar o teste.</Alert>
       )}
 
-      <Textarea
+      <TextField
+        multiline
+        minRows={3}
+        fullWidth
         value={question}
         onChange={(e) => setQuestion(e.target.value)}
-        rows={3}
         disabled={!canTest || isPending}
         placeholder="Ex.: Qual o horário de funcionamento da clínica?"
-        className="text-sm"
+        slotProps={{ input: { sx: { bgcolor: "background.paper" } } }}
       />
 
-      <div className="flex items-center gap-3">
-        <Button onClick={handleSubmit} disabled={!canTest || isPending || !question.trim()}>
-          {isPending ? "Consultando..." : "Perguntar"}
+      <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+        <Button variant="contained" onClick={handleSubmit} disabled={!canTest || isPending || !question.trim()}>
+          {isPending ? "Consultando…" : "Perguntar"}
         </Button>
         {hasReadyDocuments && (
-          <span className="text-xs text-muted-foreground">
+          <Typography variant="caption" color="text.secondary">
             Busca semântica ativa · documentos indexados
-          </span>
+          </Typography>
         )}
-      </div>
+      </Box>
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <Alert severity="error">{error}</Alert>}
 
       {result && (
-        <div className="space-y-4 border rounded-lg p-4">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              <p className="text-sm font-medium">Resposta da IA</p>
-              {result.hasIndexedDocuments && (
-                <Badge variant={result.usedLookupKnowledge ? "default" : "secondary"}>
-                  {result.usedLookupKnowledge
-                    ? "Consultou documentos"
-                    : "Não consultou documentos"}
-                </Badge>
-              )}
-            </div>
-            <p className="text-sm whitespace-pre-wrap rounded-md bg-muted/40 p-3">{result.reply}</p>
-            <p className="text-xs text-muted-foreground">
-              {result.inputTokens + result.outputTokens} tokens · {result.inputTokens} in /{" "}
-              {result.outputTokens} out
-            </p>
-          </div>
+        <Paper variant="outlined" sx={{ p: 2 }}>
+          <Stack spacing={2}>
+            <Box>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 1 }}>
+                <Typography sx={{ fontWeight: 600, fontSize: 14 }}>Resposta da IA</Typography>
+                {result.hasIndexedDocuments && (
+                  <Chip
+                    size="small"
+                    color={result.usedLookupKnowledge ? "primary" : "default"}
+                    label={result.usedLookupKnowledge ? "Consultou documentos" : "Não consultou documentos"}
+                  />
+                )}
+              </Box>
+              <Typography
+                variant="body2"
+                sx={{ whiteSpace: "pre-wrap", bgcolor: "background.default", borderRadius: 2, p: 1.5 }}
+              >
+                {result.reply}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {result.inputTokens + result.outputTokens} tokens · {result.inputTokens} in / {result.outputTokens} out
+              </Typography>
+            </Box>
 
-          {result.hasIndexedDocuments && (
-            <>
-              <ChunkList title="Trechos encontrados (busca direta com sua pergunta)" chunks={result.directChunks} />
-
-              {result.lookupCalls.length > 0 && (
-                <div className="space-y-3">
-                  <p className="text-xs font-medium text-muted-foreground">
-                    Consultas feitas pelo agente via lookup_knowledge
-                  </p>
-                  {result.lookupCalls.map((call, index) => (
-                    <div key={`${call.query}-${index}`} className="space-y-2 pl-3 border-l-2">
-                      <p className="text-xs">
-                        Query: <span className="font-medium">{call.query}</span>
-                      </p>
-                      <ChunkList title={`Trechos retornados (${call.chunks.length})`} chunks={call.chunks} />
-                    </div>
-                  ))}
-                </div>
-              )}
-            </>
-          )}
-        </div>
+            {result.hasIndexedDocuments && (
+              <>
+                <ChunkList title="Trechos encontrados (busca direta com sua pergunta)" chunks={result.directChunks} />
+                {result.lookupCalls.length > 0 && (
+                  <Stack spacing={1.5}>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                      Consultas feitas pelo agente via lookup_knowledge
+                    </Typography>
+                    {result.lookupCalls.map((call, index) => (
+                      <Box key={`${call.query}-${index}`} sx={{ pl: 1.5, borderLeft: 2, borderColor: "divider" }}>
+                        <Typography variant="caption" sx={{ display: "block", mb: 1 }}>
+                          Query: <strong>{call.query}</strong>
+                        </Typography>
+                        <ChunkList title={`Trechos retornados (${call.chunks.length})`} chunks={call.chunks} />
+                      </Box>
+                    ))}
+                  </Stack>
+                )}
+              </>
+            )}
+          </Stack>
+        </Paper>
       )}
-    </div>
+    </Stack>
   );
 }

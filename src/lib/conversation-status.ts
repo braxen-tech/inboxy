@@ -6,12 +6,3 @@ export const CONVERSATION_STATUSES: ConversationStatus[] = ["pending", "open", "
 export function isBotQueueStatus(status: string): boolean {
   return status === "pending";
 }
-
-export function normalizeChatwootConversationStatus(
-  raw: string | null | undefined,
-): ConversationStatus | null {
-  if (raw === "pending" || raw === "open" || raw === "closed") {
-    return raw;
-  }
-  return null;
-}

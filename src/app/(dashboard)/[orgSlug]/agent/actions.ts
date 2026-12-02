@@ -4,6 +4,7 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { revalidatePath } from "next/cache";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 import { normalizeFollowupIdleMinutes } from "@/lib/followup-idle-options";
+import { requireOrgAdminById } from "@/lib/authz-server";
 
 export async function updateAgentSettings(
   orgId: string,
@@ -15,6 +16,9 @@ export async function updateAgentSettings(
   },
 ) {
   scheduleTelemetryFlush();
+  // Server actions are public endpoints: always check the caller administers this org.
+  const auth = await requireOrgAdminById(orgSlug, orgId);
+  if (!auth.ok) return { error: auth.error };
   const db = getAdminClient();
 
   const updatePayload: Record<string, unknown> = {

@@ -1,5 +1,9 @@
 import { getOrgBySlug } from "@/lib/get-org";
 import { notFound } from "next/navigation";
+import Box from "@mui/material/Box";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import { requireOrgAdminWithModule } from "@/lib/authz-server";
 import { KbEditor } from "./kb-editor";
 import { KbDocuments } from "./kb-documents";
 import { KbAgentTest } from "./kb-agent-test";
@@ -11,6 +15,8 @@ interface Props {
 
 export default async function KbPage({ params }: Props) {
   const { orgSlug } = await params;
+  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  if (!auth.ok) notFound();
   const org = await getOrgBySlug(orgSlug);
   if (!org) notFound();
 
@@ -26,27 +32,23 @@ export default async function KbPage({ params }: Props) {
   };
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold">Base de conhecimento</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Escreva informações essenciais e envie documentos. O agente usa o texto abaixo diretamente
-          e consulta os documentos indexados quando necessário.
-        </p>
-      </div>
+    <Stack spacing={4}>
+      <Box>
+        <Typography variant="h5">Base de conhecimento</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Escreva informações essenciais e envie documentos. O agente usa o texto abaixo diretamente e consulta os
+          documentos indexados quando necessário.
+        </Typography>
+      </Box>
 
       <KbDocuments orgSlug={orgSlug} initialDocuments={documents} initialUsage={usage} />
 
-      <KbAgentTest
-        orgSlug={orgSlug}
-        hasReadyDocuments={hasReadyDocuments}
-        hasManualKb={hasManualKb}
-      />
+      <KbAgentTest orgSlug={orgSlug} hasReadyDocuments={hasReadyDocuments} hasManualKb={hasManualKb} />
 
-      <div className="space-y-3">
-        <h2 className="text-lg font-medium">Texto manual</h2>
+      <Stack spacing={1.5}>
+        <Typography variant="h6">Texto manual</Typography>
         <KbEditor orgId={org.id} orgSlug={orgSlug} initialValue={org.knowledge_base ?? ""} />
-      </div>
-    </div>
+      </Stack>
+    </Stack>
   );
 }

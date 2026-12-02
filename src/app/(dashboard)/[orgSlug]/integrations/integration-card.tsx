@@ -1,17 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
-import { cn } from "@/lib/utils";
-import { Settings2 } from "lucide-react";
+import Box from "@mui/material/Box";
+import Card from "@mui/material/Card";
+import CardActionArea from "@mui/material/CardActionArea";
+import Chip from "@mui/material/Chip";
+import Drawer from "@mui/material/Drawer";
+import IconButton from "@mui/material/IconButton";
+import Typography from "@mui/material/Typography";
+import { Settings2, X } from "lucide-react";
 
 interface IntegrationCardProps {
   name: string;
@@ -22,68 +19,75 @@ interface IntegrationCardProps {
   children: React.ReactNode;
 }
 
-export function IntegrationCard({
-  name,
-  description,
-  summary,
-  icon,
-  status,
-  children,
-}: IntegrationCardProps) {
+/** Card that opens a side drawer with the connection form. */
+export function IntegrationCard({ name, description, summary, icon, status, children }: IntegrationCardProps) {
   const [open, setOpen] = useState(false);
   const isActive = status === "active";
 
+  const iconBox = (size: number) => (
+    <Box
+      sx={{
+        width: size,
+        height: size,
+        flexShrink: 0,
+        display: "grid",
+        placeItems: "center",
+        borderRadius: 2,
+        border: 1,
+        borderColor: "divider",
+        bgcolor: "background.default",
+        "& svg": { width: 20, height: 20 },
+      }}
+    >
+      {icon}
+    </Box>
+  );
+
   return (
     <>
-      <Card
-        className="relative cursor-pointer p-4 transition-colors hover:bg-accent/50"
-        onClick={() => setOpen(true)}
-      >
-        <div className="flex items-start gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-background">
-            {icon}
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium">{name}</span>
-              <Badge
-                variant={isActive ? "default" : "secondary"}
-                className={cn(
-                  "text-[10px] px-1.5 py-0",
-                  isActive
-                    ? "bg-green-500 text-white hover:bg-green-500"
-                    : "bg-yellow-500 text-white hover:bg-yellow-500"
-                )}
-              >
-                {isActive ? "Conectado" : "Pendente"}
-              </Badge>
-            </div>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+      <Card variant="outlined">
+        <CardActionArea onClick={() => setOpen(true)} sx={{ p: 2, display: "flex", alignItems: "flex-start", gap: 1.5 }}>
+          {iconBox(40)}
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              <Typography sx={{ fontWeight: 600, fontSize: 14 }}>{name}</Typography>
+              <Chip
+                size="small"
+                color={isActive ? "success" : "warning"}
+                label={isActive ? "Conectado" : "Pendente"}
+                sx={{ height: 20, fontSize: 11 }}
+              />
+            </Box>
+            <Typography noWrap variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
               {summary}
-            </p>
-          </div>
-
-          <Settings2 className="size-4 shrink-0 text-muted-foreground" />
-        </div>
+            </Typography>
+          </Box>
+          <Settings2 size={16} style={{ opacity: 0.6, flexShrink: 0 }} />
+        </CardActionArea>
       </Card>
 
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="right" className="overflow-y-auto sm:max-w-lg">
-          <SheetHeader>
-            <div className="flex items-center gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-background">
-                {icon}
-              </div>
-              <div>
-                <SheetTitle>{name}</SheetTitle>
-                <SheetDescription>{description}</SheetDescription>
-              </div>
-            </div>
-          </SheetHeader>
-          <div className="px-4 pb-6">{children}</div>
-        </SheetContent>
-      </Sheet>
+      <Drawer
+        anchor="right"
+        open={open}
+        onClose={() => setOpen(false)}
+        slotProps={{ paper: { sx: { width: { xs: "100%", sm: 480 } } } }}
+      >
+        <Box sx={{ p: 3 }}>
+          <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.5, mb: 3 }}>
+            {iconBox(36)}
+            <Box sx={{ flex: 1 }}>
+              <Typography variant="h6">{name}</Typography>
+              <Typography variant="body2" color="text.secondary">
+                {description}
+              </Typography>
+            </Box>
+            <IconButton aria-label="Fechar" onClick={() => setOpen(false)}>
+              <X size={18} />
+            </IconButton>
+          </Box>
+          {children}
+        </Box>
+      </Drawer>
     </>
   );
 }

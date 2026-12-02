@@ -2,9 +2,16 @@
 
 import { useState, useTransition } from "react";
 import posthog from "posthog-js";
-import { Textarea } from "@/components/ui/textarea";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import MenuItem from "@mui/material/MenuItem";
+import Paper from "@mui/material/Paper";
+import Stack from "@mui/material/Stack";
+import Switch from "@mui/material/Switch";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import { updateAgentSettings } from "./actions";
 import {
   FOLLOWUP_IDLE_OPTIONS,
@@ -19,8 +26,9 @@ Além do padrão do Inboxy (cliente pede atendente), transfira também quando:
 - o cliente mencionar cancelamento ou reembolso;
 - a reclamação for sobre entrega atrasada há mais de 7 dias.
 
-## Roteamento de atendentes
-- Cliente pede humano sem especificar → use transfer_to_human sem assignee (fila geral)`;
+## Roteamento de atendentes (opcional)
+- Assuntos financeiros → transferir para "Ana Silva"
+- Cliente pede humano sem especificar → fila geral`;
 
 interface Props {
   orgId: string;
@@ -68,81 +76,66 @@ export function AgentForm({
   }
 
   return (
-    <div className="space-y-6 max-w-2xl">
-      <div className="space-y-2">
-        <Label htmlFor="system-prompt">System Prompt</Label>
-        <p className="text-xs text-muted-foreground">
-          Define a personalidade, tom de voz e regras do agente. A base de conhecimento é adicionada
-          separadamente. A transferência para humano acontece automaticamente quando o cliente pedir —
-          você pode definir <strong>outros gatilhos</strong> aqui no prompt.
-        </p>
-        <Textarea
+    <Stack spacing={3} sx={{ maxWidth: 760 }}>
+      <Box>
+        <Typography sx={{ fontWeight: 600 }}>Instruções do agente (prompt)</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+          Define a personalidade, o tom de voz e as regras do agente. A base de conhecimento é adicionada separadamente. A
+          transferência para humano acontece automaticamente quando o cliente pedir; aqui você pode definir{" "}
+          <strong>outros gatilhos</strong> e para qual pessoa da equipe transferir.
+        </Typography>
+        <TextField
           id="system-prompt"
+          multiline
+          minRows={12}
+          maxRows={30}
+          fullWidth
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          rows={12}
-          className="font-mono text-sm"
           placeholder={PROMPT_PLACEHOLDER}
+          slotProps={{ input: { sx: { fontFamily: "var(--font-geist-mono), ui-monospace, monospace", fontSize: 13, bgcolor: "background.paper" } } }}
         />
-      </div>
+      </Box>
 
-      <div className="space-y-4 rounded-lg border p-4">
-        <div>
-          <h2 className="text-sm font-medium">Reengajamento automático</h2>
-          <p className="text-xs text-muted-foreground mt-1">
-            Envia uma mensagem contextual quando o lead para de responder após o agente de IA falar por
-            último. Funciona dentro da janela de 24h do WhatsApp. Máximo de 1 nudge por conversa.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <input
-            id="followup-enabled"
-            type="checkbox"
-            checked={followupEnabled}
-            onChange={(e) => setFollowupEnabled(e.target.checked)}
-            className="h-4 w-4 rounded border border-input"
-          />
-          <Label htmlFor="followup-enabled" className="font-normal">
-            Reengajar leads silenciosos
-          </Label>
-        </div>
-
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+        <Typography sx={{ fontWeight: 600 }}>Reengajamento automático</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+          Envia uma mensagem contextual quando o cliente para de responder depois que o agente falou por último. No
+          WhatsApp, só dentro da janela de 24h. No máximo 1 reengajamento por conversa.
+        </Typography>
+        <FormControlLabel
+          control={<Switch checked={followupEnabled} onChange={(e) => setFollowupEnabled(e.target.checked)} />}
+          label="Reengajar clientes que pararam de responder"
+        />
         {followupEnabled && (
-          <div className="space-y-2">
-            <Label htmlFor="followup-idle">Esperar antes de reengajar</Label>
-            <select
-              id="followup-idle"
+          <Box sx={{ mt: 2 }}>
+            <TextField
+              select
+              size="small"
+              label="Esperar antes de reengajar"
               value={followupIdleMinutes}
-              onChange={(e) =>
-                setFollowupIdleMinutes(normalizeFollowupIdleMinutes(Number(e.target.value)))
-              }
-              className="flex h-9 w-full max-w-xs rounded-md border border-input bg-background px-3 py-1 text-sm"
+              onChange={(e) => setFollowupIdleMinutes(normalizeFollowupIdleMinutes(Number(e.target.value)))}
+              sx={{ minWidth: 240 }}
             >
               {FOLLOWUP_IDLE_OPTIONS.map((option) => (
-                <option key={option.minutes} value={option.minutes}>
+                <MenuItem key={option.minutes} value={option.minutes}>
                   {option.label}
-                </option>
+                </MenuItem>
               ))}
-            </select>
-            <p className="text-xs text-muted-foreground">
-              Com follow-up ativo, o agente também pode agendar retornos manuais via tool{" "}
-              <code className="rounded bg-muted px-1 py-0.5">schedule_followup</code>.
-            </p>
-          </div>
+            </TextField>
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
+              Com o reengajamento ativo, o agente também pode agendar retornos combinados com o cliente.
+            </Typography>
+          </Box>
         )}
-      </div>
+      </Paper>
 
-      <div className="flex items-center gap-3">
-        <Button onClick={handleSave} disabled={isPending}>
-          {isPending ? "Salvando..." : "Salvar"}
+      <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+        <Button variant="contained" color="secondary" onClick={handleSave} disabled={isPending}>
+          {isPending ? "Salvando…" : "Salvar"}
         </Button>
-        {message && (
-          <span className={`text-sm ${message.type === "error" ? "text-destructive" : "text-green-600"}`}>
-            {message.text}
-          </span>
-        )}
-      </div>
-    </div>
+      </Box>
+      {message && <Alert severity={message.type}>{message.text}</Alert>}
+    </Stack>
   );
 }

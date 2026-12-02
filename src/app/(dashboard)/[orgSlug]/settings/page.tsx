@@ -1,57 +1,50 @@
-import { getOrgBySlug } from "@/lib/get-org";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
+import Box from "@mui/material/Box";
+import Divider from "@mui/material/Divider";
+import Paper from "@mui/material/Paper";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import { getOrgBySlug } from "@/lib/get-org";
+import { requireOrgAdmin } from "@/lib/authz-server";
 
 interface Props {
   params: Promise<{ orgSlug: string }>;
 }
 
+function Field({ label, value }: { label: string; value: string }) {
+  return (
+    <Box>
+      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+        {label}
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
+        {value}
+      </Typography>
+    </Box>
+  );
+}
+
 export default async function SettingsPage({ params }: Props) {
   const { orgSlug } = await params;
-  const [org, t] = await Promise.all([
-    getOrgBySlug(orgSlug),
-    getTranslations("settings"),
-  ]);
+  const auth = await requireOrgAdmin(orgSlug);
+  if (!auth.ok) notFound();
+  const [org, t] = await Promise.all([getOrgBySlug(orgSlug), getTranslations("settings")]);
   if (!org) notFound();
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">{t("title")}</h1>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{t("organization")}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <p className="text-sm font-medium">{t("orgName")}</p>
-            <p className="text-sm text-muted-foreground">{org.name}</p>
-          </div>
-          <Separator />
-          <div>
-            <p className="text-sm font-medium">{t("orgSlug")}</p>
-            <p className="text-sm text-muted-foreground">{org.slug}</p>
-          </div>
-          <Separator />
-          <div>
-            <p className="text-sm font-medium">{t("language")}</p>
-            <p className="text-sm text-muted-foreground">{org.language}</p>
-          </div>
-          <Separator />
-          <div>
-            <p className="text-sm font-medium">{t("chatwoot")}</p>
-            <p className="text-sm text-muted-foreground">
-              {org.chatwoot_status === "active"
-                ? t("chatwootActive", { accountId: org.chatwoot_account_id ?? "" })
-                : t("notConnected")}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+    <Stack spacing={3}>
+      <Typography variant="h5">{t("title")}</Typography>
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+        <Typography variant="h6" sx={{ mb: 2 }}>
+          {t("organization")}
+        </Typography>
+        <Stack spacing={2} divider={<Divider flexItem />}>
+          <Field label={t("orgName")} value={org.name} />
+          <Field label={t("orgSlug")} value={org.slug} />
+          <Field label={t("language")} value={org.language} />
+        </Stack>
+      </Paper>
+    </Stack>
   );
 }

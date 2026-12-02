@@ -5,7 +5,7 @@
 ### Prerequisites
 1. Supabase project created and migrations applied
 2. Inngest account configured
-3. Chatwoot instance available (Cloud or self-hosted)
+3. `PLATFORM_ADMIN_EMAILS` and Resend configured (invites)
 4. Environment variables set in Vercel
 
 ## Pilot mode (acesso gratuito)
@@ -35,105 +35,49 @@ WHERE subscription_id = 'pilot';
 ```
 
 
-### Chatwoot + Agent Bot (handoff IA ↔ humano)
+### Acesso: master admin, empresas, equipe e módulos
 
-**Status unificados** (Chatwoot e Supabase `conversations.status`):
+Três níveis:
 
-| Status | Quem responde |
-|--------|----------------|
-| `pending` | IA (Inboxy / fila do bot) |
-| `open` | Atendente humano |
-| `closed` | Encerrada (sem bot) |
+| Quem | Como entra | O que vê |
+|------|-----------|----------|
+| **Master admin (Braxen)** | e-mail listado em `PLATFORM_ADMIN_EMAILS` (Vercel) | `/admin`: tabela de empresas, convidar, módulos/plano, suspender, remover |
+| **Admin da empresa** | convite do master admin (ou dono legado) | tudo que os módulos da empresa permitem + Equipe |
+| **Agente** | convite do admin em **Equipe** | só o **Inbox** |
 
-Handoff no Chatwoot: altere a conversa entre **pending** e **open**; o webhook `conversation_updated` sincroniza no Supabase.
+- Cadastro público fica desligado (`PUBLIC_SIGNUP_ENABLED` ausente/false): empresa só entra por convite.
+- Convites: link `/invite/<token>` (vale 7 dias, guardado só como hash), enviado via Resend (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`). A tela também mostra o link para copiar caso o e-mail não chegue.
+- **Módulos por empresa** (`organizations.modules`): `atendimento` (Inbox, Agente de IA, Base de conhecimento, WhatsApp/Telegram, Cal.com) e `criador` (loja, produtos, cursos, mentorias, e-mails, financeiro). Definidos no convite (Empresa / Influencer / Completo) e editáveis no `/admin`.
+- **Suspender** uma empresa bloqueia o dashboard e a IA para de responder. **Remover** é suave (`deleted_at`) e pode ser restaurado.
 
-#### Setup (cliente) — um passo na UI
+### Canais (WhatsApp Cloud API e Telegram)
 
-1. **Integrações → Chatwoot:** URL da instância, Account ID e **API Access Token de administrador** → **Conectar Chatwoot**.
-2. O Inboxy automaticamente:
-   - Cria o Agent Bot (`{nome da org} - Inboxy`) com Outgoing URL gerada
-   - Vincula o bot a **todos** os inboxes existentes (`set_agent_bot`)
-   - Registra webhook de conta só com `inbox_created` (novos canais são vinculados automaticamente)
-   - Remove webhooks de conta antigos com `message_created` (evita duplicar processamento)
+Integrações → card do canal:
 
-Documentação Chatwoot: [How to use Agent bots](https://www.chatwoot.com/hc/user-guide/articles/1677497472-how-to-use-agent-bots).
+- **WhatsApp:** `phone_number_id`, access token (permanente, de usuário de sistema) e app secret do app da Meta. Depois cole na Meta a **URL do webhook** e o **verify token** mostrados no card e assine o campo `messages`.
+- **Telegram:** token do @BotFather — o webhook é configurado automaticamente.
 
-Endpoints:
+Cada conexão tem URL própria: `POST /api/webhooks/channel/<connectionId>`.
 
-- Mensagens (Agent Bot): `POST /api/webhooks/chatwoot/agent-bot?secret=<agent_bot_secret>`
-- Novos inboxes: `POST /api/webhooks/chatwoot/account-events?secret=<account_webhook_secret>`
+### Inbox e handoff IA ↔ humano
 
-O token é criptografado com `ENCRYPTION_KEY` (64 caracteres hex). Se rotacionar a chave, será necessário reconectar.
+| Status | Quem responde | Aba no Inbox |
+|--------|---------------|--------------|
+| `pending` | IA | **Com a IA** (admin) |
+| `open` sem dono | fila humana | **Não atribuídas** |
+| `open` com dono | atendente | **Minhas** |
+| `closed` | ninguém | **Resolvidas** (admin) |
 
-#### Migrar org já conectada (fluxo manual antigo)
+- A IA transfere com a tool `transfer_to_human` quando o cliente pede uma pessoa ou quando o prompt define o gatilho. Com `assignee_name` (ex.: "financeiro → Ana Silva" no prompt), atribui direto ao membro da equipe.
+- Agente vê **Minhas** e **Não atribuídas** e clica em **Assumir**. Admin vê tudo e usa **Atribuir a**.
+- Responder pelo Inbox tira a conversa da IA (vira `open` e atribuída a quem respondeu). **Devolver para a IA** volta para `pending`. **Nota interna** nunca vai para o cliente nem para a IA.
+- **WhatsApp — janela de 24h:** depois de 24h sem mensagem do cliente, o envio é bloqueado (a Meta exige template).
+- Se a IA falhar 3 vezes seguidas na mesma mensagem, a conversa vai para a fila humana com nota interna e o cliente recebe "um atendente vai continuar".
+- Atualização da tela: polling a cada 5 s.
 
-1. Aplicar migration `00008_agent_bot.sql` (`supabase db push`).
-2. No Inboxy: **desconectar** e **reconectar** Chatwoot (cria bot novo e re-vincula inboxes).
-3. Bots criados manualmente no Chatwoot podem ser removidos (órfãos).
-4. Teste E2E:
-   - Conversa em **pending** → mensagem do cliente → IA responde.
-   - Mudar para **open** no Chatwoot → nova mensagem → IA **não** responde.
-   - Voltar para **pending** → IA responde de novo.
-   - Estourar quota de mensagens → conversa vai para **open** nos dois lados + mensagem de transferência.
-   - Cliente pede humano → IA chama tool `transfer_to_human` → conversa **open** + sem assignee (humano no Chatwoot).
-   - No painel: filtro **Open** → aba **Unassigned** ou **All** (não só Mine). Conversas atribuídas a você aparecem em **Mine**.
+### Contexto da IA em conversas longas
 
-#### Labels de conversa (classificação de leads)
-
-A IA pode aplicar labels nas conversas do Chatwoot conforme regras definidas no **System Prompt** (página Agente).
-
-**Pré-requisito:** crie as labels manualmente em **Chatwoot → Settings → Labels** (ex.: `interessado`, `quente`, `frio`). A IA **não cria** labels — só aplica as que já existem na conta.
-
-**Como configurar no Inboxy:**
-
-1. Crie as labels no Chatwoot.
-2. Em **Agente → System Prompt**, adicione uma seção com regras, por exemplo:
-   - Cliente pergunta preço → label `interessado`
-   - Cliente pede proposta → label `quente`
-   - Cliente diz que não tem interesse → label `frio` e remova `quente`
-3. A página Agente lista as labels disponíveis na conta (sincronizadas do Chatwoot).
-
-**Tool:** `manage_conversation_labels` — habilitada automaticamente com Chatwoot conectado.
-
-- `action: "add"` — adiciona labels (faz merge com as existentes; não apaga labels manuais)
-- `action: "remove"` — remove labels específicas
-
-**Teste E2E:**
-
-1. Crie labels no Chatwoot.
-2. Configure regras no prompt.
-3. Envie mensagem que se encaixe (ex.: "quanto custa?") → conversa deve receber a label no Chatwoot.
-4. Label inexistente no prompt → tool retorna erro e a IA continua o atendimento.
-
-#### Roteamento para atendente específico
-
-A IA pode atribuir a conversa a um atendente humano específico ao transferir, conforme regras no **System Prompt**.
-
-**Pré-requisito:** atendentes existem em **Chatwoot → Settings → Agents**.
-
-**Como configurar no Inboxy:**
-
-1. Adicione agentes no Chatwoot.
-2. Em **Agente → System Prompt**, defina roteamento, por exemplo:
-   - Assuntos financeiros → transferir para `"Ana Silva"`
-   - Suporte técnico → transferir para `"Carlos Mendes"`
-   - Cliente pede humano sem especificar → transferir **sem** `assignee_name` (fila Unassigned)
-3. A página Agente lista os atendentes disponíveis (sincronizados do Chatwoot).
-
-**Tool:** `transfer_to_human` com parâmetro opcional `assignee_name`.
-
-- Com `assignee_name` → conversa vai para **open** e aparece em **Mine** do atendente
-- Sem `assignee_name` → conversa vai para **open** em **Unassigned** (comportamento anterior)
-
-**Teste E2E:**
-
-1. Configure roteamento no prompt.
-2. Envie mensagem que acione o critério (ex.: "preciso falar sobre cobrança") → conversa atribuída ao atendente correto no Chatwoot.
-3. Nome inexistente → tool retorna erro listando atendentes válidos.
-
-#### Legado (sem Agent Bot automático)
-
-Orgs antigas com `chatwoot_agent_bot_id` vazio ainda podem usar `POST /api/webhooks/chatwoot?secret=...` até reconectar.
+O histórico enviado ao modelo é limitado por tamanho (`src/application/services/agent-history.ts`): mensagens mais recentes até ~60 mil caracteres, mensagens gigantes cortadas (começo + fim), notas internas excluídas. O prompt + base de conhecimento ficam em cache (Anthropic) e a data/hora vai num bloco separado para não invalidar o cache.
 
 ### Cal.com (agendamento pela IA)
 
@@ -143,7 +87,7 @@ Orgs antigas com `chatwoot_agent_bot_id` vazio ainda podem usar `POST /api/webho
 4. (Opcional) Cole o link público de agendamento (ex.: `https://cal.com/sua-clinica/consulta`) — a IA oferece como alternativa para pacientes que prefiram agendar sozinhos.
 5. Ao salvar, o sistema valida a credencial consultando slots e habilita as tools `check_calendar_availability` e `book_calendar_appointment` automaticamente.
 
-A API key é criptografada com `ENCRYPTION_KEY` (mesmo fluxo do Chatwoot).
+A API key é criptografada com `ENCRYPTION_KEY`.
 
 ```bash
 # First deploy (Vercel)
@@ -170,7 +114,7 @@ No Stripe Dashboard → Webhooks, crie um endpoint apontando para:
 
 Eventos: `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`, `invoice.paid`.
 
-Owners gerenciam plano em **Assinatura** (`/{orgSlug}/billing`). Quota de mensagens de saída/mês; ao estourar, conversas vão para `open` (humano) no Chatwoot e no Supabase, e o cliente recebe mensagem de transferência.
+Owners gerenciam plano em **Assinatura** (`/{orgSlug}/billing`). Quota de mensagens de saída/mês; ao estourar, conversas vão para a fila humana do Inbox (`open`) e o cliente recebe mensagem de transferência.
 
 **Onboarding:** após criar conta, o usuário é redirecionado para `/billing?setup=required` até concluir o Stripe Checkout (cartão obrigatório). Todos os planos usam `STRIPE_TRIAL_DAYS` (padrão 14) de trial antes da primeira cobrança.
 
@@ -205,7 +149,7 @@ curl https://your-domain.vercel.app/api/health
 ```
 
 ### Message processing (Inngest)
-All Chatwoot inbound messages and KB uploads are enqueued via `EventBus` → `InngestEventBus`:
+All inbound channel messages (WhatsApp/Telegram) and KB uploads are enqueued via `EventBus` → `InngestEventBus`:
 1. Webhook persists message → `message.received` event
 2. Inngest function `process-incoming-message` runs the agent (concurrency 1 per conversation)
 3. Failures after retries land in `webhook_failures` (DLQ)
@@ -243,25 +187,20 @@ npm run inngest:dev    # terminal 2 — dev server :8288
 
 ### Bot not responding
 1. Check `/api/health` — is Supabase reachable?
-2. Check Inngest dashboard — is the function running?
+2. Check Inngest dashboard (`process-incoming-message`) — is the function running? Retries are expected on transient AI errors.
 3. Check `webhook_failures` table for DLQ entries
-4. Verify org has `chatwoot_status = 'active'`
-5. Check `conversations` table — is the conversation locked? (stale locks expire after 60s)
-6. Verify Agent Bot exists in Chatwoot (Settings → Bots) with Outgoing URL from Integrações
-7. New inbox: should auto-link via `inbox_created` webhook (check logs)
-8. Check `conversations.status` — only `pending` enqueues the agent; `open` = human handoff
-9. **Painel vazio com widget funcionando:** no Chatwoot, troque o filtro de status de **Open** para **Pending** — conversas do Agent Bot começam como `pending`
-10. **IA responde mas não como Agent Bot:** reconecte em Integrações (regenera `access_token` via API). Sem esse token, o Inboxy envia com o token de usuário e o painel não lista as conversas corretamente
-11. **IA responde como usuário humano no Chatwoot:** reconecte em Integrações (regenera `access_token` via API). Sem token de Agent Bot, o Inboxy envia com token de admin e o painel não lista conversas corretamente
-12. **Mensagem persistida mas bot não responde:** verifique Inngest dashboard (`process-incoming-message`), `/api/health` (`inngest_*`), e `webhook_failures`
+4. Integrações → the channel (WhatsApp/Telegram) must be **Conectado**
+5. Empresa suspensa no `/admin`? A IA não responde para empresas suspensas ou removidas.
+6. Check `conversations.status` — only `pending` runs the agent; `open` = human in the Inbox
+7. WhatsApp: no webhook calls at all → confira na Meta a URL/verify token do card e a assinatura do campo `messages`
+8. Stale lock: `conversations.processing_lock_until` expires after 60s; the job retries instead of dropping the message
 
 ### Duplicate messages
 - System has triple idempotency: `external_message_id` UNIQUE, `processed_webhook_events`, Inngest event key
 - If duplicates still appear, check Inngest for duplicate event delivery
 
-### Chatwoot disconnected
-- Re-connect via dashboard Integrations page
-- Verify the Chatwoot API token is still valid in Chatwoot Settings > Profile
+### Channel disconnected
+Integrações → reconecte o canal (WhatsApp: confira token e app secret; Telegram: token do bot). Conversas desse canal param de receber respostas da IA enquanto ele estiver inativo.
 
 ### Cal.com not booking
 1. Verify `cal_status = 'active'` and `tools_enabled` contains `check_calendar_availability`
@@ -275,14 +214,12 @@ npm run inngest:dev    # terminal 2 — dev server :8288
 
 ## Incident Response
 
-### Failed webhook (Chatwoot retrying)
-1. Chatwoot retries webhook delivery on failure
-2. Check `webhook_failures` table for error details
-3. Fix the issue, then processing will resume on next delivery
+### Failed webhook
+Falhas de processamento ficam em `webhook_failures` (payload + erro). A Meta e o Telegram reenviam webhooks que não recebem 200; o Inboxy deduplica por id da mensagem.
 
 ### Token/secret rotation
 1. Generate new `ENCRYPTION_KEY`
-2. Write a migration script to re-encrypt all `chatwoot_api_token` and `cal_api_key` values
+2. Write a migration script to re-encrypt channel credentials (`channel_connections.config`) and `cal_access_token_enc`
 3. Deploy with new key
 
 ### Conversation lock stuck

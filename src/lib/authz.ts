@@ -1,0 +1,113 @@
+/**
+ * Access rules shared by middleware, layouts and server actions (pure, no I/O).
+ *
+ * Who:
+ * - platform admin (Braxen): e-mails in PLATFORM_ADMIN_EMAILS, manages companies at /admin
+ * - company admin: owner or member with role "admin" — everything the company's modules allow
+ * - agent: member with role "agent" — only the Inbox
+ *
+ * What (per company, `organizations.modules`):
+ * - atendimento: Inbox, AI agent, knowledge base, channels, Cal.com
+ * - criador: store, digital products, courses, mentoring, customers, e-mails, finances
+ */
+
+export type MemberRole = "admin" | "agent";
+export type OrgModule = "atendimento" | "criador";
+
+export const ALL_MODULES: readonly OrgModule[] = ["atendimento", "criador"];
+
+/** Presets offered when inviting a company. */
+export const MODULE_PRESETS = {
+  empresa: ["atendimento"],
+  influencer: ["criador"],
+  completo: ["atendimento", "criador"],
+} as const satisfies Record<string, readonly OrgModule[]>;
+
+export type ModulePreset = keyof typeof MODULE_PRESETS;
+
+export function normalizeModules(value: unknown): OrgModule[] {
+  const list = Array.isArray(value) ? value : [];
+  const valid = ALL_MODULES.filter((m) => list.includes(m));
+  return valid.length ? valid : ["atendimento"];
+}
+
+export function hasModule(modules: readonly OrgModule[], m: OrgModule): boolean {
+  return modules.includes(m);
+}
+
+export function parseEmailList(value: string | undefined): Set<string> {
+  return new Set(
+    (value ?? "")
+      .split(/[,;\s]+/)
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
+
+export function isPlatformAdminEmail(
+  email: string | null | undefined,
+  allowList: string | undefined = process.env.PLATFORM_ADMIN_EMAILS,
+): boolean {
+  if (!email) return false;
+  return parseEmailList(allowList).has(email.trim().toLowerCase());
+}
+
+/** Dashboard sections owned by a module. Sections not listed (integrations, team, billing, settings) are shared. */
+export const SECTION_MODULE: Record<string, OrgModule> = {
+  inbox: "atendimento",
+  kb: "atendimento",
+  agent: "atendimento",
+  store: "criador",
+  catalog: "criador",
+  products: "criador",
+  courses: "criador",
+  mentoring: "criador",
+  customers: "criador",
+  broadcasts: "criador",
+  finances: "criador",
+};
+
+/** Public creator routes whose second segment is the company slug. */
+export const CREATOR_PUBLIC_PREFIXES = ["s", "portal"] as const;
+
+/** Sections an agent may open. */
+export const AGENT_SECTIONS = new Set(["inbox"]);
+
+/** First screen of a company for this role. */
+export function homePathFor(orgSlug: string, role: MemberRole, modules: readonly OrgModule[] = ["atendimento"]): string {
+  if (role === "agent" || hasModule(modules, "atendimento")) return `/${orgSlug}/inbox`;
+  return `/${orgSlug}/store`;
+}
+
+export type DashboardDecision =
+  | { kind: "allow" }
+  | { kind: "redirect"; to: string }
+  | { kind: "not_found" };
+
+/**
+ * Decides access to /{orgSlug}/{section}/... for an authenticated user.
+ * `role` is null when the user is not a member (the layout then returns 404).
+ */
+export function decideDashboardAccess(p: {
+  orgSlug: string;
+  section: string | undefined;
+  role: MemberRole | null;
+  modules: readonly OrgModule[];
+}): DashboardDecision {
+  const { orgSlug, section, role, modules } = p;
+  if (!role) return { kind: "not_found" };
+  // Agents only work in the Inbox: a company without "atendimento" has nothing for them.
+  if (role === "agent" && !hasModule(modules, "atendimento")) return { kind: "not_found" };
+  const home = homePathFor(orgSlug, role, modules);
+
+  if (role === "agent" && (!section || !AGENT_SECTIONS.has(section))) {
+    return { kind: "redirect", to: home };
+  }
+
+  const owner = section ? SECTION_MODULE[section] : undefined;
+  if (owner && !hasModule(modules, owner)) {
+    return { kind: "redirect", to: home };
+  }
+
+  return { kind: "allow" };
+}

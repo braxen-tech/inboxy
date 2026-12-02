@@ -71,7 +71,9 @@
     "finances": "Finances",
     "billing": "Billing",
     "openMenu": "Open menu",
-    "closeMenu": "Close menu"
+    "closeMenu": "Close menu",
+    "inbox": "Inbox",
+    "team": "Team"
   },
   "auth": {
     "login": "Sign in",
@@ -109,7 +111,9 @@
     "chatwootActive": "Chatwoot active",
     "chatwootPending": "Chatwoot pending",
     "statusActive": "Active",
-    "statusPending": "Pending"
+    "statusPending": "Pending",
+    "roleAdmin": "Admin",
+    "roleAgent": "Agent"
   },
   "store": {
     "title": "My Store",

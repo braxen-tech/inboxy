@@ -5,6 +5,12 @@ import { needsBillingSetup, isPilotMode } from "@/lib/billing-setup";
 import { PLANS, QUOTA_WARNING_RATIO, type PlanId } from "@/lib/plans";
 import { getMonthlyUsage } from "@/application/services/monthly-usage";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import LinearProgress from "@mui/material/LinearProgress";
+import Paper from "@mui/material/Paper";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 import { BillingPlanCards } from "./billing-plan-cards";
 import { BillingAutoSync } from "./billing-auto-sync";
 
@@ -18,7 +24,7 @@ export default async function BillingPage({ params, searchParams }: Props) {
   const { checkout, setup } = await searchParams;
 
   if (isPilotMode()) {
-    redirect(`/${orgSlug}/kb`);
+    redirect(`/${orgSlug}/inbox`);
   }
 
   const [org, t] = await Promise.all([
@@ -54,97 +60,68 @@ export default async function BillingPage({ params, searchParams }: Props) {
     isCurrent: id === planId,
   }));
 
+  const summary: { label: string; value: string }[] = [
+    { label: t("plan"), value: PLANS[planId]?.name ?? planId },
+    { label: t("statusLabel"), value: STATUS_LABELS[org.subscription_status ?? "trialing"] ?? org.subscription_status },
+    { label: t("outMessages"), value: `${usage.messagesOut.toLocaleString()} / ${quota.toLocaleString()}` },
+    ...(org.subscription_current_period_end
+      ? [{ label: t("nextRenewal"), value: new Date(org.subscription_current_period_end).toLocaleDateString("pt-BR") }]
+      : []),
+  ];
+
   return (
-    <div className="space-y-8">
+    <Stack spacing={4}>
       <BillingAutoSync orgSlug={orgSlug} needsBillingSetup={billingSetupRequired} />
-      <div>
-        <h1 className="text-2xl font-semibold">
-          {billingSetupRequired ? t("activateAccount") : t("title")}
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">
+      <Box>
+        <Typography variant="h5">{billingSetupRequired ? t("activateAccount") : t("title")}</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
           {billingSetupRequired ? t("choosePlan") : t("managePlanUsage")}
-        </p>
-      </div>
+        </Typography>
+      </Box>
 
-      {(billingSetupRequired || setup === "required") && (
-        <div className="rounded-lg border border-blue-500/30 bg-blue-500/10 px-4 py-3 text-sm text-blue-900 dark:text-blue-200">
-          {t("choosePlanToContinue")}
-        </div>
-      )}
-
-      {checkout === "success" && (
-        <div className="rounded-lg border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-800 dark:text-green-300">
-          {t("paymentConfirmPending")}
-        </div>
-      )}
+      {(billingSetupRequired || setup === "required") && <Alert severity="info">{t("choosePlanToContinue")}</Alert>}
+      {checkout === "success" && <Alert severity="success">{t("paymentConfirmPending")}</Alert>}
 
       {!billingSetupRequired && (
-      <section className="rounded-xl border p-5 space-y-4">
-        <h2 className="font-medium">{t("summary")}</h2>
-        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-          <div>
-            <dt className="text-muted-foreground">{t("plan")}</dt>
-            <dd className="font-medium">{planId}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{t("statusLabel")}</dt>
-            <dd className="font-medium">
-              {STATUS_LABELS[org.subscription_status ?? "trialing"] ??
-                org.subscription_status}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{t("outMessages")}</dt>
-            <dd className="font-medium">
-              {usage.messagesOut.toLocaleString()} / {quota.toLocaleString()}
-            </dd>
-          </div>
-          {org.subscription_current_period_end && (
-            <div>
-              <dt className="text-muted-foreground">{t("nextRenewal")}</dt>
-              <dd className="font-medium">
-                {new Date(org.subscription_current_period_end).toLocaleDateString()}
-              </dd>
-            </div>
-          )}
-        </dl>
-
-        <div className="h-2 rounded-full bg-muted overflow-hidden">
-          <div
-            className={`h-full transition-all ${
-              quotaExceeded
-                ? "bg-destructive"
-                : showQuotaWarning
-                  ? "bg-amber-500"
-                  : "bg-blue-500"
-            }`}
-            style={{ width: `${Math.min(100, usageRatio * 100)}%` }}
+        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+          <Typography variant="h6" sx={{ mb: 2 }}>
+            {t("summary")}
+          </Typography>
+          <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, mb: 2 }}>
+            {summary.map((item) => (
+              <Box key={item.label}>
+                <Typography variant="body2" color="text.secondary">
+                  {item.label}
+                </Typography>
+                <Typography sx={{ fontWeight: 600 }}>{item.value}</Typography>
+              </Box>
+            ))}
+          </Box>
+          <LinearProgress
+            variant="determinate"
+            value={Math.min(100, usageRatio * 100)}
+            color={quotaExceeded ? "error" : showQuotaWarning ? "warning" : "primary"}
+            sx={{ height: 8, borderRadius: 4 }}
           />
-        </div>
-
-        {showQuotaWarning && !quotaExceeded && (
-          <p className="text-sm text-amber-700 dark:text-amber-400">
-            {t("quotaWarning", { percent: Math.round(usageRatio * 100) })}
-          </p>
-        )}
-        {quotaExceeded && (
-          <p className="text-sm text-destructive">
-            {t("quotaExceeded")}
-          </p>
-        )}
-      </section>
+          {showQuotaWarning && !quotaExceeded && (
+            <Alert severity="warning" sx={{ mt: 2 }}>
+              {t("quotaWarning", { percent: Math.round(usageRatio * 100) })}
+            </Alert>
+          )}
+          {quotaExceeded && (
+            <Alert severity="error" sx={{ mt: 2 }}>
+              {t("quotaExceeded")}
+            </Alert>
+          )}
+        </Paper>
       )}
 
-      <section>
-        <h2 className="font-medium mb-4">
+      <Box>
+        <Typography variant="h6" sx={{ mb: 2 }}>
           {billingSetupRequired ? t("choosePlanLabel") : t("plans")}
-        </h2>
-        <BillingPlanCards
-          orgSlug={orgSlug}
-          plans={planCards}
-          needsBillingSetup={billingSetupRequired}
-        />
-      </section>
-    </div>
+        </Typography>
+        <BillingPlanCards orgSlug={orgSlug} plans={planCards} needsBillingSetup={billingSetupRequired} />
+      </Box>
+    </Stack>
   );
 }

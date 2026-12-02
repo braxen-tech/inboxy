@@ -1,10 +1,18 @@
 "use server";
 
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { getOrgBySlug } from "@/lib/get-org";
+import { requireOrgAdminWithModule } from "@/lib/authz-server";
 import { getStripe } from "@/infrastructure/adapters/stripe/client";
 import { logger } from "@/lib/logger";
 import { revalidatePath } from "next/cache";
+
+/** Server actions are public endpoints: only admins of a company with the "criador" module. */
+async function requireStoreAdmin(orgSlug: string) {
+  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  if (!auth.ok) return null;
+  const { data } = await getAdminClient().from("organizations").select("*").eq("id", auth.org.id).single();
+  return data;
+}
 
 interface CreateDiscountInput {
   code: string;
@@ -16,7 +24,7 @@ interface CreateDiscountInput {
 }
 
 export async function createDiscount(orgSlug: string, input: CreateDiscountInput) {
-  const org = await getOrgBySlug(orgSlug);
+  const org = await requireStoreAdmin(orgSlug);
   if (!org) return { error: "Organização não encontrada." };
   if (!org.stripe_account_id) return { error: "Stripe não configurado para esta organização." };
 
@@ -77,7 +85,7 @@ export async function createDiscount(orgSlug: string, input: CreateDiscountInput
 }
 
 export async function deactivateDiscount(orgSlug: string, discountId: string) {
-  const org = await getOrgBySlug(orgSlug);
+  const org = await requireStoreAdmin(orgSlug);
   if (!org) return { error: "Organização não encontrada." };
 
   const db = getAdminClient();
@@ -105,7 +113,7 @@ export async function deactivateDiscount(orgSlug: string, discountId: string) {
 }
 
 export async function reactivateDiscount(orgSlug: string, discountId: string) {
-  const org = await getOrgBySlug(orgSlug);
+  const org = await requireStoreAdmin(orgSlug);
   if (!org) return { error: "Organização não encontrada." };
 
   const db = getAdminClient();
@@ -140,7 +148,7 @@ export async function reactivateDiscount(orgSlug: string, discountId: string) {
 }
 
 export async function deleteDiscount(orgSlug: string, discountId: string) {
-  const org = await getOrgBySlug(orgSlug);
+  const org = await requireStoreAdmin(orgSlug);
   if (!org) return { error: "Organização não encontrada." };
 
   const db = getAdminClient();
@@ -169,7 +177,7 @@ export async function deleteDiscount(orgSlug: string, discountId: string) {
 }
 
 export async function listDiscounts(orgSlug: string) {
-  const org = await getOrgBySlug(orgSlug);
+  const org = await requireStoreAdmin(orgSlug);
   if (!org) return { error: "Organização não encontrada." };
 
   const db = getAdminClient();

@@ -1,8 +1,13 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import posthog from "posthog-js";
-import { Button } from "@/components/ui/button";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Paper from "@mui/material/Paper";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 import { createCheckoutSessionAction } from "./actions";
 import type { PlanId } from "@/lib/plans";
 
@@ -23,6 +28,7 @@ interface Props {
 
 export function BillingPlanCards({ orgSlug, plans, needsBillingSetup }: Props) {
   const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
 
   function subscribe(planId: PlanId) {
     if (process.env.NEXT_PUBLIC_POSTHOG_KEY) {
@@ -34,7 +40,7 @@ export function BillingPlanCards({ orgSlug, plans, needsBillingSetup }: Props) {
         if (process.env.NEXT_PUBLIC_POSTHOG_KEY) {
           posthog.captureException(new Error(r.error), { org_slug: orgSlug, plan_id: planId });
         }
-        alert(r.error);
+        setError(r.error);
         return;
       }
       if ("url" in r && r.url) {
@@ -44,46 +50,55 @@ export function BillingPlanCards({ orgSlug, plans, needsBillingSetup }: Props) {
   }
 
   return (
-    <div className="space-y-6">
-      <p className="text-sm text-muted-foreground">
+    <Stack spacing={2}>
+      <Typography variant="body2" color="text.secondary">
         Pagamento via Asaas — PIX, boleto ou cartão. A cobrança é mensal, sem fidelidade.
-      </p>
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      </Typography>
+      {error && (
+        <Alert severity="error" onClose={() => setError(null)}>
+          {error}
+        </Alert>
+      )}
+      <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" } }}>
         {plans.map((plan) => (
-          <div
+          <Paper
             key={plan.id}
-            className={`rounded-xl border p-5 flex flex-col ${
-              plan.isCurrent ? "border-blue-500/50 bg-blue-500/5" : "border-border"
-            }`}
+            variant="outlined"
+            sx={{
+              p: 3,
+              display: "flex",
+              flexDirection: "column",
+              borderColor: plan.isCurrent ? "primary.main" : "divider",
+              borderWidth: plan.isCurrent ? 2 : 1,
+            }}
           >
-            <div className="mb-4">
-              <h3 className="font-semibold text-lg">{plan.name}</h3>
-              <p className="text-2xl font-bold mt-1">
-                R$ {plan.price}
-                <span className="text-sm font-normal text-muted-foreground">/mês</span>
-              </p>
-              <p className="text-sm text-muted-foreground mt-1">
-                {plan.messageQuota.toLocaleString("pt-BR")} mensagens de saída/mês
-              </p>
-            </div>
-            <ul className="text-sm text-muted-foreground space-y-1.5 flex-1 mb-4">
+            <Typography variant="h6">{plan.name}</Typography>
+            <Typography sx={{ fontSize: 28, fontWeight: 800, fontFamily: "var(--font-bricolage), sans-serif", mt: 0.5 }}>
+              R$ {plan.price}
+              <Typography component="span" variant="body2" color="text.secondary">
+                /mês
+              </Typography>
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              {plan.messageQuota.toLocaleString("pt-BR")} mensagens de saída/mês
+            </Typography>
+            <Box component="ul" sx={{ pl: 2.5, m: 0, mb: 2, flex: 1, color: "text.secondary", fontSize: 14, "& li": { mb: 0.75 } }}>
               {plan.features.map((f) => (
-                <li key={f}>• {f}</li>
+                <li key={f}>{f}</li>
               ))}
-            </ul>
+            </Box>
             {plan.isCurrent && !needsBillingSetup ? (
-              <Button type="button" variant="secondary" disabled>
+              <Button variant="outlined" disabled>
                 Plano atual
               </Button>
             ) : (
-              <Button type="button" disabled={pending} onClick={() => subscribe(plan.id)}>
-                {pending ? "Redirecionando..." : "Assinar"}
+              <Button variant="contained" color="secondary" disabled={pending} onClick={() => subscribe(plan.id)}>
+                {pending ? "Redirecionando…" : "Assinar"}
               </Button>
             )}
-          </div>
+          </Paper>
         ))}
-      </div>
-    </div>
+      </Box>
+    </Stack>
   );
 }

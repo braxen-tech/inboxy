@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { MessagingChannel, SecretStore } from "@/domain/ports";
+import type { MessagingChannel, NativeChannelKind, SecretStore } from "@/domain/ports";
 import type { ConversationId, MessageId } from "@/domain/value-objects";
 import { toOrgId, toCorrelationId } from "@/domain/value-objects";
 import { acquireConversationLock, releaseConversationLock } from "../services/conversation-lock";
@@ -8,8 +8,8 @@ import { incrementUsage } from "../services/usage-tracker";
 import { generateNudgeReply } from "../services/generate-nudge-reply";
 import { needsBillingSetup } from "@/lib/billing-setup";
 import { isBotQueueStatus } from "@/lib/conversation-status";
-import { ChatwootClient } from "@/infrastructure/adapters/chatwoot/client";
-import { regenerateAndStoreBotToken } from "@/application/services/chatwoot-agent-bot-provision";
+import { sendToConversation, type SendableConversation } from "@/application/services/conversation-sender";
+import { HISTORY_FETCH_LIMIT, selectHistoryWindow, type HistoryRow } from "@/application/services/agent-history";
 import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { randomUUID } from "node:crypto";
@@ -29,7 +29,7 @@ interface SendFollowupInput {
 
 interface Deps {
   db: SupabaseClient;
-  messagingChannel: MessagingChannel;
+  resolveChannel: (kind: NativeChannelKind) => MessagingChannel;
   secretStore: SecretStore;
 }
 
@@ -69,7 +69,7 @@ async function lastMessageIsOutbound(
 }
 
 export async function sendFollowupMessage(deps: Deps, input: SendFollowupInput): Promise<void> {
-  const { db, messagingChannel, secretStore } = deps;
+  const { db, resolveChannel, secretStore } = deps;
   const correlationId = randomUUID();
   const ctx = {
     correlationId,
@@ -91,7 +91,7 @@ export async function sendFollowupMessage(deps: Deps, input: SendFollowupInput):
       .eq("id", input.orgId)
       .single();
 
-    if (!org?.followup_enabled || org.chatwoot_status !== "active") {
+    if (!org?.followup_enabled || org.suspended_at || org.deleted_at) {
       return;
     }
 
@@ -118,7 +118,7 @@ export async function sendFollowupMessage(deps: Deps, input: SendFollowupInput):
       .eq("organization_id", input.orgId)
       .single();
 
-    if (!conversation || !isBotQueueStatus(conversation.status)) {
+    if (!conversation || !conversation.channel_connection_id || !isBotQueueStatus(conversation.status)) {
       if (input.scheduledFollowupId) {
         await db
           .from("scheduled_followups")
@@ -161,14 +161,15 @@ export async function sendFollowupMessage(deps: Deps, input: SendFollowupInput):
       }
     }
 
-    const { data: messages } = await db
+    const { data: recentMessages } = await db
       .from("messages")
       .select("*")
       .eq("conversation_id", input.conversationId)
-      .order("created_at", { ascending: true })
-      .limit(100);
+      .order("created_at", { ascending: false })
+      .limit(HISTORY_FETCH_LIMIT);
+    const messages = selectHistoryWindow((recentMessages ?? []) as (HistoryRow & Record<string, unknown>)[]);
 
-    const history = (messages ?? []).map((m: Record<string, unknown>) => ({
+    const history = messages.map((m: Record<string, unknown>) => ({
       id: m.id as MessageId,
       organizationId: toOrgId(m.organization_id as string),
       conversationId: m.conversation_id as ConversationId,
@@ -209,87 +210,15 @@ export async function sendFollowupMessage(deps: Deps, input: SendFollowupInput):
       return;
     }
 
-    let sendToken: string | null = null;
-    if (org.chatwoot_agent_bot_access_token) {
-      try {
-        sendToken = secretStore.decrypt(org.chatwoot_agent_bot_access_token);
-      } catch {
-        logger.warn("Follow-up: cannot decrypt bot token", ctx);
-      }
-    }
-
-    const usedBotToken = !!sendToken;
-    if (!sendToken && org.chatwoot_api_token) {
-      try {
-        sendToken = secretStore.decrypt(org.chatwoot_api_token);
-      } catch {
-        logger.error("Follow-up: cannot decrypt Chatwoot token", ctx);
-        return;
-      }
-    }
-
-    if (!sendToken || !conversation.chatwoot_conversation_id) {
-      return;
-    }
-
-    if (
-      usedBotToken &&
-      org.chatwoot_api_url &&
-      org.chatwoot_api_token &&
-      org.chatwoot_account_id
-    ) {
-      try {
-        const adminToken = secretStore.decrypt(org.chatwoot_api_token);
-        const cw = new ChatwootClient(org.chatwoot_api_url, adminToken);
-        await cw.toggleConversationStatus(
-          org.chatwoot_account_id,
-          conversation.chatwoot_conversation_id,
-          "pending",
-        );
-      } catch (err) {
-        logger.warn("Follow-up: could not set Chatwoot pending", { ...ctx, error: String(err) });
-      }
-    }
-
-    const agentBotId =
-      usedBotToken && org.chatwoot_agent_bot_id
-        ? Number(org.chatwoot_agent_bot_id)
-        : undefined;
-
-    const target = {
-      kind: "chatwoot" as const,
-      apiUrl: org.chatwoot_api_url,
-      apiToken: sendToken,
-      accountId: org.chatwoot_account_id,
-      conversationId: conversation.chatwoot_conversation_id,
-      agentBotId,
-    };
-
-    let sendResult = await messagingChannel.send({ target, content: reply });
-
-    if (
-      !sendResult.ok &&
-      sendResult.error.code === "UNAUTHORIZED" &&
-      usedBotToken &&
-      org.chatwoot_agent_bot_id &&
-      org.chatwoot_api_token
-    ) {
-      const freshToken = await regenerateAndStoreBotToken(db, secretStore, input.orgId, {
-        chatwoot_api_url: org.chatwoot_api_url,
-        chatwoot_api_token: org.chatwoot_api_token,
-        chatwoot_account_id: org.chatwoot_account_id,
-        chatwoot_agent_bot_id: org.chatwoot_agent_bot_id,
-      }, ctx);
-      if (freshToken) {
-        sendResult = await messagingChannel.send({
-          target: { ...target, apiToken: freshToken },
-          content: reply,
-        });
-      }
-    }
+    const sendResult = await sendToConversation(
+      { db, secretStore, resolveChannel },
+      conversation as SendableConversation,
+      reply,
+      { enforceWhatsAppWindow: true },
+    );
 
     if (!sendResult.ok) {
-      logger.error("Follow-up send failed", { ...ctx, error: sendResult.error.message });
+      logger.error("Follow-up send failed", { ...ctx, error: sendResult.message });
       if (input.scheduledFollowupId) {
         await db
           .from("scheduled_followups")
@@ -305,12 +234,12 @@ export async function sendFollowupMessage(deps: Deps, input: SendFollowupInput):
       conversation_id: input.conversationId,
       direction: "outbound",
       content: reply,
-      external_message_id: `cw:${sendResult.value}`,
+      external_message_id: sendResult.externalMessageId,
       status: "replied",
+      sender_type: "ai",
       ai_metadata: {
         inputTokens: nudgeResult.value.inputTokens,
         outputTokens: nudgeResult.value.outputTokens,
-        sentAsBot: usedBotToken,
         followupType: input.followupType,
       },
       correlation_id: correlationId,

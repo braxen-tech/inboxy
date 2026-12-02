@@ -14,8 +14,6 @@ import { ShowProductImagesTool } from "./stripe/show-product-images";
 import { TransferToHumanTool } from "./transfer-to-human";
 import { LookupKnowledgeTool } from "./lookup-knowledge";
 import { ScheduleFollowupTool } from "./schedule-followup";
-import { ManageConversationLabelsTool } from "./manage-conversation-labels";
-import { UpdateChatwootContactTool } from "./update-chatwoot-contact";
 
 interface ToolRegistryDeps {
   calendarProvider: CalendarProvider;
@@ -41,9 +39,6 @@ export function createToolRegistry(deps: ToolRegistryDeps): InMemoryToolRegistry
   registry.register(new ShowProductImagesTool(deps.productCatalog));
   registry.register(new TransferToHumanTool(deps.db));
   registry.register(new ScheduleFollowupTool(deps.db));
-  // Enabled automatically when Chatwoot is connected (see resolveEnabledToolsForOrg).
-  registry.register(new ManageConversationLabelsTool());
-  registry.register(new UpdateChatwootContactTool(deps.db));
 
   if (deps.knowledgeRetriever) {
     registry.register(new LookupKnowledgeTool(deps.knowledgeRetriever));

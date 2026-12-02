@@ -8,19 +8,13 @@ import { isBotQueueStatus, type ConversationStatus } from "@/lib/conversation-st
 import { logger } from "@/lib/logger";
 import { randomUUID } from "node:crypto";
 
-/** How an inbound message finds (or creates) its local conversation row. */
-export type ConversationKey =
-  | {
-      kind: "chatwoot";
-      chatwootConversationId: number;
-      fields: { chatwoot_channel?: string; chatwoot_inbox_id?: number };
-    }
-  | {
-      kind: "connection";
-      connectionId: string;
-      channel: NativeChannelKind;
-      externalContactId: string;
-    };
+/** How an inbound message finds (or creates) its local conversation row: channel connection + contact. */
+export type ConversationKey = {
+  kind: "connection";
+  connectionId: string;
+  channel: NativeChannelKind;
+  externalContactId: string;
+};
 
 export interface IngestOptions {
   initialConversationStatus?: ConversationStatus | null;
@@ -43,19 +37,15 @@ export interface IngestInput {
 }
 
 function conversationFilter(key: ConversationKey): Record<string, string | number> {
-  return key.kind === "chatwoot"
-    ? { chatwoot_conversation_id: key.chatwootConversationId }
-    : { channel_connection_id: key.connectionId, external_contact_id: key.externalContactId };
+  return { channel_connection_id: key.connectionId, external_contact_id: key.externalContactId };
 }
 
 function conversationFields(key: ConversationKey): Record<string, string | number> {
-  return key.kind === "chatwoot"
-    ? { chatwoot_conversation_id: key.chatwootConversationId, ...key.fields }
-    : {
-        channel: key.channel,
-        channel_connection_id: key.connectionId,
-        external_contact_id: key.externalContactId,
-      };
+  return {
+    channel: key.channel,
+    channel_connection_id: key.connectionId,
+    external_contact_id: key.externalContactId,
+  };
 }
 
 export async function ingestInboundMessage(
@@ -153,7 +143,6 @@ export async function ingestInboundMessage(
       .update({
         last_message_at: now,
         last_inbound_at: now,
-        ...(key.kind === "chatwoot" ? key.fields : {}),
       })
       .eq("id", conversation.id);
 

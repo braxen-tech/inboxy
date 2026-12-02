@@ -83,7 +83,7 @@ export function parseStartInTimeZone(input: string, timeZone: string): Date | nu
   return result;
 }
 
-/** E.164 phone (+5511999999999) or null. Chatwoot can send formatted numbers; other channels send ids. */
+/** E.164 phone (+5511999999999) or null. Channels may send formatted numbers or non-phone ids (Telegram). */
 export function toE164(phone: string | null | undefined): string | null {
   if (!phone) return null;
   const trimmed = phone.trim();

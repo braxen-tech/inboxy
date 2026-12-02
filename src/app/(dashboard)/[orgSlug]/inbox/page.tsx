@@ -1,0 +1,40 @@
+import { notFound } from "next/navigation";
+import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
+import { requireOrgMemberWithModule } from "@/lib/authz-server";
+import { listInboxConversations, normalizeTab, tabsFor } from "@/application/services/inbox";
+import { listTeamMembers } from "@/application/services/team";
+import { InboxView } from "./inbox-view";
+
+interface Props {
+  params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<{ tab?: string; c?: string }>;
+}
+
+export const metadata = { title: "Inbox · Inboxy" };
+
+export default async function InboxPage({ params, searchParams }: Props) {
+  const { orgSlug } = await params;
+  const { tab: rawTab, c } = await searchParams;
+  const auth = await requireOrgMemberWithModule(orgSlug, "atendimento");
+  if (!auth.ok) notFound();
+
+  const db = getAdminClient();
+  const tab = normalizeTab(rawTab, auth.role);
+  const [items, members] = await Promise.all([
+    listInboxConversations(db, { orgId: auth.org.id, userId: auth.user.id, role: auth.role, tab }),
+    listTeamMembers(db, auth.org.id, auth.org.owner_user_id),
+  ]);
+
+  return (
+    <InboxView
+      orgSlug={orgSlug}
+      role={auth.role}
+      currentUserId={auth.user.id}
+      tabs={[...tabsFor(auth.role)]}
+      initialTab={tab}
+      initialItems={items}
+      initialConversationId={c ?? null}
+      members={members.map((m) => ({ id: m.userId, name: m.displayName }))}
+    />
+  );
+}

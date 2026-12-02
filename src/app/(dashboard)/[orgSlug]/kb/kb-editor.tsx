@@ -2,8 +2,12 @@
 
 import { useState, useTransition } from "react";
 import posthog from "posthog-js";
-import { Textarea } from "@/components/ui/textarea";
-import { Button } from "@/components/ui/button";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import { updateKnowledgeBase } from "./actions";
 
 interface Props {
@@ -32,41 +36,34 @@ export function KbEditor({ orgId, orgSlug, initialValue }: Props) {
         if (process.env.NEXT_PUBLIC_POSTHOG_KEY) {
           posthog.capture("kb_saved", { org_slug: orgSlug, content_length: value.length });
         }
-        setMessage({ type: "success", text: "Knowledge base salva com sucesso." });
+        setMessage({ type: "success", text: "Base de conhecimento salva." });
       }
       setTimeout(() => setMessage(null), 3000);
     });
   }
 
   return (
-    <div className="space-y-3">
-      <Textarea
+    <Stack spacing={1.5}>
+      <TextField
+        multiline
+        minRows={14}
+        maxRows={32}
+        fullWidth
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        rows={20}
-        className="font-mono text-sm"
         placeholder={"# Nome da Clínica\n\n## Serviços\n- Consulta geral\n- Limpeza dental\n\n## Horários\nSegunda a sexta, 8h às 18h.\n\n## Endereço\nRua Exemplo, 123"}
+        slotProps={{ input: { sx: { fontFamily: "var(--font-geist-mono), ui-monospace, monospace", fontSize: 13, bgcolor: "background.paper" } } }}
       />
-      <div className="flex items-center justify-between">
-        <span className="text-xs text-muted-foreground">
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}>
+        <Typography variant="caption" color={tokenEstimate > 40000 ? "error" : "text.secondary"}>
           {charCount.toLocaleString()} caracteres · ~{tokenEstimate.toLocaleString()} tokens
-          {tokenEstimate > 40000 && (
-            <span className="text-destructive ml-2">
-              ⚠ KB grande — considere migrar para RAG em breve
-            </span>
-          )}
-        </span>
-        <div className="flex items-center gap-3">
-          {message && (
-            <span className={`text-sm ${message.type === "error" ? "text-destructive" : "text-green-600"}`}>
-              {message.text}
-            </span>
-          )}
-          <Button onClick={handleSave} disabled={isPending}>
-            {isPending ? "Salvando..." : "Salvar"}
-          </Button>
-        </div>
-      </div>
-    </div>
+          {tokenEstimate > 40000 && " · base grande: prefira enviar como documento"}
+        </Typography>
+        <Button variant="contained" color="secondary" onClick={handleSave} disabled={isPending}>
+          {isPending ? "Salvando…" : "Salvar"}
+        </Button>
+      </Box>
+      {message && <Alert severity={message.type}>{message.text}</Alert>}
+    </Stack>
   );
 }

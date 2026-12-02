@@ -1,6 +1,10 @@
 import { getOrgBySlug } from "@/lib/get-org";
 import { normalizeFollowupIdleMinutes } from "@/lib/followup-idle-options";
 import { notFound } from "next/navigation";
+import Box from "@mui/material/Box";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import { requireOrgAdminWithModule } from "@/lib/authz-server";
 import { AgentForm } from "./agent-form";
 
 interface Props {
@@ -9,17 +13,19 @@ interface Props {
 
 export default async function AgentPage({ params }: Props) {
   const { orgSlug } = await params;
+  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  if (!auth.ok) notFound();
   const org = await getOrgBySlug(orgSlug);
   if (!org) notFound();
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Agente</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Configure a personalidade e comportamento do agente de IA.
-        </p>
-      </div>
+    <Stack spacing={3}>
+      <Box>
+        <Typography variant="h5">Agente de IA</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Configure a personalidade e o comportamento do agente de IA.
+        </Typography>
+      </Box>
       <AgentForm
         orgId={org.id}
         orgSlug={orgSlug}
@@ -27,6 +33,6 @@ export default async function AgentPage({ params }: Props) {
         initialFollowupEnabled={org.followup_enabled ?? false}
         initialFollowupIdleMinutes={normalizeFollowupIdleMinutes(org.followup_idle_minutes ?? 60)}
       />
-    </div>
+    </Stack>
   );
 }

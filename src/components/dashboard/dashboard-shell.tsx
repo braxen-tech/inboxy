@@ -13,6 +13,8 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
+  MessagesSquare,
+  UsersRound,
   CreditCard,
   Mail,
   Package,
@@ -47,11 +49,22 @@ import { ThemeToggle } from "@/components/theme-toggle";
 
 const DRAWER_WIDTH = 256;
 
+export interface NavOptions {
+  role: "admin" | "agent";
+  isOwner: boolean;
+  billingEnabled: boolean;
+  modules: readonly ("atendimento" | "criador")[];
+  unassignedCount: number;
+}
+
 interface DashboardShellProps {
   orgSlug: string;
   orgName: string;
-  chatwootActive: boolean;
+  role: "admin" | "agent";
+  isOwner: boolean;
   billingEnabled?: boolean;
+  modules?: readonly ("atendimento" | "criador")[];
+  unassignedCount?: number;
   children: React.ReactNode;
 }
 
@@ -62,50 +75,63 @@ type NavItem = {
   label: string;
   icon: Icon;
   subItems?: Array<{ href: string; label: string; icon: Icon }>;
+  badge?: number;
 };
 
-function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>) {
-  return [
+function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOptions) {
+  const isAdmin = nav.role === "admin";
+  const atendimento = nav.modules.includes("atendimento");
+  const criador = nav.modules.includes("criador");
+  const groups: { label: string; items: (NavItem | false)[] }[] = [
     {
       label: t("attendance"),
       items: [
-        { href: "kb", label: t("knowledgeBase"), icon: BookOpen },
-        { href: "agent", label: t("aiAgent"), icon: Bot },
+        atendimento && { href: "inbox", label: t("inbox"), icon: MessagesSquare, badge: nav.unassignedCount },
+        atendimento && isAdmin && { href: "kb", label: t("knowledgeBase"), icon: BookOpen },
+        atendimento && isAdmin && { href: "agent", label: t("aiAgent"), icon: Bot },
       ],
     },
     {
+      // Creator (influencer) product — only for companies with the "criador" module.
       label: t("store"),
-      items: [
-        {
-          href: "store",
-          label: t("myStore"),
-          icon: Store,
-          subItems: [
-            { href: "store/profile", label: t("profile"), icon: User },
-            { href: "store/content", label: t("content"), icon: LayoutGrid },
-            { href: "store/analytics", label: t("analytics"), icon: BarChart3 },
-            { href: "store/theme", label: t("theme"), icon: Palette },
-            { href: "store/discounts", label: t("discounts"), icon: Tag },
-          ],
-        },
-        { href: "catalog", label: t("catalog"), icon: Tag },
-        { href: "products", label: t("digitalProducts"), icon: Package },
-        { href: "courses", label: t("courses"), icon: GraduationCap },
-        { href: "mentoring", label: t("mentoring"), icon: Calendar },
-        { href: "customers", label: t("customers"), icon: Users },
-        { href: "broadcasts", label: t("broadcasts"), icon: Mail },
-      ],
+      items:
+        isAdmin && criador
+          ? [
+              {
+                href: "store",
+                label: t("myStore"),
+                icon: Store,
+                subItems: [
+                  { href: "store/profile", label: t("profile"), icon: User },
+                  { href: "store/content", label: t("content"), icon: LayoutGrid },
+                  { href: "store/analytics", label: t("analytics"), icon: BarChart3 },
+                  { href: "store/theme", label: t("theme"), icon: Palette },
+                  { href: "store/discounts", label: t("discounts"), icon: Tag },
+                ],
+              },
+              { href: "catalog", label: t("catalog"), icon: Tag },
+              { href: "products", label: t("digitalProducts"), icon: Package },
+              { href: "courses", label: t("courses"), icon: GraduationCap },
+              { href: "mentoring", label: t("mentoring"), icon: Calendar },
+              { href: "customers", label: t("customers"), icon: Users },
+              { href: "broadcasts", label: t("broadcasts"), icon: Mail },
+            ]
+          : [],
     },
     {
       label: t("settings"),
       items: [
-        { href: "integrations", label: t("integrations"), icon: Plug },
-        { href: "finances", label: t("finances"), icon: Wallet },
-        { href: "billing", label: t("billing"), icon: CreditCard },
-        { href: "settings", label: t("settings"), icon: Settings },
+        isAdmin && { href: "integrations", label: t("integrations"), icon: Plug },
+        isAdmin && { href: "team", label: t("team"), icon: UsersRound },
+        isAdmin && criador && { href: "finances", label: t("finances"), icon: Wallet },
+        nav.isOwner && nav.billingEnabled && { href: "billing", label: t("billing"), icon: CreditCard },
+        isAdmin && { href: "settings", label: t("settings"), icon: Settings },
       ],
     },
-  ] as { label: string; items: NavItem[] }[];
+  ];
+  return groups
+    .map((g) => ({ label: g.label, items: g.items.filter((i): i is NavItem => Boolean(i)) }))
+    .filter((g) => g.items.length > 0);
 }
 
 const COLLAPSED_GROUPS_STORAGE_KEY = "inboxy:collapsed-nav-groups";
@@ -136,6 +162,8 @@ const navItemSx: SystemStyleObject<Theme> = {
   "&.Mui-selected, &.Mui-selected:hover": {
     bgcolor: "var(--sidebar-accent)",
     color: "var(--sidebar-accent-foreground)",
+    // Brand yellow marker on the active item (same accent as the site).
+    boxShadow: "inset 3px 0 0 #ffd43b",
   },
   "& .MuiListItemIcon-root": { minWidth: 28, color: "inherit" },
 };
@@ -144,18 +172,15 @@ function NavLinks({
   orgSlug,
   pathname,
   onNavigate,
-  billingEnabled,
+  nav,
 }: {
   orgSlug: string;
   pathname: string;
   onNavigate?: () => void;
-  billingEnabled: boolean;
+  nav: NavOptions;
 }) {
   const t = useTranslations("nav");
-  const groups = buildNavGroups(t).map((group) => ({
-    ...group,
-    items: group.items.filter((item) => billingEnabled || item.href !== "billing"),
-  }));
+  const groups = buildNavGroups(t, nav);
 
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -213,7 +238,7 @@ function NavLinks({
             </ListItemButton>
 
             <Collapse in={open} timeout="auto">
-              {group.items.map(({ href, label, icon: Icon, subItems }) => {
+              {group.items.map(({ href, label, icon: Icon, subItems, badge }) => {
                 const path = `/${orgSlug}/${href}`;
                 const active = isPathActive(pathname, path);
                 return (
@@ -221,6 +246,13 @@ function NavLinks({
                     <ListItemButton component={Link} href={path} onClick={onNavigate} selected={active} sx={navItemSx}>
                       <ListItemIcon><Icon size={16} aria-hidden /></ListItemIcon>
                       <ListItemText primary={label} slotProps={{ primary: { sx: { fontSize: 14, fontWeight: 500 } } }} />
+                      {!!badge && (
+                        <Chip
+                          size="small"
+                          label={badge > 99 ? "99+" : badge}
+                          sx={{ height: 20, fontSize: 11, fontWeight: 800, bgcolor: "#ffd43b", color: "#0e0e10" }}
+                        />
+                      )}
                     </ListItemButton>
                     {active && subItems?.map(({ href: subHref, label: subLabel, icon: SubIcon }) => {
                       const subPath = `/${orgSlug}/${subHref}`;
@@ -260,14 +292,14 @@ function SidebarContent({
   pathname,
   onNavigate,
   onClose,
-  billingEnabled,
+  nav,
 }: {
   orgSlug: string;
   orgName: string;
   pathname: string;
   onNavigate?: () => void;
   onClose?: () => void;
-  billingEnabled: boolean;
+  nav: NavOptions;
 }) {
   const tNav = useTranslations("nav");
   const tCommon = useTranslations("common");
@@ -320,7 +352,7 @@ function SidebarContent({
       </Box>
 
       <Box sx={{ minHeight: 0, flex: 1, overflowY: "auto", pt: 1.5 }}>
-        <NavLinks orgSlug={orgSlug} pathname={pathname} onNavigate={onNavigate} billingEnabled={billingEnabled} />
+        <NavLinks orgSlug={orgSlug} pathname={pathname} onNavigate={onNavigate} nav={nav} />
       </Box>
 
       <Box sx={{ flexShrink: 0, borderTop: "1px solid var(--sidebar-border)", p: 1.5 }}>
@@ -352,14 +384,20 @@ const drawerPaperSx: SystemStyleObject<Theme> = {
 export function DashboardShell({
   orgSlug,
   orgName,
-  chatwootActive,
+  role,
+  isOwner,
   billingEnabled = true,
+  modules = ["atendimento"],
+  unassignedCount = 0,
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const tNav = useTranslations("nav");
   const tDash = useTranslations("dashboard");
+  const nav: NavOptions = { role, isOwner, billingEnabled, modules, unassignedCount };
+  // The Inbox is a two-pane workspace: let it use the full width.
+  const fullWidth = isPathActive(pathname, `/${orgSlug}/inbox`);
 
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default", display: { lg: "flex" } }}>
@@ -376,7 +414,7 @@ export function DashboardShell({
           pathname={pathname}
           onNavigate={() => setMobileOpen(false)}
           onClose={() => setMobileOpen(false)}
-          billingEnabled={billingEnabled}
+          nav={nav}
         />
       </Drawer>
 
@@ -390,7 +428,7 @@ export function DashboardShell({
           "& .MuiDrawer-paper": { ...drawerPaperSx, position: "sticky", top: 0, height: "100vh" },
         }}
       >
-        <SidebarContent orgSlug={orgSlug} orgName={orgName} pathname={pathname} billingEnabled={billingEnabled} />
+        <SidebarContent orgSlug={orgSlug} orgName={orgName} pathname={pathname} nav={nav} />
       </Drawer>
 
       <Box sx={{ display: "flex", minWidth: 0, flex: 1, flexDirection: "column" }}>
@@ -415,15 +453,20 @@ export function DashboardShell({
             </Box>
             <Chip
               size="small"
-              color={chatwootActive ? "success" : "warning"}
               variant="outlined"
-              label={chatwootActive ? tDash("statusActive") : tDash("statusPending")}
+              label={role === "admin" ? tDash("roleAdmin") : tDash("roleAgent")}
             />
           </Toolbar>
         </AppBar>
 
         <Box component="main" sx={{ flex: 1, overflow: "auto" }}>
-          <Box sx={{ mx: "auto", width: "100%", maxWidth: 1024, px: { xs: 2, sm: 3 }, py: { xs: 3, sm: 4 } }}>
+          <Box
+            sx={
+              fullWidth
+                ? { width: "100%", height: { xs: "calc(100vh - 56px)", lg: "100vh" } }
+                : { mx: "auto", width: "100%", maxWidth: 1024, px: { xs: 2, sm: 3 }, py: { xs: 3, sm: 4 } }
+            }
+          >
             {children}
           </Box>
         </Box>

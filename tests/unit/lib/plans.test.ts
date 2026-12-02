@@ -2,9 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   PLANS,
   LOOKUP_KNOWLEDGE_TOOL,
-  CHATWOOT_HANDOFF_TOOL,
-  CHATWOOT_LABEL_TOOL,
-  CHATWOOT_CONTACT_TOOL,
+  HANDOFF_TOOL,
   resolveAllowedTools,
   resolveEnabledToolsForOrg,
 } from "@/lib/plans";
@@ -44,16 +42,14 @@ describe("plans", () => {
     expect(proConnected).toContain("book_calendar_appointment");
   });
 
-  it("includes transfer_to_human when Chatwoot is active", () => {
+  it("always includes transfer_to_human and drops legacy Chatwoot tools", () => {
     const tools = resolveEnabledToolsForOrg({
       subscription_plan: "starter",
-      chatwoot_status: "active",
-      chatwoot_api_token: "tok",
-      chatwoot_account_id: "1",
+      tools_enabled: ["manage_conversation_labels", "update_chatwoot_contact"],
     });
-    expect(tools).toContain(CHATWOOT_HANDOFF_TOOL);
-    expect(tools).toContain(CHATWOOT_LABEL_TOOL);
-    expect(tools).toContain(CHATWOOT_CONTACT_TOOL);
+    expect(tools).toContain(HANDOFF_TOOL);
+    expect(tools).not.toContain("manage_conversation_labels");
+    expect(tools).not.toContain("update_chatwoot_contact");
   });
 
   it("includes lookup_knowledge when org has indexed documents", () => {

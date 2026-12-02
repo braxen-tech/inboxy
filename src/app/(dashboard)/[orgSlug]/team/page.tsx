@@ -1,0 +1,23 @@
+import { notFound } from "next/navigation";
+import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
+import { requireOrgAdmin } from "@/lib/authz-server";
+import { listPendingInvites, listTeamMembers } from "@/application/services/team";
+import { TeamManager } from "./team-manager";
+
+interface Props {
+  params: Promise<{ orgSlug: string }>;
+}
+
+export default async function TeamPage({ params }: Props) {
+  const { orgSlug } = await params;
+  const auth = await requireOrgAdmin(orgSlug);
+  if (!auth.ok) notFound();
+
+  const db = getAdminClient();
+  const [members, invites] = await Promise.all([
+    listTeamMembers(db, auth.org.id, auth.org.owner_user_id),
+    listPendingInvites(db, auth.org.id),
+  ]);
+
+  return <TeamManager orgSlug={orgSlug} currentUserId={auth.user.id} members={members} invites={invites} />;
+}

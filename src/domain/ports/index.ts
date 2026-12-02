@@ -8,7 +8,6 @@ export type {
   SendTarget,
   ChannelKind,
   NativeChannelKind,
-  ChatwootInboundMeta,
 } from "./messaging-channel";
 
 export type {
@@ -26,7 +25,6 @@ export type {
   CalendarContext,
   AsaasContext,
   PaymentContext,
-  ChatwootContext,
 } from "./tool-registry";
 
 export type { EventBus, DomainEvent } from "./event-bus";

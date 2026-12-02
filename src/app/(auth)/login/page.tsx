@@ -1,5 +1,6 @@
 import { MarketingHeader } from "@/components/marketing/marketing-header";
 import { LoginForm } from "./login-form";
+import { publicSignupEnabled } from "@/lib/features";
 
 export default function LoginPage() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
@@ -29,6 +30,7 @@ export default function LoginPage() {
     <LoginForm
       supabaseUrl={supabaseUrl.trim()}
       supabaseAnonKey={supabaseAnonKey.trim()}
+      allowSignup={publicSignupEnabled()}
     />
   );
 }

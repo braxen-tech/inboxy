@@ -18,17 +18,6 @@ export interface PaymentContext {
   stripeAccountId: string;
 }
 
-export interface ChatwootContext {
-  apiUrl: string;
-  /** Admin API token */
-  apiToken: string;
-  botAccessToken?: string | null;
-  accountId: string;
-  conversationId: number;
-  /** Chatwoot contact ID from local metadata or conversation API */
-  contactId?: number;
-}
-
 export interface ToolContext {
   orgId: OrgId;
   contactPhone: string;
@@ -39,7 +28,6 @@ export interface ToolContext {
   /** @deprecated Use payment instead */
   asaas?: AsaasContext;
   payment?: PaymentContext;
-  chatwoot?: ChatwootContext;
 }
 
 export interface AgentTool {

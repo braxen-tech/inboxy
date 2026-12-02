@@ -5,6 +5,7 @@ import {
   pilotSubscriptionFields,
 } from "@/lib/billing-setup";
 import { logger } from "@/lib/logger";
+import { publicSignupEnabled } from "@/lib/features";
 import { captureServerEvent } from "@/lib/posthog-server";
 
 type AuthUser = {
@@ -72,6 +73,9 @@ export async function ensureUserOrganization(user: AuthUser): Promise<{ slug: st
     await grantPilotSubscriptionIfNeeded(existing.id, existing.stripe_subscription_id);
     return { slug: existing.slug };
   }
+
+  // Invite-only mode: organizations are created by the platform admin, never on login.
+  if (!publicSignupEnabled()) return null;
 
   const email = user.email ?? "user@example.com";
   const slug = await uniqueSlug(slugFromEmail(email));

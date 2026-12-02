@@ -3,8 +3,9 @@ import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { MuiProvider } from "@/components/mui-provider";
 import { PostHogIdentify } from "@/components/posthog-identify";
 import { isPilotMode } from "@/lib/billing-setup";
-import { getOrgBySlug } from "@/lib/get-org";
-import { getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
+import { getOrgAccess } from "@/lib/authz-server";
+import { countUnassignedConversations } from "@/application/services/inbox";
+import { SuspendedNotice } from "@/components/dashboard/suspended-notice";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -13,38 +14,46 @@ interface LayoutProps {
 
 export default async function DashboardLayout({ children, params }: LayoutProps) {
   const { orgSlug } = await params;
-  const org = await getOrgBySlug(orgSlug);
 
-  if (!org) notFound();
+  // Service-role lookup + membership check: non-members (and portal end users) get 404.
+  const access = await getOrgAccess(orgSlug);
+  if (!access) notFound();
+  const { user, org, role } = access;
 
-  const supabase = await getServerClientFromCookies();
-  const { data: { user } } = await supabase.auth.getUser();
+  if (org.suspended_at) {
+    return (
+      <MuiProvider>
+        <SuspendedNotice orgName={org.name} />
+      </MuiProvider>
+    );
+  }
 
-  // getOrgBySlug uses the admin client (bypasses RLS) — without this check, any
-  // authenticated user (including portal end_users) could view any org's dashboard.
-  if (!user || org.owner_user_id !== user.id) notFound();
+  const unassignedCount = org.modules.includes("atendimento")
+    ? await countUnassignedConversations(org.id)
+    : 0;
 
   return (
     <>
-      {user && (
-        <PostHogIdentify
-          userId={user.id}
-          email={user.email}
-          orgId={org.id}
-          orgSlug={orgSlug}
-          orgName={org.name}
-          plan={org.subscription_plan}
-        />
-      )}
-      <MuiProvider>
-      <DashboardShell
+      <PostHogIdentify
+        userId={user.id}
+        email={user.email}
+        orgId={org.id}
         orgSlug={orgSlug}
         orgName={org.name}
-        chatwootActive={org.chatwoot_status === "active"}
-        billingEnabled={!isPilotMode()}
-      >
-        {children}
-      </DashboardShell>
+        plan={org.subscription_plan}
+      />
+      <MuiProvider>
+        <DashboardShell
+          orgSlug={orgSlug}
+          orgName={org.name}
+          role={role}
+          isOwner={access.isOwner}
+          billingEnabled={!isPilotMode()}
+          modules={org.modules}
+          unassignedCount={unassignedCount}
+        >
+          {children}
+        </DashboardShell>
       </MuiProvider>
     </>
   );

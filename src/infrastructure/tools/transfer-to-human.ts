@@ -4,10 +4,8 @@ import type { AgentTool, ToolContext, ToolError } from "@/domain/ports";
 import type { Result } from "@/domain/errors";
 import { Ok, Err } from "@/domain/errors";
 import { handoffConversationToHuman } from "@/application/services/conversation-handoff";
-import {
-  fetchAccountAgents,
-  resolveAgentByName,
-} from "@/application/services/conversation-assignment";
+import { resolveAgentByName } from "@/application/services/conversation-assignment";
+import { listAssignableMembers } from "@/application/services/team";
 
 const inputSchema = z.object({
   reason: z
@@ -18,14 +16,14 @@ const inputSchema = z.object({
     .string()
     .optional()
     .describe(
-      'Nome do atendente humano no Chatwoot quando o prompt definir roteamento (ex.: "Ana Silva"). Omita para fila geral.',
+      'Nome do atendente quando o prompt definir roteamento (ex.: "Ana Silva"). Omita para a fila geral.',
     ),
 });
 
 export class TransferToHumanTool implements AgentTool {
   name = "transfer_to_human";
   description =
-    "Transfere a conversa para um atendente humano. Obrigatório quando o cliente pedir explicitamente por uma pessoa/atendente. " +
+    "Transfere a conversa para um atendente humano no Inbox. Obrigatório quando o cliente pedir explicitamente por uma pessoa/atendente. " +
     "Também use quando o prompt da organização definir outras situações de handoff ou roteamento para um atendente específico (assignee_name).";
   inputSchema = inputSchema;
 
@@ -37,47 +35,38 @@ export class TransferToHumanTool implements AgentTool {
       return Err({ code: "VALIDATION_FAILED", message: "Parâmetros inválidos." });
     }
 
-    let assigneeId: number | undefined;
+    let assigneeUserId: string | undefined;
     let assigneeName: string | undefined;
 
-    if (ctx.chatwoot && parsed.data.assignee_name?.trim()) {
-      const agents = await fetchAccountAgents({
-        apiUrl: ctx.chatwoot.apiUrl,
-        apiToken: ctx.chatwoot.apiToken,
-        accountId: ctx.chatwoot.accountId,
-      });
-      const resolved = resolveAgentByName(parsed.data.assignee_name, agents);
+    if (parsed.data.assignee_name?.trim()) {
+      const { data: org } = await this.db
+        .from("organizations")
+        .select("owner_user_id")
+        .eq("id", String(ctx.orgId))
+        .maybeSingle();
+      const members = org ? await listAssignableMembers(this.db, String(ctx.orgId), org.owner_user_id as string) : [];
+      const resolved = resolveAgentByName(
+        parsed.data.assignee_name,
+        members.map((m) => ({ id: m.id, name: m.name, email: m.email })),
+      );
       if (!resolved.ok) {
         return Err({ code: "EXECUTION_FAILED", message: resolved.error });
       }
-      assigneeId = resolved.agent.id;
+      assigneeUserId = resolved.agent.id;
       assigneeName = resolved.agent.name;
     }
 
-    // Without the Chatwoot side the conversation would stay "pending" there: humans would not see it
-    // in the Open queue and the next customer message would bring the bot back.
     const handoff = await handoffConversationToHuman({
       db: this.db,
       orgId: String(ctx.orgId),
       conversationId: ctx.conversationId,
-      assigneeId,
+      assigneeUserId: assigneeUserId ?? null,
       assigneeName,
-      ...(ctx.chatwoot
-        ? {
-            chatwoot: {
-              apiUrl: ctx.chatwoot.apiUrl,
-              adminToken: ctx.chatwoot.apiToken,
-              botToken: ctx.chatwoot.botAccessToken,
-              accountId: ctx.chatwoot.accountId,
-              conversationId: ctx.chatwoot.conversationId,
-            },
-          }
-        : {}),
       logContext: {
         orgId: String(ctx.orgId),
         conversationId: ctx.conversationId,
         reason: parsed.data.reason ?? "user_requested",
-        assigneeName: assigneeName ?? "",
+        trigger: "ai_tool",
       },
     });
 

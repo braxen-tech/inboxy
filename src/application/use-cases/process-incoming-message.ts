@@ -1,10 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AgentRunner, ChannelKind, MessagingChannel, ToolRegistry } from "@/domain/ports";
-import {
-  buildSendTarget,
-  getChannelConnection,
-  type ChannelConnection,
-} from "@/application/services/channel-connections";
+import type { AgentRunner, CalendarContext, MessagingChannel, NativeChannelKind, PaymentContext, ToolRegistry } from "@/domain/ports";
 import type { SecretStore } from "@/domain/ports";
 import type { MessageId, ConversationId } from "@/domain/value-objects";
 import { toOrgId, toCorrelationId } from "@/domain/value-objects";
@@ -14,17 +9,11 @@ import { notifyQuotaExceeded } from "../services/quota-notification";
 import { incrementUsage } from "../services/usage-tracker";
 import { needsBillingSetup } from "@/lib/billing-setup";
 import { isBotQueueStatus } from "@/lib/conversation-status";
-import {
-  QUOTA_HANDOFF_MESSAGE,
-  resolveEnabledToolsForOrg,
-  CHATWOOT_LABEL_TOOL,
-  CHATWOOT_HANDOFF_TOOL,
-} from "@/lib/plans";
-import { fetchAccountLabelTitles } from "@/application/services/conversation-labels";
-import { fetchAccountAgents } from "@/application/services/conversation-assignment";
-import { ChatwootClient } from "@/infrastructure/adapters/chatwoot/client";
+import { QUOTA_HANDOFF_MESSAGE, resolveEnabledToolsForOrg, HANDOFF_TOOL } from "@/lib/plans";
 import { handoffConversationToHuman } from "@/application/services/conversation-handoff";
-import { regenerateAndStoreBotToken } from "@/application/services/chatwoot-agent-bot-provision";
+import { sendToConversation, type SendableConversation } from "@/application/services/conversation-sender";
+import { listAssignableMembers } from "@/application/services/team";
+import { HISTORY_FETCH_LIMIT, selectHistoryWindow, type HistoryRow } from "@/application/services/agent-history";
 import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 import {
@@ -34,6 +23,7 @@ import {
 } from "@/lib/operational-telemetry";
 
 const BILLING_ACTIVE_STATUSES = new Set(["active", "trialing"]);
+const CALENDAR_TOOLS = new Set(["check_calendar_availability", "book_calendar_appointment"]);
 
 async function orgHasReadyKbDocuments(db: SupabaseClient, orgId: string): Promise<boolean> {
   const { count, error } = await db
@@ -53,23 +43,9 @@ async function orgHasReadyKbDocuments(db: SupabaseClient, orgId: string): Promis
 interface Deps {
   db: SupabaseClient;
   agentRunner: AgentRunner;
-  resolveChannel: (kind: ChannelKind) => MessagingChannel;
+  resolveChannel: (kind: NativeChannelKind) => MessagingChannel;
   toolRegistry: ToolRegistry;
   secretStore: SecretStore;
-}
-
-/** Sends through a native connection (WhatsApp Cloud / Telegram) to the conversation's contact. */
-async function sendViaConnection(
-  resolveChannel: Deps["resolveChannel"],
-  secretStore: SecretStore,
-  connection: ChannelConnection,
-  externalContactId: string,
-  content: string,
-) {
-  return resolveChannel(connection.channel).send({
-    target: buildSendTarget(connection, secretStore, externalContactId),
-    content,
-  });
 }
 
 interface Input {
@@ -89,11 +65,12 @@ export class RetryableProcessingError extends Error {
   }
 }
 
-const HISTORY_LIMIT = 100;
+export const AGENT_FAILURE_CUSTOMER_MESSAGE =
+  "Recebemos sua mensagem! Um de nossos atendentes vai continuar o atendimento em instantes. 🙂";
 
+/** Runs the AI for one inbound message of a native channel conversation (WhatsApp Cloud / Telegram). */
 export async function processIncomingMessage(deps: Deps, input: Input): Promise<void> {
-  const { db, agentRunner, resolveChannel, toolRegistry, secretStore } = deps;
-  const chatwootChannel = resolveChannel("chatwoot");
+  const { db, agentRunner, toolRegistry, secretStore } = deps;
   const { orgId, conversationId, messageId, correlationId } = input;
   const ctx = { correlationId, orgId, conversationId };
 
@@ -108,14 +85,15 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
   }
 
   try {
-    const { data: org } = await db
-      .from("organizations")
-      .select("*")
-      .eq("id", orgId)
-      .single();
-
+    const { data: org } = await db.from("organizations").select("*").eq("id", orgId).single();
     if (!org) {
       logger.warn("Org not found", ctx);
+      return;
+    }
+
+    // Platform admin control: suspended or removed companies get no automatic replies.
+    if (org.suspended_at || org.deleted_at) {
+      reportPipelineAbort("organization_suspended", ctx);
       return;
     }
 
@@ -135,26 +113,13 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       return;
     }
 
-    // Native conversations carry their connection; everything else goes through Chatwoot.
-    const connection: ChannelConnection | null = conversation.channel_connection_id
-      ? await getChannelConnection(db, conversation.channel_connection_id)
-      : null;
-
-    if (conversation.channel_connection_id) {
-      if (!connection || connection.status !== "active" || !conversation.external_contact_id) {
-        reportPipelineAbort("channel_connection_inactive", ctx);
-        return;
-      }
-    } else if (org.chatwoot_status !== "active") {
-      logger.warn("Chatwoot disconnected", ctx);
+    if (!conversation.channel_connection_id || !conversation.external_contact_id) {
+      reportPipelineAbort("conversation_without_channel", ctx);
       return;
     }
 
     if (!isBotQueueStatus(conversation.status)) {
-      logger.info("Conversation not in bot queue, skipping", {
-        ...ctx,
-        status: conversation.status,
-      });
+      logger.info("Conversation not in bot queue, skipping", { ...ctx, status: conversation.status });
       return;
     }
 
@@ -164,104 +129,37 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       return;
     }
 
+    const sendDeps = { db, secretStore, resolveChannel: deps.resolveChannel };
+    const sendable = conversation as SendableConversation;
+
     const messageQuota = org.message_quota ?? 500;
     const monthlyUsage = await getMonthlyUsage(db, orgId);
-
-    if (monthlyUsage.messagesOut >= messageQuota && connection) {
-      await db.from("conversations").update({ status: "open" }).eq("id", conversationId);
-      const quotaSend = await sendViaConnection(
-        resolveChannel,
-        secretStore,
-        connection,
-        conversation.external_contact_id,
-        QUOTA_HANDOFF_MESSAGE,
-      );
-      if (!quotaSend.ok) reportMessageSendFailed(ctx, quotaSend.error);
-      await notifyQuotaExceeded(db, orgId, org.owner_user_id, {
-        messagesOut: monthlyUsage.messagesOut,
-        quota: messageQuota,
-      });
-      captureServerEvent("quota_exceeded_handoff", {
-        ...ctx,
-        messages_out: monthlyUsage.messagesOut,
-        quota: messageQuota,
-      });
-      return;
-    }
-
     if (monthlyUsage.messagesOut >= messageQuota) {
-      let handoffToken: string | undefined;
-      try {
-        handoffToken = secretStore.decrypt(org.chatwoot_api_token);
-      } catch {
-        logger.error("Quota handoff: cannot decrypt Chatwoot token", ctx);
-      }
-
-      if (handoffToken && org.chatwoot_account_id && conversation.chatwoot_conversation_id) {
-        let botHandoffToken: string | null = null;
-        if (org.chatwoot_agent_bot_access_token) {
-          try {
-            botHandoffToken = secretStore.decrypt(org.chatwoot_agent_bot_access_token);
-          } catch {
-            /* use admin toggle only */
-          }
-        }
-        await handoffConversationToHuman({
-          db,
-          orgId,
-          conversationId,
-          chatwoot: {
-            apiUrl: org.chatwoot_api_url,
-            adminToken: handoffToken,
-            botToken: botHandoffToken,
-            accountId: org.chatwoot_account_id,
-            conversationId: conversation.chatwoot_conversation_id,
-          },
-          logContext: { ...ctx, trigger: "quota" },
-        });
-
-        await chatwootChannel.send({
-          target: {
-            kind: "chatwoot",
-            apiUrl: org.chatwoot_api_url,
-            apiToken: handoffToken,
-            accountId: org.chatwoot_account_id,
-            conversationId: conversation.chatwoot_conversation_id,
-          },
-          content: QUOTA_HANDOFF_MESSAGE,
-        });
-      } else {
-        await db.from("conversations").update({ status: "open" }).eq("id", conversationId);
-      }
-
+      await handoffConversationToHuman({ db, orgId, conversationId, logContext: { ...ctx, trigger: "quota" } });
+      const quotaSend = await sendToConversation(sendDeps, sendable, QUOTA_HANDOFF_MESSAGE);
+      if (!quotaSend.ok) reportMessageSendFailed(ctx, { code: "API_ERROR", message: quotaSend.message });
       await notifyQuotaExceeded(db, orgId, org.owner_user_id, {
         messagesOut: monthlyUsage.messagesOut,
         quota: messageQuota,
       });
-
       logger.warn("Quota exceeded, switching to open (human)", {
         ...ctx,
         messagesOut: monthlyUsage.messagesOut,
         quota: messageQuota,
       });
-      captureServerEvent("quota_exceeded_handoff", {
-        ...ctx,
-        messages_out: monthlyUsage.messagesOut,
-        quota: messageQuota,
-      });
+      captureServerEvent("quota_exceeded_handoff", { ...ctx, messages_out: monthlyUsage.messagesOut, quota: messageQuota });
       return;
     }
 
-    // Most recent messages (newest first from the DB, then back to chronological order).
-    // Ordering ascending with a limit would return the OLDEST messages and drop the current one
-    // in long-lived conversations.
+    // Newest first from the DB, then a size-bounded window in chronological order
+    // (see agent-history.ts: long conversations never exceed the context budget; notes are excluded).
     const { data: recentMessages } = await db
       .from("messages")
       .select("*")
       .eq("conversation_id", conversationId)
       .order("created_at", { ascending: false })
-      .limit(HISTORY_LIMIT);
-    const messages = [...(recentMessages ?? [])].reverse();
+      .limit(HISTORY_FETCH_LIMIT);
+    const messages = selectHistoryWindow((recentMessages ?? []) as (HistoryRow & Record<string, unknown>)[]);
 
     const history = messages.map((m: Record<string, unknown>) => ({
       id: m.id as MessageId,
@@ -276,7 +174,7 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       createdAt: new Date(m.created_at as string),
     }));
 
-    // Messages sent in quick succession: an earlier job already replied after this one arrived.
+    // Messages sent in quick succession: an earlier job (or a human) already replied after this one arrived.
     if (history.at(-1)?.direction === "outbound") {
       logger.info("Already answered by a newer reply, skipping", ctx);
       await db.from("messages").update({ status: "replied" }).eq("id", messageId);
@@ -287,52 +185,8 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       ...org,
       hasKbDocuments: await orgHasReadyKbDocuments(db, orgId),
     });
-    const registeredTools = toolRegistry.getToolsForOrg(toOrgId(orgId), enabledToolNames);
 
-    let availableLabels: string[] | undefined;
-    let availableAgents: { name: string; email?: string }[] | undefined;
-    if (
-      !connection &&
-      org.chatwoot_status === "active" &&
-      org.chatwoot_api_token &&
-      org.chatwoot_api_url &&
-      org.chatwoot_account_id
-    ) {
-      let chatwootAdminToken: string | undefined;
-      try {
-        chatwootAdminToken = secretStore.decrypt(org.chatwoot_api_token);
-      } catch {
-        logger.warn("Failed to decrypt Chatwoot token for account metadata", ctx);
-      }
-
-      if (chatwootAdminToken) {
-        if (enabledToolNames.includes(CHATWOOT_LABEL_TOOL)) {
-          try {
-            availableLabels = await fetchAccountLabelTitles({
-              apiUrl: org.chatwoot_api_url,
-              apiToken: chatwootAdminToken,
-              accountId: org.chatwoot_account_id,
-            });
-          } catch {
-            logger.warn("Failed to fetch Chatwoot account labels", ctx);
-          }
-        }
-
-        if (enabledToolNames.includes(CHATWOOT_HANDOFF_TOOL)) {
-          try {
-            availableAgents = await fetchAccountAgents({
-              apiUrl: org.chatwoot_api_url,
-              apiToken: chatwootAdminToken,
-              accountId: org.chatwoot_account_id,
-            });
-          } catch {
-            logger.warn("Failed to fetch Chatwoot account agents", ctx);
-          }
-        }
-      }
-    }
-
-    let calendarCtx: import("@/domain/ports").CalendarContext | undefined;
+    let calendarCtx: CalendarContext | undefined;
     if (org.cal_managed_user_id && org.cal_access_token_enc && org.cal_event_type_id) {
       try {
         calendarCtx = {
@@ -347,56 +201,19 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       }
     }
 
-    const calendarToolNames = new Set(["check_calendar_availability", "book_calendar_appointment"]);
-    const tools = calendarCtx
-      ? registeredTools
-      : registeredTools.filter((t) => !calendarToolNames.has(t.name));
+    const tools = toolRegistry
+      .getToolsForOrg(toOrgId(orgId), enabledToolNames)
+      .filter((t) => calendarCtx || !CALENDAR_TOOLS.has(t.name));
 
-    let paymentCtx: import("@/domain/ports").PaymentContext | undefined;
+    let paymentCtx: PaymentContext | undefined;
     if (org.stripe_account_status === "active" && org.stripe_account_id) {
       paymentCtx = { stripeAccountId: org.stripe_account_id };
     }
 
-    let chatwootCtx: import("@/domain/ports").ChatwootContext | undefined;
-    if (!connection && org.chatwoot_status === "active" && org.chatwoot_api_token && org.chatwoot_account_id) {
-      let botAccessToken: string | null = null;
-      if (org.chatwoot_agent_bot_access_token) {
-        try {
-          botAccessToken = secretStore.decrypt(org.chatwoot_agent_bot_access_token);
-        } catch {
-          logger.warn("Cannot decrypt bot token for handoff tool", ctx);
-        }
-      }
-
-      const contactMetadata = conversation.contacts?.metadata;
-      const rawCwContactId =
-        contactMetadata &&
-        typeof contactMetadata === "object" &&
-        contactMetadata !== null &&
-        "chatwoot_contact_id" in contactMetadata
-          ? (contactMetadata as Record<string, unknown>).chatwoot_contact_id
-          : undefined;
-      const chatwootContactId =
-        typeof rawCwContactId === "number"
-          ? rawCwContactId
-          : typeof rawCwContactId === "string" && rawCwContactId.trim()
-            ? Number(rawCwContactId)
-            : undefined;
-
-      chatwootCtx = {
-        apiUrl: org.chatwoot_api_url,
-        apiToken: secretStore.decrypt(org.chatwoot_api_token),
-        botAccessToken,
-        accountId: org.chatwoot_account_id,
-        conversationId: conversation.chatwoot_conversation_id,
-        ...(chatwootContactId != null && !Number.isNaN(chatwootContactId)
-          ? { contactId: chatwootContactId }
-          : {}),
-      };
-      logger.info("Chatwoot context initialized", { accountId: org.chatwoot_account_id, conversationId: conversation.chatwoot_conversation_id });
-    } else if (!connection) {
-      logger.warn("Chatwoot context not available", { chatwoot_status: org.chatwoot_status, has_api_token: !!org.chatwoot_api_token, has_account_id: !!org.chatwoot_account_id });
-    }
+    // People the AI may route a handoff to (prompt rules like "financeiro → Ana").
+    const availableAgents = enabledToolNames.includes(HANDOFF_TOOL)
+      ? (await listAssignableMembers(db, orgId, org.owner_user_id)).map((m) => ({ name: m.name }))
+      : [];
 
     const toolContext = {
       orgId: toOrgId(orgId),
@@ -405,7 +222,6 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       localContactId: conversation.contacts?.id as string | undefined,
       calendar: calendarCtx,
       payment: paymentCtx,
-      chatwoot: chatwootCtx,
     };
 
     logger.info("Running agent", {
@@ -425,7 +241,6 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       orgId: toOrgId(orgId),
       model: org.model,
       language: org.language,
-      availableLabels,
       availableAgents,
     });
 
@@ -435,164 +250,25 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
         // Transient (rate limit, timeout, provider error): let Inngest retry with backoff.
         throw new RetryableProcessingError(`Agent run failed: ${agentResult.error.code}`);
       }
-      await db
-        .from("messages")
-        .update({ status: "failed" })
-        .eq("id", messageId);
-      // Never leave the customer in silence: hand off to a human with an internal note.
+      await db.from("messages").update({ status: "failed" }).eq("id", messageId);
+      // Never leave the customer in silence: human queue + internal note + a short message.
       await escalateAfterAgentFailure(
-        { db, secretStore, resolveChannel, chatwootChannel },
-        { org, conversation, connection, ctx, reason: `${agentResult.error.code}: ${agentResult.error.message}` },
+        { db, sendDeps, sendable },
+        { ctx, reason: `${agentResult.error.code}: ${agentResult.error.message}` },
       );
       return;
     }
 
     const { reply, inputTokens, outputTokens } = agentResult.value;
-
     if (!reply || reply.trim().length === 0) {
       reportPipelineAbort("empty_reply", ctx);
       return;
     }
 
-    if (connection) {
-      const nativeResult = await sendViaConnection(
-        resolveChannel,
-        secretStore,
-        connection,
-        conversation.external_contact_id,
-        reply,
-      );
-      if (!nativeResult.ok) {
-        reportMessageSendFailed(ctx, nativeResult.error);
-        await db.from("messages").update({ status: "failed" }).eq("id", messageId);
-        return;
-      }
-      await recordReply(db, {
-        orgId,
-        conversationId,
-        messageId,
-        correlationId,
-        reply,
-        externalMessageId: `${connection.channel === "telegram" ? "tg" : "wa"}-out:${nativeResult.value}`,
-        aiMetadata: {
-          inputTokens,
-          outputTokens,
-          cacheReadTokens: agentResult.value.cacheReadTokens,
-          cacheCreationTokens: agentResult.value.cacheCreationTokens,
-          channel: connection.channel,
-        },
-      });
-      return;
-    }
-
-    const agentBotConfigured = !!org.chatwoot_agent_bot_id;
-    let sendToken: string | null = null;
-    if (org.chatwoot_agent_bot_access_token) {
-      try {
-        sendToken = secretStore.decrypt(org.chatwoot_agent_bot_access_token);
-      } catch {
-        logger.warn("Cannot decrypt agent bot token", ctx);
-      }
-    }
-
-    if (agentBotConfigured && !sendToken) {
-      reportPipelineAbort("agent_bot_token_missing", ctx, "error");
+    const sent = await sendToConversation(sendDeps, sendable, reply);
+    if (!sent.ok) {
+      reportMessageSendFailed(ctx, { code: "API_ERROR", message: sent.message });
       await db.from("messages").update({ status: "failed" }).eq("id", messageId);
-      return;
-    }
-
-    const usedBotToken = !!sendToken;
-    if (!sendToken && org.chatwoot_api_token) {
-      try {
-        sendToken = secretStore.decrypt(org.chatwoot_api_token);
-      } catch {
-        reportPipelineAbort("chatwoot_token_decrypt_failed", ctx, "error");
-        await db
-          .from("messages")
-          .update({ status: "failed" })
-          .eq("id", messageId);
-        return;
-      }
-    }
-    if (!sendToken) {
-      reportPipelineAbort("no_chatwoot_send_token", ctx, "error");
-      await db.from("messages").update({ status: "failed" }).eq("id", messageId);
-      return;
-    }
-
-    const { data: statusRow } = await db
-      .from("conversations")
-      .select("status")
-      .eq("id", conversationId)
-      .single();
-
-    if (
-      usedBotToken &&
-      isBotQueueStatus(statusRow?.status ?? conversation.status) &&
-      org.chatwoot_api_url &&
-      org.chatwoot_api_token
-    ) {
-      try {
-        const adminToken = secretStore.decrypt(org.chatwoot_api_token);
-        const cw = new ChatwootClient(org.chatwoot_api_url, adminToken);
-        await cw.toggleConversationStatus(
-          org.chatwoot_account_id,
-          conversation.chatwoot_conversation_id,
-          "pending",
-        );
-      } catch (err) {
-        logger.warn("Could not set Chatwoot conversation to pending before bot reply", {
-          ...ctx,
-          error: String(err),
-        });
-      }
-    }
-
-    const agentBotId =
-      usedBotToken && org.chatwoot_agent_bot_id
-        ? Number(org.chatwoot_agent_bot_id)
-        : undefined;
-
-    logger.info("Sending Chatwoot reply", { ...ctx, usedBotToken, agentBotConfigured, agentBotId });
-
-    const target = {
-      kind: "chatwoot" as const,
-      apiUrl: org.chatwoot_api_url,
-      apiToken: sendToken,
-      accountId: org.chatwoot_account_id,
-      conversationId: conversation.chatwoot_conversation_id,
-      agentBotId,
-    };
-
-    let sendResult = await chatwootChannel.send({ target, content: reply });
-
-    if (
-      !sendResult.ok &&
-      sendResult.error.code === "UNAUTHORIZED" &&
-      usedBotToken &&
-      org.chatwoot_agent_bot_id &&
-      org.chatwoot_api_token
-    ) {
-      const freshToken = await regenerateAndStoreBotToken(db, secretStore, orgId, {
-        chatwoot_api_url: org.chatwoot_api_url,
-        chatwoot_api_token: org.chatwoot_api_token,
-        chatwoot_account_id: org.chatwoot_account_id,
-        chatwoot_agent_bot_id: org.chatwoot_agent_bot_id,
-      }, ctx);
-      if (freshToken) {
-        sendResult = await chatwootChannel.send({
-          target: { ...target, apiToken: freshToken },
-          content: reply,
-        });
-      }
-    }
-
-    if (!sendResult.ok) {
-      reportMessageSendFailed(ctx, sendResult.error);
-      await db
-        .from("messages")
-        .update({ status: "failed" })
-        .eq("id", messageId);
       return;
     }
 
@@ -602,105 +278,63 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       messageId,
       correlationId,
       reply,
-      externalMessageId: `cw:${sendResult.value}`,
+      externalMessageId: sent.externalMessageId,
       aiMetadata: {
         inputTokens,
         outputTokens,
         cacheReadTokens: agentResult.value.cacheReadTokens,
         cacheCreationTokens: agentResult.value.cacheCreationTokens,
-        sentAsBot: usedBotToken,
+        channel: conversation.channel,
       },
     });
   } finally {
-    await releaseConversationLock(db, conversationId);
+    if (locked) await releaseConversationLock(db, conversationId);
   }
 }
 
-export const AGENT_FAILURE_CUSTOMER_MESSAGE =
-  "Recebemos sua mensagem! Um de nossos atendentes vai continuar o atendimento em instantes. 🙂";
-
-/** Final-attempt fallback when the AI could not produce a reply: move to the human queue and tell everyone. */
+/** Final-attempt fallback when the AI could not produce a reply. */
 async function escalateAfterAgentFailure(
   deps: {
     db: SupabaseClient;
-    secretStore: SecretStore;
-    resolveChannel: Deps["resolveChannel"];
-    chatwootChannel: MessagingChannel;
+    sendDeps: Parameters<typeof sendToConversation>[0];
+    sendable: SendableConversation;
   },
-  p: {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    org: Record<string, any>;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    conversation: Record<string, any>;
-    connection: ChannelConnection | null;
-    ctx: Record<string, string>;
-    reason: string;
-  },
+  p: { ctx: { orgId: string; conversationId: string; correlationId: string }; reason: string },
 ): Promise<void> {
-  const { db, secretStore, resolveChannel, chatwootChannel } = deps;
-  const { org, conversation, connection, ctx } = p;
-  const logContext = { ...ctx, trigger: "agent_failure" };
-
+  const { db, sendDeps, sendable } = deps;
+  const { ctx } = p;
   try {
-    if (connection) {
-      await handoffConversationToHuman({ db, orgId: ctx.orgId!, conversationId: ctx.conversationId!, logContext });
-      const sent = await sendViaConnection(
-        resolveChannel,
-        secretStore,
-        connection,
-        conversation.external_contact_id,
-        AGENT_FAILURE_CUSTOMER_MESSAGE,
-      );
-      if (!sent.ok) reportMessageSendFailed(ctx, sent.error);
-      return;
-    }
-
-    if (!org.chatwoot_api_token || !org.chatwoot_account_id || !conversation.chatwoot_conversation_id) {
-      await handoffConversationToHuman({ db, orgId: ctx.orgId!, conversationId: ctx.conversationId!, logContext });
-      return;
-    }
-
-    const adminToken = secretStore.decrypt(org.chatwoot_api_token);
-    let botToken: string | null = null;
-    if (org.chatwoot_agent_bot_access_token) {
-      try {
-        botToken = secretStore.decrypt(org.chatwoot_agent_bot_access_token);
-      } catch {
-        /* admin token is enough */
-      }
-    }
-
-    const cw = new ChatwootClient(org.chatwoot_api_url, adminToken);
-    await cw.sendPrivateNote(
-      org.chatwoot_account_id,
-      conversation.chatwoot_conversation_id,
-      `🤖 A IA não conseguiu responder esta mensagem (${p.reason.slice(0, 200)}). Conversa enviada para atendimento humano.`,
-    );
-
-    await chatwootChannel.send({
-      target: {
-        kind: "chatwoot",
-        apiUrl: org.chatwoot_api_url,
-        apiToken: botToken ?? adminToken,
-        accountId: org.chatwoot_account_id,
-        conversationId: conversation.chatwoot_conversation_id,
-      },
-      content: AGENT_FAILURE_CUSTOMER_MESSAGE,
-    });
-
     await handoffConversationToHuman({
       db,
-      orgId: ctx.orgId!,
-      conversationId: ctx.conversationId!,
-      chatwoot: {
-        apiUrl: org.chatwoot_api_url,
-        adminToken,
-        botToken,
-        accountId: org.chatwoot_account_id,
-        conversationId: conversation.chatwoot_conversation_id,
-      },
-      logContext,
+      orgId: ctx.orgId,
+      conversationId: ctx.conversationId,
+      logContext: { ...ctx, trigger: "agent_failure" },
     });
+
+    await db.from("messages").insert({
+      organization_id: ctx.orgId,
+      conversation_id: ctx.conversationId,
+      direction: "outbound",
+      content: `🤖 A IA não conseguiu responder esta mensagem (${p.reason.slice(0, 200)}). Conversa enviada para atendimento humano.`,
+      status: "replied",
+      sender_type: "system",
+      is_internal_note: true,
+    });
+
+    const sent = await sendToConversation(sendDeps, sendable, AGENT_FAILURE_CUSTOMER_MESSAGE);
+    if (sent.ok) {
+      await db.from("messages").insert({
+        organization_id: ctx.orgId,
+        conversation_id: ctx.conversationId,
+        direction: "outbound",
+        content: AGENT_FAILURE_CUSTOMER_MESSAGE,
+        external_message_id: sent.externalMessageId,
+        status: "replied",
+        sender_type: "system",
+      });
+    } else {
+      reportMessageSendFailed(ctx, { code: "API_ERROR", message: sent.message });
+    }
   } catch (err) {
     logger.error("Escalation after agent failure failed", { ...ctx, error: String(err) });
   }
@@ -728,6 +362,7 @@ async function recordReply(
     content: r.reply,
     external_message_id: r.externalMessageId,
     status: "replied",
+    sender_type: "ai",
     ai_metadata: r.aiMetadata,
     correlation_id: r.correlationId,
   });

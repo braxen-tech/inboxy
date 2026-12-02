@@ -2,7 +2,6 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { parseTelegramUpdate } from "@/infrastructure/adapters/telegram/webhook-events";
 import { TelegramAdapter } from "@/infrastructure/adapters/telegram/adapter";
 import { createMessagingChannel } from "@/infrastructure/adapters/messaging-channel-factory";
-import { ChatwootAdapter } from "@/infrastructure/adapters/chatwoot/adapter";
 import { WhatsAppCloudAdapter } from "@/infrastructure/adapters/whatsapp-cloud/adapter";
 
 const SECRET = "tg-secret-token";
@@ -106,7 +105,6 @@ describe("TelegramAdapter", () => {
 
 describe("createMessagingChannel", () => {
   it("returns the adapter for each channel kind", () => {
-    expect(createMessagingChannel("chatwoot")).toBeInstanceOf(ChatwootAdapter);
     expect(createMessagingChannel("whatsapp_cloud")).toBeInstanceOf(WhatsAppCloudAdapter);
     expect(createMessagingChannel("telegram")).toBeInstanceOf(TelegramAdapter);
   });

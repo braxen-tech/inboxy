@@ -1,27 +1,24 @@
 "use client";
 
-import Link from "next/link";
+import NextLink from "next/link";
 import { useMemo, useState } from "react";
 import posthog from "posthog-js";
 import { useTranslations } from "next-intl";
-import { MarketingHeader } from "@/components/marketing/marketing-header";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
+import Link from "@mui/material/Link";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import { AuthCard } from "@/components/mui/auth-card";
 import { createSupabaseBrowserClient } from "@/infrastructure/repositories/supabase-browser";
 import { buildPasswordResetRedirectUrl } from "@/lib/app-url";
-import { cn } from "@/lib/utils";
 
 interface ForgotPasswordFormProps {
   supabaseUrl: string;
   supabaseAnonKey: string;
 }
 
-export function ForgotPasswordForm({
-  supabaseUrl,
-  supabaseAnonKey,
-}: ForgotPasswordFormProps) {
+export function ForgotPasswordForm({ supabaseUrl, supabaseAnonKey }: ForgotPasswordFormProps) {
   const t = useTranslations("auth");
   const supabase = useMemo(
     () => createSupabaseBrowserClient(supabaseUrl, supabaseAnonKey),
@@ -38,75 +35,50 @@ export function ForgotPasswordForm({
     setLoading(true);
     setError(null);
 
-    const redirectTo = buildPasswordResetRedirectUrl(window.location.origin);
-
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo,
+      redirectTo: buildPasswordResetRedirectUrl(window.location.origin),
     });
 
     if (resetError) {
       setError(resetError.message);
-      if (process.env.NEXT_PUBLIC_POSTHOG_KEY) {
-        posthog.captureException(resetError, { flow: "password_reset_request" });
-      }
+      if (process.env.NEXT_PUBLIC_POSTHOG_KEY) posthog.captureException(resetError, { flow: "password_reset_request" });
     } else {
-      if (process.env.NEXT_PUBLIC_POSTHOG_KEY) {
-        posthog.capture("password_reset_requested");
-      }
+      if (process.env.NEXT_PUBLIC_POSTHOG_KEY) posthog.capture("password_reset_requested");
       setSent(true);
     }
-
     setLoading(false);
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <MarketingHeader showAuthButton={false} />
-      <div className="flex flex-1 items-center justify-center p-4">
-        <Card className="w-full max-w-sm">
-          <CardHeader>
-            <CardTitle>{t("forgotPasswordTitle")}</CardTitle>
-            <CardDescription>{t("forgotPasswordDescription")}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {sent ? (
-              <div className="space-y-3">
-                <p className="text-sm text-green-600">{t("resetLinkSent")}</p>
-                <Link
-                  href="/login"
-                  className={cn(buttonVariants({ variant: "outline" }), "w-full")}
-                >
-                  {t("goToLogin")}
-                </Link>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="email">{t("email")}</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder={t("emailPlaceholder")}
-                    required
-                    autoComplete="email"
-                  />
-                </div>
-                {error && <p className="text-sm text-destructive">{error}</p>}
-                <Button type="submit" className="w-full" disabled={loading}>
-                  {loading ? t("waitingLogin") : t("sendResetLink")}
-                </Button>
-                <p className="text-center text-sm text-muted-foreground">
-                  <Link href="/login" className="underline hover:text-foreground">
-                    {t("goToLogin")}
-                  </Link>
-                </p>
-              </form>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+    <AuthCard title={t("forgotPasswordTitle")} description={t("forgotPasswordDescription")}>
+      {sent ? (
+        <Stack spacing={2}>
+          <Alert severity="success">{t("resetLinkSent")}</Alert>
+          <Button component={NextLink} href="/login" variant="outlined" fullWidth>
+            {t("goToLogin")}
+          </Button>
+        </Stack>
+      ) : (
+        <Stack component="form" spacing={2} onSubmit={handleSubmit}>
+          <TextField
+            label={t("email")}
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder={t("emailPlaceholder")}
+            required
+            autoComplete="email"
+            size="small"
+          />
+          {error && <Alert severity="error">{error}</Alert>}
+          <Button type="submit" variant="contained" color="secondary" fullWidth disabled={loading}>
+            {loading ? t("waitingLogin") : t("sendResetLink")}
+          </Button>
+          <Link component={NextLink} href="/login" variant="body2" sx={{ textAlign: "center" }}>
+            {t("goToLogin")}
+          </Link>
+        </Stack>
+      )}
+    </AuthCard>
   );
 }

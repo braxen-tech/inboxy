@@ -1,12 +1,9 @@
-import type { ChannelKind, MessagingChannel } from "@/domain/ports";
-import { ChatwootAdapter } from "./chatwoot/adapter";
+import type { NativeChannelKind, MessagingChannel } from "@/domain/ports";
 import { TelegramAdapter } from "./telegram/adapter";
 import { WhatsAppCloudAdapter } from "./whatsapp-cloud/adapter";
 
-export function createMessagingChannel(kind: ChannelKind): MessagingChannel {
+export function createMessagingChannel(kind: NativeChannelKind): MessagingChannel {
   switch (kind) {
-    case "chatwoot":
-      return new ChatwootAdapter();
     case "whatsapp_cloud":
       return new WhatsAppCloudAdapter();
     case "telegram":

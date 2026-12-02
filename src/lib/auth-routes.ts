@@ -8,6 +8,7 @@ export const AUTH_PUBLIC_PATH_PREFIXES = [
   "/api/mux/webhooks",
   "/api/health",
   "/api/inngest",
+  "/invite/",
   "/s/",
   "/api/store",
   "/portal/",
@@ -26,6 +27,9 @@ export const AUTH_RESERVED_SLUGS = new Set([
   "download",
   "criadores",
   "empresas",
+  "admin",
+  "invite",
+  "sem-empresa",
 ]);
 
 /** Public marketing pages (exact match, so org slugs like `/criadores-x` stay protected). */
