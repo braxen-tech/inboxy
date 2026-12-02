@@ -49,12 +49,10 @@ import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
-import ListSubheader from "@mui/material/ListSubheader";
 import Toolbar from "@mui/material/Toolbar";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import type { Theme } from "@mui/material/styles";
-import type { SystemStyleObject } from "@mui/system";
+import { styled, type CSSObject, type Theme } from "@mui/material/styles";
 import { routing } from "@/i18n/routing";
 import { BRAND } from "@/theme/mui-theme";
 
@@ -216,55 +214,67 @@ function isPathActive(pathname: string, path: string) {
 }
 
 // ---------------------------------------------------------------------------
-// Styles: the drawer is always dark (brand ink) with the yellow marker on the active item.
+// Native MUI pieces: mini-variant Drawer (openedMixin / closedMixin) and nested
+// lists with Collapse, styled only by the theme.
 // ---------------------------------------------------------------------------
 
-const MUTED = "rgba(242, 239, 234, 0.62)";
-const SUBTLE = "rgba(242, 239, 234, 0.4)";
-const DIVIDER = "rgba(242, 239, 234, 0.1)";
-
-const itemSx = (mini: boolean): SystemStyleObject<Theme> => ({
-  minHeight: 40,
-  borderRadius: 2,
-  mx: 1,
-  px: mini ? 0 : 1.5,
-  justifyContent: mini ? "center" : "flex-start",
-  color: MUTED,
-  "&:hover": { bgcolor: "rgba(242, 239, 234, 0.06)", color: BRAND.paper },
-  "&.Mui-selected, &.Mui-selected:hover": {
-    bgcolor: "rgba(242, 239, 234, 0.1)",
-    color: BRAND.paper,
-    boxShadow: `inset 3px 0 0 ${BRAND.yellow}`,
-  },
-  "& .MuiListItemIcon-root": {
-    minWidth: 0,
-    mr: mini ? 0 : 1.5,
-    color: "inherit",
-    justifyContent: "center",
-  },
+const openedMixin = (theme: Theme): CSSObject => ({
+  width: DRAWER_WIDTH,
+  transition: theme.transitions.create("width", {
+    easing: theme.transitions.easing.sharp,
+    duration: theme.transitions.duration.enteringScreen,
+  }),
+  overflowX: "hidden",
 });
 
-const textProps = { primary: { sx: { fontSize: 14, fontWeight: 500 }, noWrap: true } } as const;
+const closedMixin = (theme: Theme): CSSObject => ({
+  width: MINI_WIDTH,
+  transition: theme.transitions.create("width", {
+    easing: theme.transitions.easing.sharp,
+    duration: theme.transitions.duration.leavingScreen,
+  }),
+  overflowX: "hidden",
+});
 
-function CountChip({ value }: { value: number }) {
-  return (
-    <Chip
-      size="small"
-      label={value > 99 ? "99+" : value}
-      sx={{ height: 20, fontSize: 11, fontWeight: 800, bgcolor: BRAND.yellow, color: BRAND.ink }}
-    />
-  );
-}
+const MiniDrawer = styled(Drawer, { shouldForwardProp: (prop) => prop !== "open" })(({ theme }) => ({
+  width: DRAWER_WIDTH,
+  flexShrink: 0,
+  whiteSpace: "nowrap",
+  boxSizing: "border-box",
+  "& .MuiDrawer-paper": { position: "sticky", top: 0, height: "100vh" },
+  variants: [
+    {
+      props: ({ open }) => open,
+      style: { ...openedMixin(theme), "& .MuiDrawer-paper": openedMixin(theme) },
+    },
+    {
+      props: ({ open }) => !open,
+      style: { ...closedMixin(theme), "& .MuiDrawer-paper": closedMixin(theme) },
+    },
+  ],
+}));
 
 /** Wraps an item in a tooltip only in mini mode (where the label is hidden). */
 function MiniTooltip({ mini, title, children }: { mini: boolean; title: string; children: React.ReactElement }) {
   if (!mini) return children;
   return (
-    <Tooltip title={title} placement="right" arrow>
+    <Tooltip title={title} placement="right">
       {children}
     </Tooltip>
   );
 }
+
+const itemButtonSx = (mini: boolean) => ({
+  minHeight: 44,
+  px: 2.5,
+  justifyContent: mini ? "center" : "initial",
+});
+
+const itemIconSx = (mini: boolean) => ({
+  minWidth: 0,
+  mr: mini ? "auto" : 2,
+  justifyContent: "center",
+});
 
 function NavList({
   orgSlug,
@@ -287,131 +297,102 @@ function NavList({
   return (
     <Box component="nav">
       {groups.map((group, gi) => {
-        const groupHasActive = group.items.some((item) => isPathActive(pathname, `/${orgSlug}/${item.href}`));
         // In mini mode every group is shown (there's no header to reopen it).
-        const groupOpen = mini || !collapsedGroups.has(group.label) || groupHasActive;
+        const groupOpen = mini || !collapsedGroups.has(group.label);
 
         return (
-          <List
-            key={group.label}
-            dense
-            disablePadding
-            sx={{ pb: 1 }}
-            subheader={
-              mini ? (
-                gi > 0 ? <Divider sx={{ borderColor: DIVIDER, mx: 2, my: 1 }} /> : undefined
-              ) : (
-                <ListSubheader
-                  disableSticky
-                  component="div"
-                  sx={{ bgcolor: "transparent", lineHeight: 1, px: 1, pt: gi > 0 ? 1.5 : 0.5, pb: 0.5 }}
-                >
-                  <ListItemButton
-                    onClick={() => toggleGroup(group.label)}
-                    aria-expanded={groupOpen}
-                    sx={{
-                      borderRadius: 1,
-                      px: 1.5,
-                      py: 0.5,
-                      color: SUBTLE,
-                      "&:hover": { bgcolor: "transparent", color: MUTED },
-                    }}
-                  >
-                    <ListItemText
-                      primary={group.label}
-                      slotProps={{
-                        primary: {
-                          sx: { fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" },
-                        },
-                      }}
-                    />
-                    <ChevronDown
-                      size={14}
-                      aria-hidden
-                      style={{ transition: "transform 150ms", transform: groupOpen ? "none" : "rotate(-90deg)" }}
-                    />
-                  </ListItemButton>
-                </ListSubheader>
-              )
-            }
-          >
-            <Collapse in={groupOpen} timeout="auto" unmountOnExit>
-              {group.items.map(({ href, label, icon: ItemIcon, subItems, badge }) => {
-                const path = `/${orgSlug}/${href}`;
-                const active = isPathActive(pathname, path);
-                const hasSub = !mini && !!subItems?.length;
-                const subOpen = hasSub && (expandedItems.has(href) || active);
-                const icon =
-                  mini && badge ? (
-                    <Badge badgeContent={badge} color="secondary" max={99}>
-                      <ItemIcon size={18} aria-hidden />
-                    </Badge>
-                  ) : (
-                    <ItemIcon size={18} aria-hidden />
-                  );
+          <Box key={group.label}>
+            {gi > 0 && <Divider />}
+            <List>
+              {!mini && (
+                <ListItemButton onClick={() => toggleGroup(group.label)} aria-expanded={groupOpen} sx={{ px: 2.5 }}>
+                  <ListItemText
+                    primary={group.label}
+                    slotProps={{ primary: { variant: "overline", color: "text.secondary" } }}
+                  />
+                  {groupOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                </ListItemButton>
+              )}
+              <Collapse in={groupOpen} timeout="auto" unmountOnExit>
+                <List disablePadding>
+                  {group.items.map(({ href, label, icon: ItemIcon, subItems, badge }) => {
+                    const path = `/${orgSlug}/${href}`;
+                    const active = isPathActive(pathname, path);
+                    const hasSub = !mini && !!subItems?.length;
+                    const subOpen = hasSub && expandedItems.has(href);
+                    const icon = badge ? (
+                      <Badge badgeContent={badge} color="primary" max={99} invisible={!mini}>
+                        <ItemIcon size={20} aria-hidden />
+                      </Badge>
+                    ) : (
+                      <ItemIcon size={20} aria-hidden />
+                    );
 
-                return (
-                  <Box key={href}>
-                    <ListItem
-                      disablePadding
-                      sx={{ display: "block", mt: 0.25 }}
-                      secondaryAction={
-                        hasSub ? (
-                          <IconButton
-                            edge="end"
-                            size="small"
-                            aria-label={subOpen ? `Recolher ${label}` : `Expandir ${label}`}
-                            onClick={() => toggleItem(href)}
-                            sx={{ color: MUTED, mr: 0.5 }}
-                          >
-                            {subOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                          </IconButton>
-                        ) : undefined
-                      }
-                    >
-                      <MiniTooltip mini={mini} title={label}>
-                        <ListItemButton
-                          component={Link}
-                          href={path}
-                          onClick={onNavigate}
-                          selected={active}
-                          aria-label={mini ? label : undefined}
-                          sx={{ ...itemSx(mini), ...(hasSub && { pr: 5 }) }}
-                        >
-                          <ListItemIcon>{icon}</ListItemIcon>
-                          {!mini && <ListItemText primary={label} slotProps={textProps} />}
-                          {!mini && !!badge && <CountChip value={badge} />}
-                        </ListItemButton>
-                      </MiniTooltip>
-                    </ListItem>
-
-                    {hasSub && (
-                      <Collapse in={subOpen} timeout="auto" unmountOnExit>
-                        <List dense disablePadding>
-                          {subItems!.map(({ href: subHref, label: subLabel, icon: SubIcon }) => {
-                            const subPath = `/${orgSlug}/${subHref}`;
-                            return (
+                    return (
+                      <Box key={href}>
+                        <ListItem disablePadding sx={{ display: "block" }}>
+                          <MiniTooltip mini={mini} title={label}>
+                            {hasSub ? (
                               <ListItemButton
-                                key={subHref}
-                                component={Link}
-                                href={subPath}
-                                onClick={onNavigate}
-                                selected={isPathActive(pathname, subPath)}
-                                sx={{ ...itemSx(false), pl: 5, minHeight: 34, mt: 0.25 }}
+                                onClick={() => toggleItem(href)}
+                                selected={active && !subOpen}
+                                aria-expanded={subOpen}
+                                sx={itemButtonSx(mini)}
                               >
-                                <ListItemIcon><SubIcon size={15} aria-hidden /></ListItemIcon>
-                                <ListItemText primary={subLabel} slotProps={textProps} />
+                                <ListItemIcon sx={itemIconSx(mini)}>{icon}</ListItemIcon>
+                                <ListItemText primary={label} />
+                                {subOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                               </ListItemButton>
-                            );
-                          })}
-                        </List>
-                      </Collapse>
-                    )}
-                  </Box>
-                );
-              })}
-            </Collapse>
-          </List>
+                            ) : (
+                              <ListItemButton
+                                component={Link}
+                                href={path}
+                                onClick={onNavigate}
+                                selected={active}
+                                aria-label={mini ? label : undefined}
+                                sx={itemButtonSx(mini)}
+                              >
+                                <ListItemIcon sx={itemIconSx(mini)}>{icon}</ListItemIcon>
+                                <ListItemText primary={label} sx={{ opacity: mini ? 0 : 1 }} />
+                                {!mini && !!badge && <Chip size="small" color="primary" label={badge > 99 ? "99+" : badge} />}
+                              </ListItemButton>
+                            )}
+                          </MiniTooltip>
+                        </ListItem>
+
+                        {hasSub && (
+                          <Collapse in={subOpen} timeout="auto" unmountOnExit>
+                            <List component="div" disablePadding>
+                              {[{ href, label, icon: ItemIcon }, ...subItems!].map(
+                                ({ href: subHref, label: subLabel, icon: SubIcon }) => {
+                                  const subPath = `/${orgSlug}/${subHref}`;
+                                  return (
+                                    <ListItemButton
+                                      key={subHref}
+                                      component={Link}
+                                      href={subPath}
+                                      onClick={onNavigate}
+                                      selected={
+                                        subHref === href ? pathname === subPath : isPathActive(pathname, subPath)
+                                      }
+                                      sx={{ pl: 4 }}
+                                    >
+                                      <ListItemIcon><SubIcon size={18} aria-hidden /></ListItemIcon>
+                                      <ListItemText primary={subLabel} />
+                                    </ListItemButton>
+                                  );
+                                },
+                              )}
+                            </List>
+                          </Collapse>
+                        )}
+                      </Box>
+                    );
+                  })}
+                </List>
+              </Collapse>
+            </List>
+          </Box>
         );
       })}
     </Box>
@@ -442,38 +423,24 @@ function FooterActions({ mini }: { mini: boolean }) {
     startTransition(() => router.refresh());
   }
 
-  const iconBtnSx = {
-    width: 34,
-    height: 34,
-    color: MUTED,
-    "&:hover": { color: BRAND.paper, bgcolor: "rgba(242, 239, 234, 0.06)" },
-  };
-
   return (
-    <List dense disablePadding sx={{ py: 1 }}>
-      <MiniTooltip mini={mini} title={tCommon("sair")}>
-        <ListItemButton onClick={signOut} sx={itemSx(mini)} aria-label={mini ? tCommon("sair") : undefined}>
-          <ListItemIcon><LogOut size={18} aria-hidden /></ListItemIcon>
-          {!mini && <ListItemText primary={tCommon("sair")} slotProps={textProps} />}
-        </ListItemButton>
-      </MiniTooltip>
-      <Box
-        sx={{
-          display: "flex",
-          flexDirection: mini ? "column" : "row",
-          alignItems: "center",
-          gap: 0.5,
-          px: mini ? 0 : 1.5,
-          pt: 0.5,
-        }}
-      >
+    <List>
+      <ListItem disablePadding sx={{ display: "block" }}>
+        <MiniTooltip mini={mini} title={tCommon("sair")}>
+          <ListItemButton onClick={signOut} sx={itemButtonSx(mini)} aria-label={mini ? tCommon("sair") : undefined}>
+            <ListItemIcon sx={itemIconSx(mini)}><LogOut size={20} aria-hidden /></ListItemIcon>
+            <ListItemText primary={tCommon("sair")} sx={{ opacity: mini ? 0 : 1 }} />
+          </ListItemButton>
+        </MiniTooltip>
+      </ListItem>
+      <Box sx={{ display: "flex", flexDirection: mini ? "column" : "row", alignItems: "center", gap: 0.5, px: mini ? 0 : 1.5 }}>
         <Tooltip title="Idioma" placement={mini ? "right" : "top"}>
-          <IconButton size="small" onClick={cycleLocale} sx={{ ...iconBtnSx, fontSize: 12, fontWeight: 700 }}>
+          <IconButton size="small" onClick={cycleLocale} sx={{ fontSize: 12, fontWeight: 700, width: 34, height: 34 }}>
             {locale.toUpperCase()}
           </IconButton>
         </Tooltip>
         <Tooltip title={isDark ? "Tema claro" : "Tema escuro"} placement={mini ? "right" : "top"}>
-          <IconButton size="small" onClick={() => setTheme(isDark ? "light" : "dark")} sx={iconBtnSx}>
+          <IconButton size="small" onClick={() => setTheme(isDark ? "light" : "dark")}>
             {isDark ? <Sun size={16} /> : <Moon size={16} />}
           </IconButton>
         </Tooltip>
@@ -507,16 +474,7 @@ function DrawerContent({
 
   return (
     <Box sx={{ display: "flex", height: "100%", flexDirection: "column", overflowX: "hidden" }}>
-      <Toolbar
-        disableGutters
-        sx={{
-          minHeight: "64px !important",
-          px: mini ? 0 : 2,
-          gap: 1,
-          justifyContent: mini ? "center" : "flex-start",
-          borderBottom: `1px solid ${DIVIDER}`,
-        }}
-      >
+      <Toolbar sx={{ gap: 1, justifyContent: mini ? "center" : "flex-start", px: mini ? 0 : 2 }} disableGutters>
         {!mini && (
           <Box
             component={Link}
@@ -543,70 +501,54 @@ function DrawerContent({
             </Box>
             <Box sx={{ minWidth: 0 }}>
               <Typography noWrap sx={{ fontWeight: 700, fontSize: 15 }}>Inboxy</Typography>
-              <Typography noWrap sx={{ fontSize: 12, color: SUBTLE }}>{orgName}</Typography>
+              <Typography noWrap variant="caption" color="text.secondary" component="p">{orgName}</Typography>
             </Box>
           </Box>
         )}
         {onToggleMini && (
           <Tooltip title={mini ? "Expandir menu" : "Recolher menu"} placement="right">
-            <IconButton
-              onClick={onToggleMini}
-              size="small"
-              aria-label={mini ? "Expandir menu" : "Recolher menu"}
-              sx={{ color: MUTED, "&:hover": { color: BRAND.paper } }}
-            >
-              {mini ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            <IconButton onClick={onToggleMini} aria-label={mini ? "Expandir menu" : "Recolher menu"}>
+              {mini ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
             </IconButton>
           </Tooltip>
         )}
         {onClose && (
-          <IconButton aria-label={tNav("closeMenu")} onClick={onClose} size="small" sx={{ color: MUTED }}>
+          <IconButton aria-label={tNav("closeMenu")} onClick={onClose}>
             <X size={20} />
           </IconButton>
         )}
       </Toolbar>
+      <Divider />
 
-      <Box sx={{ minHeight: 0, flex: 1, overflowY: "auto", overflowX: "hidden", pt: 1.5 }}>
+      <Box sx={{ minHeight: 0, flex: 1, overflowY: "auto", overflowX: "hidden" }}>
         <NavList orgSlug={orgSlug} pathname={pathname} nav={nav} mini={mini} onNavigate={onNavigate} />
         {isPlatformAdmin && (
-          <List dense disablePadding>
-            <Divider sx={{ borderColor: DIVIDER, mx: 2, my: 1 }} />
-            <MiniTooltip mini={mini} title="Master admin">
-              <ListItemButton
-                component={Link}
-                href="/admin"
-                onClick={onNavigate}
-                sx={itemSx(mini)}
-                aria-label={mini ? "Master admin" : undefined}
-              >
-                <ListItemIcon><ShieldCheck size={18} aria-hidden /></ListItemIcon>
-                {!mini && <ListItemText primary="Master admin" slotProps={textProps} />}
-              </ListItemButton>
-            </MiniTooltip>
-          </List>
+          <>
+            <Divider />
+            <List>
+              <ListItem disablePadding sx={{ display: "block" }}>
+                <MiniTooltip mini={mini} title="Master admin">
+                  <ListItemButton
+                    component={Link}
+                    href="/admin"
+                    onClick={onNavigate}
+                    sx={itemButtonSx(mini)}
+                    aria-label={mini ? "Master admin" : undefined}
+                  >
+                    <ListItemIcon sx={itemIconSx(mini)}><ShieldCheck size={20} aria-hidden /></ListItemIcon>
+                    <ListItemText primary="Master admin" sx={{ opacity: mini ? 0 : 1 }} />
+                  </ListItemButton>
+                </MiniTooltip>
+              </ListItem>
+            </List>
+          </>
         )}
       </Box>
 
-      <Divider sx={{ borderColor: DIVIDER }} />
+      <Divider />
       <FooterActions mini={mini} />
     </Box>
   );
-}
-
-function paperSx(theme: Theme, width: number): SystemStyleObject<Theme> {
-  return {
-    width,
-    boxSizing: "border-box",
-    bgcolor: BRAND.ink,
-    color: BRAND.paper,
-    borderRight: `1px solid ${DIVIDER}`,
-    backgroundImage: "none",
-    overflowX: "hidden",
-    transition: theme.transitions.create("width", {
-      easing: theme.transitions.easing.sharp,
-      duration: theme.transitions.duration.enteringScreen,
-    }),
-  };
 }
 
 export function DashboardShell({
@@ -628,7 +570,6 @@ export function DashboardShell({
   const nav: NavOptions = { role, isOwner, billingEnabled, modules, unassignedCount };
   // The Inbox is a two-pane workspace: let it use the full width.
   const fullWidth = isPathActive(pathname, `/${orgSlug}/inbox`);
-  const desktopWidth = mini ? MINI_WIDTH : DRAWER_WIDTH;
 
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default", display: { lg: "flex" } }}>
@@ -638,7 +579,7 @@ export function DashboardShell({
         open={mobileOpen}
         onClose={() => setMobileOpen(false)}
         ModalProps={{ keepMounted: true }}
-        sx={(theme) => ({ display: { xs: "block", lg: "none" }, "& .MuiDrawer-paper": paperSx(theme, DRAWER_WIDTH) })}
+        sx={{ display: { xs: "block", lg: "none" }, "& .MuiDrawer-paper": { width: DRAWER_WIDTH, boxSizing: "border-box" } }}
       >
         <DrawerContent
           orgSlug={orgSlug}
@@ -652,22 +593,8 @@ export function DashboardShell({
         />
       </Drawer>
 
-      {/* Desktop: permanent mini-variant drawer (expand / collapse to icons). */}
-      <Drawer
-        variant="permanent"
-        open
-        sx={(theme) => ({
-          display: { xs: "none", lg: "block" },
-          width: desktopWidth,
-          flexShrink: 0,
-          whiteSpace: "nowrap",
-          transition: theme.transitions.create("width", {
-            easing: theme.transitions.easing.sharp,
-            duration: theme.transitions.duration.enteringScreen,
-          }),
-          "& .MuiDrawer-paper": { ...paperSx(theme, desktopWidth), position: "sticky", top: 0, height: "100vh" },
-        })}
-      >
+      {/* Desktop: native MUI mini-variant drawer. */}
+      <MiniDrawer variant="permanent" open={!mini} sx={{ display: { xs: "none", lg: "block" } }}>
         <DrawerContent
           orgSlug={orgSlug}
           orgName={orgName}
@@ -677,7 +604,7 @@ export function DashboardShell({
           isPlatformAdmin={isPlatformAdmin}
           onToggleMini={() => writeStored(MINI_KEY, mini ? "0" : "1")}
         />
-      </Drawer>
+      </MiniDrawer>
 
       <Box sx={{ display: "flex", minWidth: 0, flex: 1, flexDirection: "column" }}>
         <AppBar
