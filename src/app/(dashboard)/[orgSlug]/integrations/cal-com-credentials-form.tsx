@@ -44,8 +44,9 @@ export function CalComCredentialsForm({
         <Link href="https://app.cal.com/settings/developer/api-keys" target="_blank" rel="noreferrer">
           Cal.com → Settings → API Keys
         </Link>{" "}
-        gere uma API key. O <strong>Event Type ID</strong> está na URL do tipo de evento (ex.:{" "}
-        <code>cal.com/event-types/123</code> → ID = 123). A IA consulta horários e agenda nesse evento.
+        gere uma API key. Em <strong>Evento</strong>, cole o link público do tipo de evento (ex.:{" "}
+        <code>cal.com/seu-usuario/consulta</code>), que aparece no campo URL do evento. A IA consulta horários e
+        agenda nesse evento.
       </Typography>
 
       <Stack
@@ -69,11 +70,11 @@ export function CalComCredentialsForm({
         }}
       >
         <TextField
-          label="Event Type ID"
+          label="Evento (link ou ID)"
           size="small"
           value={eventTypeId}
           onChange={(e) => setEventTypeId(e.target.value)}
-          placeholder="123"
+          placeholder="cal.com/seu-usuario/consulta"
           autoComplete="off"
           slotProps={{ input: { readOnly: isConnected } }}
         />
