@@ -120,8 +120,8 @@ export async function listInboxConversations(
       status: r.status as InboxListItem["status"],
       assignedTo: (r.assigned_to as string | null) ?? null,
       channel: (r.channel as string | null) ?? null,
-      contactName: c?.name || c?.profile_name || c?.phone || "Cliente",
-      contactPhone: c?.phone && !c.phone.startsWith("tg:") ? c.phone : null,
+      contactName: c?.name || c?.profile_name || identifierLabel(c?.phone ?? null),
+      contactPhone: isRealPhone(c?.phone ?? null) ? c!.phone : null,
       lastMessageAt: (r.last_message_at as string | null) ?? null,
       lastInboundAt: (r.last_inbound_at as string | null) ?? null,
       preview: preview?.content?.slice(0, 140) ?? "",
@@ -191,8 +191,8 @@ export async function getConversationThread(
     channelConnectionId: (c.channel_connection_id as string | null) ?? null,
     externalContactId: (c.external_contact_id as string | null) ?? null,
     lastInboundAt: (c.last_inbound_at as string | null) ?? null,
-    contactName: (contact?.name as string) || (contact?.profile_name as string) || phone || "Cliente",
-    contactPhone: phone && !phone.startsWith("tg:") ? phone : null,
+    contactName: (contact?.name as string) || (contact?.profile_name as string) || identifierLabel(phone),
+    contactPhone: isRealPhone(phone) ? phone : null,
     contactEmail: ((contact?.metadata as Record<string, unknown> | null)?.email as string | undefined) ?? null,
     messages: [...(msgs ?? [])].reverse().map((m) => ({
       id: m.id as string,
@@ -217,4 +217,15 @@ export async function countUnassignedConversations(orgId: string): Promise<numbe
     .is("assigned_to", null)
     .not("channel_connection_id", "is", null);
   return count ?? 0;
+}
+
+/** Contacts from Telegram/site carry a synthetic identifier ("tg:…", "web:…") instead of a phone. */
+function isRealPhone(v: string | null): v is string {
+  return !!v && !v.startsWith("tg:") && !v.startsWith("web:");
+}
+
+function identifierLabel(v: string | null): string {
+  if (!v) return "Cliente";
+  if (v.startsWith("web:")) return `Visitante do site · ${v.slice(4, 8)}`;
+  return v;
 }
