@@ -10,7 +10,7 @@ export type {
   NativeChannelKind,
 } from "./messaging-channel";
 
-export type {
+export type { AiCredentials,
   AgentRunner,
   AgentRunParams,
   AgentOutput,

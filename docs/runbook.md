@@ -311,3 +311,16 @@ Do not use production `INNGEST_SIGNING_KEY` locally without `INNGEST_DEV=1` (syn
 ```bash
 curl https://whatsapp-ai-agent-git-staging-tiago-rochas-projects-16ddf7f9.vercel.app/api/health
 ```
+
+## Modelos de IA (chave própria da empresa)
+- Em Integrações → "IA própria", a empresa cola uma chave da OpenAI ou da Anthropic. A chave é validada pela
+  API de listagem de modelos do provedor e guardada criptografada (`organizations.ai_api_key_enc`).
+- O agente, o follow-up, o teste da base de conhecimento e a classificação de leads passam a usar a chave e o modelo
+  da empresa. Se o provedor recusar a chave (401), ela é marcada como recusada e as conversas vão para a fila humana.
+  Nunca caímos para a chave da plataforma, para não gastar tokens nossos.
+- Lista de modelos:
+  - `src/lib/ai-models.ts` → `CURATED_MODELS`: nomes, o recomendado e a ordem. **Revisar a cada lançamento de
+    modelo novo** (Anthropic e OpenAI) e trocar o `recommended`.
+  - Modelos novos aparecem sozinhos em "Outros modelos da sua conta" quando a empresa clica em "Atualizar modelos".
+  - Filtro do que é modelo de chat: `filterLiveModels` (exclui áudio, imagem, embeddings, snapshots datados).
+- Sem chave própria, nada muda: chave da plataforma (`ANTHROPIC_API_KEY`) e `organizations.model`.

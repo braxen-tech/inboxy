@@ -1,3 +1,4 @@
+import { orgAiCredentials } from "@/infrastructure/adapters/ai/language-model";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MessagingChannel, NativeChannelKind, SecretStore } from "@/domain/ports";
 import type { ConversationId, MessageId } from "@/domain/value-objects";
@@ -187,6 +188,7 @@ export async function sendFollowupMessage(deps: Deps, input: SendFollowupInput):
       knowledgeBase: org.knowledge_base,
       history,
       model: org.model,
+      ai: orgAiCredentials(org),
       language: org.language,
       orgId: input.orgId,
       conversationId: input.conversationId,

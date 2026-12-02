@@ -1,3 +1,4 @@
+import { orgAiCredentials } from "@/infrastructure/adapters/ai/language-model";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ClaudeAdapter } from "@/infrastructure/adapters/claude/adapter";
 import { PgVectorKnowledgeRetriever } from "@/infrastructure/adapters/pgvector/knowledge-retriever";
@@ -88,7 +89,7 @@ export async function runKbAgentTest(
 
   const { data: org, error: orgError } = await db
     .from("organizations")
-    .select("system_prompt, knowledge_base, model, language")
+    .select("system_prompt, knowledge_base, model, language, ai_provider, ai_api_key_enc")
     .eq("id", orgId)
     .single();
 
@@ -157,6 +158,7 @@ export async function runKbAgentTest(
     },
     orgId: toOrgId(orgId),
     model: org.model,
+    ai: orgAiCredentials(org),
     language: org.language ?? "português",
   });
 

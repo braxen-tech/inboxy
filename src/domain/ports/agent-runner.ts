@@ -3,6 +3,12 @@ import type { Message } from "../entities";
 import type { OrgId } from "../value-objects";
 import type { AgentTool, ToolContext } from "./tool-registry";
 
+/** The company's own AI key. Absent = the platform's Anthropic key is used. */
+export interface AiCredentials {
+  provider: "anthropic" | "openai";
+  apiKey: string;
+}
+
 export interface AgentRunParams {
   systemPrompt: string;
   knowledgeBase: string;
@@ -11,6 +17,7 @@ export interface AgentRunParams {
   toolContext: ToolContext;
   orgId: OrgId;
   model: string;
+  ai?: AiCredentials | null;
   language: string;
   availableAgents?: { name: string; email?: string }[];
   /** The business's own rules for when/how to charge (free text). */

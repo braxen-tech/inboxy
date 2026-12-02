@@ -1,12 +1,11 @@
 import { generateText, stepCountIs, tool, type ToolSet } from "ai";
-import { anthropic } from "@ai-sdk/anthropic";
+import { createLanguageModel, effectiveModelId } from "@/infrastructure/adapters/ai/language-model";
 import type { AgentRunner, AgentRunParams, AgentOutput, AgentError } from "@/domain/ports";
 import type { Result } from "@/domain/errors";
 import { Ok, Err } from "@/domain/errors";
 import { logger } from "@/lib/logger";
 import { logAgentToolCall } from "@/lib/operational-telemetry";
 import { buildHandoffSystemInstructions } from "@/lib/handoff";
-import { resolveAgentModel } from "@/lib/agent-models";
 import { wrapAgentModelForPostHog } from "@/lib/agent-telemetry";
 
 const AGENT_TIMEOUT_MS = 45_000;
@@ -15,9 +14,9 @@ const MAX_STEPS_WITH_TOOLS = 10;
 
 export class ClaudeAdapter implements AgentRunner {
   async run(params: AgentRunParams): Promise<Result<AgentOutput, AgentError>> {
-    const { systemPrompt, knowledgeBase, history, tools, toolContext, model, language, availableAgents, paymentRules } =
+    const { systemPrompt, knowledgeBase, history, tools, toolContext, model, language, availableAgents, paymentRules, ai } =
       params;
-    const resolvedModel = resolveAgentModel(model);
+    const resolvedModel = effectiveModelId(model, ai);
 
     const hasTools = tools.length > 0;
     const timeoutMs = hasTools ? AGENT_TIMEOUT_WITH_TOOLS_MS : AGENT_TIMEOUT_MS;
@@ -190,7 +189,7 @@ export class ClaudeAdapter implements AgentRunner {
 
     logger.info("ClaudeAdapter run", { orgId: params.orgId, hasTools, toolNames: tools.map((t) => t.name) });
 
-    const tracedModel = wrapAgentModelForPostHog(anthropic(resolvedModel), {
+    const tracedModel = wrapAgentModelForPostHog(createLanguageModel(model, ai), {
       orgId: params.orgId,
       conversationId: toolContext.conversationId,
       hasTools,

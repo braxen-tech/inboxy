@@ -1,10 +1,9 @@
 import { generateText } from "ai";
-import { anthropic } from "@ai-sdk/anthropic";
+import { createLanguageModel, effectiveModelId } from "@/infrastructure/adapters/ai/language-model";
 import type { Message } from "@/domain/entities";
 import type { Result } from "@/domain/errors";
 import { Ok, Err } from "@/domain/errors";
-import type { AgentError, AgentOutput } from "@/domain/ports";
-import { resolveAgentModel } from "@/lib/agent-models";
+import type { AgentError, AgentOutput, AiCredentials } from "@/domain/ports";
 import { wrapAgentModelForPostHog } from "@/lib/agent-telemetry";
 import { logger } from "@/lib/logger";
 
@@ -15,6 +14,7 @@ interface GenerateNudgeParams {
   knowledgeBase: string;
   history: Message[];
   model: string;
+  ai?: AiCredentials | null;
   language: string;
   orgId: string;
   conversationId: string;
@@ -24,7 +24,7 @@ interface GenerateNudgeParams {
 export async function generateNudgeReply(
   params: GenerateNudgeParams,
 ): Promise<Result<AgentOutput, AgentError>> {
-  const resolvedModel = resolveAgentModel(params.model);
+  const resolvedModel = effectiveModelId(params.model, params.ai);
 
   const historyText = params.history
     .slice(-20)
@@ -60,7 +60,7 @@ export async function generateNudgeReply(
     historyText,
   ].join("\n");
 
-  const tracedModel = wrapAgentModelForPostHog(anthropic(resolvedModel), {
+  const tracedModel = wrapAgentModelForPostHog(createLanguageModel(params.model, params.ai), {
     orgId: params.orgId,
     conversationId: params.conversationId,
     hasTools: false,

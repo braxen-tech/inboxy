@@ -1,3 +1,5 @@
+import { orgAiCredentials } from "@/infrastructure/adapters/ai/language-model";
+import { isAuthErrorMessage } from "@/lib/ai-models";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AgentRunner, CalendarContext, MessagingChannel, NativeChannelKind, PaymentContext, ToolRegistry } from "@/domain/ports";
 import type { SecretStore } from "@/domain/ports";
@@ -234,6 +236,8 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       historyLength: history.length,
     });
 
+    const aiCredentials = orgAiCredentials(org);
+    let keyRejected = false;
     const agentResult = await agentRunner.run({
       systemPrompt: org.system_prompt,
       knowledgeBase: org.knowledge_base,
@@ -242,6 +246,7 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       toolContext,
       orgId: toOrgId(orgId),
       model: org.model,
+      ai: aiCredentials,
       language: org.language,
       availableAgents,
       paymentRules: org.payment_rules ?? null,
@@ -249,7 +254,15 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
 
     if (!agentResult.ok) {
       reportAgentRunFailed(ctx, agentResult.error, org.model);
-      if (!input.isFinalAttempt) {
+      if (aiCredentials && isAuthErrorMessage(agentResult.error.message)) {
+        // The company's own key was rejected: retrying won't help. Flag it in Integrations.
+        await db
+          .from("organizations")
+          .update({ ai_key_status: "invalid", ai_key_error: agentResult.error.message.slice(0, 300) })
+          .eq("id", orgId);
+        keyRejected = true;
+      }
+      if (!input.isFinalAttempt && !keyRejected) {
         // Transient (rate limit, timeout, provider error): let Inngest retry with backoff.
         throw new RetryableProcessingError(`Agent run failed: ${agentResult.error.code}`);
       }

@@ -1,5 +1,5 @@
 import { generateText, Output } from "ai";
-import { anthropic } from "@ai-sdk/anthropic";
+import { createLanguageModel, orgAiCredentials } from "@/infrastructure/adapters/ai/language-model";
 import { z } from "zod/v4";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseLeadClassification } from "@/lib/leads";
@@ -7,7 +7,7 @@ import { DEFAULT_AGENT_MODEL } from "@/lib/agent-models";
 import { logger } from "@/lib/logger";
 import { applyLeadClassification } from "./leads";
 
-/** Cheap model: the job runs once per conversation after it goes quiet. */
+/** Cheap platform model: the job runs once per conversation after it goes quiet. */
 const CLASSIFIER_MODEL = DEFAULT_AGENT_MODEL;
 const MAX_MESSAGES = 40;
 const TIMEOUT_MS = 30_000;
@@ -32,7 +32,6 @@ export async function classifyConversationLead(
   p: { orgId: string; conversationId: string },
 ): Promise<ClassifyResult> {
   const ctx = { orgId: p.orgId, conversationId: p.conversationId };
-  if (!process.env.ANTHROPIC_API_KEY) return "skipped";
 
   const { data: conversation } = await db
     .from("conversations")
@@ -54,9 +53,12 @@ export async function classifyConversationLead(
   if (!messages.some((m) => m.direction === "inbound")) return "skipped";
 
   const [{ data: org }, { data: services }] = await Promise.all([
-    db.from("organizations").select("name").eq("id", p.orgId).maybeSingle(),
+    db.from("organizations").select("name, model, ai_provider, ai_api_key_enc").eq("id", p.orgId).maybeSingle(),
     db.from("services").select("name").eq("organization_id", p.orgId).eq("active", true).limit(30),
   ]);
+  // Company with its own key: classification runs on it too (its tokens, its model).
+  const ai = org ? orgAiCredentials(org) : null;
+  if (!ai && !process.env.ANTHROPIC_API_KEY) return "skipped";
   const serviceNames = (services ?? []).map((s) => (s.name as string).toLowerCase());
 
   const transcript = messages
@@ -80,7 +82,7 @@ export async function classifyConversationLead(
   try {
     const result = await Promise.race([
       generateText({
-        model: anthropic(CLASSIFIER_MODEL),
+        model: ai ? createLanguageModel((org?.model as string | null) ?? "", ai) : createLanguageModel(CLASSIFIER_MODEL),
         system,
         prompt: `Conversa:\n${transcript}`,
         output: Output.object({ schema }),

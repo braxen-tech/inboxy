@@ -8,6 +8,8 @@ import { CalComCredentialsForm } from "./cal-com-credentials-form";
 import { StripeOnboarding } from "./stripe-onboarding";
 import { AsaasPaymentsForm } from "./asaas-payments-form";
 import { WebChatForm } from "./web-chat-form";
+import { AiKeyForm } from "./ai-key-form";
+import { AI_PROVIDER_LABEL, isAiProvider, mergeModelOptions, type AiProvider, type LiveModel } from "@/lib/ai-models";
 import { getAppUrl } from "@/lib/app-url";
 import { TelegramConnectForm, WhatsAppConnectForm } from "./channel-connect-forms";
 import { requireOrgAdmin } from "@/lib/authz-server";
@@ -85,6 +87,15 @@ function WebChatIcon() {
   );
 }
 
+function AiIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="none">
+      <path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4L12 3z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M18 15l.8 2 2 .8-2 .7-.8 2-.8-2-2-.7 2-.8.8-2z" fill="currentColor" />
+    </svg>
+  );
+}
+
 function PaymentsIcon() {
   return (
     <svg viewBox="0 0 24 24" className="size-5" fill="none">
@@ -124,6 +135,7 @@ export default async function IntegrationsPage({ params }: Props) {
     .maybeSingle();
   const isPayActive = payConn?.status === "active";
 
+  const aiProvider: AiProvider | null = isAiProvider(org.ai_provider) && org.ai_api_key_enc ? org.ai_provider : null;
   const isCalActive = !!org.cal_managed_user_id && !!org.cal_access_token_enc;
   const isStripeActive = org.stripe_account_status === "active";
 
@@ -190,6 +202,31 @@ export default async function IntegrationsPage({ params }: Props) {
               primaryColor: (webCfg.primary_color as string | undefined) ?? "#2B3BFF",
               position: webCfg.position === "left" ? "left" : "right",
               allowedOrigins: Array.isArray(webCfg.allowed_origins) ? (webCfg.allowed_origins as string[]) : [],
+            }}
+          />
+        </IntegrationCard>
+
+        <IntegrationCard
+          name="IA própria (OpenAI / Anthropic)"
+          description="Use sua chave de API: o consumo de tokens vai para a sua conta"
+          summary={
+            aiProvider
+              ? `${AI_PROVIDER_LABEL[aiProvider]} · ${org.model}${org.ai_key_status === "invalid" ? " · chave recusada" : ""}`
+              : "Usando a IA da plataforma"
+          }
+          icon={<AiIcon />}
+          status={aiProvider && org.ai_key_status !== "invalid" ? "active" : "pending"}
+        >
+          <AiKeyForm
+            orgSlug={orgSlug}
+            state={{
+              provider: aiProvider,
+              hint: org.ai_key_hint ?? null,
+              status: org.ai_key_status === "invalid" ? "invalid" : aiProvider ? "active" : null,
+              error: org.ai_key_error ?? null,
+              model: org.model ?? "",
+              options: aiProvider ? mergeModelOptions(aiProvider, (org.ai_models as LiveModel[] | null) ?? null) : [],
+              fetchedAt: org.ai_models_fetched_at ?? null,
             }}
           />
         </IntegrationCard>
