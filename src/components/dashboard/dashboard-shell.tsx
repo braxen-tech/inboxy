@@ -241,7 +241,7 @@ const MiniDrawer = styled(Drawer, { shouldForwardProp: (prop) => prop !== "open"
   flexShrink: 0,
   whiteSpace: "nowrap",
   boxSizing: "border-box",
-  "& .MuiDrawer-paper": { position: "sticky", top: 0, height: "100vh" },
+  "& .MuiDrawer-paper": { position: "relative", height: "100vh" },
   variants: [
     {
       props: ({ open }) => open,
@@ -572,7 +572,16 @@ export function DashboardShell({
   const fullWidth = isPathActive(pathname, `/${orgSlug}/inbox`);
 
   return (
-    <Box sx={{ minHeight: "100vh", bgcolor: "background.default", display: { lg: "flex" } }}>
+    <Box
+      sx={{
+        minHeight: "100vh",
+        bgcolor: "background.default",
+        display: { lg: "flex" },
+        // Desktop: the window never scrolls; only <main> does, so the drawer stays fixed.
+        height: { lg: "100vh" },
+        overflow: { lg: "hidden" },
+      }}
+    >
       {/* Mobile: temporary drawer, always expanded. */}
       <Drawer
         variant="temporary"
@@ -606,7 +615,7 @@ export function DashboardShell({
         />
       </MiniDrawer>
 
-      <Box sx={{ display: "flex", minWidth: 0, flex: 1, flexDirection: "column" }}>
+      <Box sx={{ display: "flex", minWidth: 0, minHeight: 0, flex: 1, flexDirection: "column", height: { lg: "100vh" } }}>
         <AppBar
           position="sticky"
           color="inherit"
