@@ -153,7 +153,7 @@ function renderHtml(title: string, color: string, boot: string): string {
   function start() {
     var saved = load();
     return api("POST", "/api/widget/session", {
-      key: B.key, sessionId: saved && saved.sessionId, token: saved && saved.token, pageUrl: B.pageUrl || undefined
+      key: B.key, sessionId: (saved && saved.sessionId) || undefined, token: (saved && saved.token) || undefined, pageUrl: B.pageUrl || undefined
     }).then(function (r) {
       if (!r.sessionId) { showError(r.status === 429 ? "Muitas conversas a partir desta rede. Tente mais tarde." : "Chat indisponível no momento."); return; }
       session = { sessionId: r.sessionId, token: r.token }; save(session); poll();

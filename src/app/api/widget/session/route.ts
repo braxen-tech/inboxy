@@ -11,9 +11,9 @@ import { logger } from "@/lib/logger";
 
 const schema = z.object({
   key: z.string().max(80),
-  sessionId: z.string().max(64).optional(),
-  token: z.string().max(128).optional(),
-  pageUrl: z.string().max(1000).optional(),
+  sessionId: z.string().max(64).nullish(),
+  token: z.string().max(128).nullish(),
+  pageUrl: z.string().max(1000).nullish(),
 });
 
 /** Starts (or resumes) a website visitor's chat session. */
