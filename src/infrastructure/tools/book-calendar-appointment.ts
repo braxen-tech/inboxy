@@ -3,7 +3,10 @@ import type { AgentTool, ToolContext, ToolError } from "@/domain/ports";
 import type { CalendarProvider } from "@/domain/ports";
 import type { Result } from "@/domain/errors";
 import { Ok, Err } from "@/domain/errors";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatInTimeZone, parseStartInTimeZone, toE164 } from "@/lib/timezone";
+import { markContactBooked } from "@/application/services/leads";
+import { logger } from "@/lib/logger";
 
 const inputSchema = z.object({
   start: z
@@ -21,7 +24,10 @@ export class BookCalendarAppointmentTool implements AgentTool {
     "Agenda no horário escolhido pelo cliente. Use somente após consultar check_calendar_availability e confirmar nome e e-mail.";
   inputSchema = inputSchema;
 
-  constructor(private calendarProvider: CalendarProvider) {}
+  constructor(
+    private calendarProvider: CalendarProvider,
+    private db?: SupabaseClient,
+  ) {}
 
   async execute(ctx: ToolContext, input: unknown): Promise<Result<string, ToolError>> {
     if (!ctx.calendar) {
@@ -78,6 +84,12 @@ export class BookCalendarAppointmentTool implements AgentTool {
     }
 
     const booking = result.value;
+    if (this.db && ctx.localContactId) {
+      // Lead tracking must never break a confirmed booking.
+      await markContactBooked(this.db, { orgId: ctx.orgId, contactId: ctx.localContactId, email: attendeeEmail }).catch((e) =>
+        logger.warn("markContactBooked failed", { orgId: ctx.orgId, error: e instanceof Error ? e.message : String(e) }),
+      );
+    }
     const local = formatInTimeZone(new Date(booking.start || startIso), timeZone);
     return Ok(
       `Agendamento confirmado!\n` +

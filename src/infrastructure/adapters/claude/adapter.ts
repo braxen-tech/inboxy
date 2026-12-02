@@ -123,6 +123,15 @@ export class ClaudeAdapter implements AgentRunner {
       }
     }
 
+    if (tools.some((t) => t.name === "record_marketing_consent")) {
+      systemParts.push("");
+      systemParts.push(`## E-mail e novidades`);
+      systemParts.push(`- Se o cliente informar o e-mail fora do agendamento, chame save_contact_email.`);
+      systemParts.push(`- Depois de concluir um agendamento ou de o pagamento ser confirmado, pergunte UMA vez, de forma breve, se o cliente quer receber novidades e ofertas por e-mail. Se ainda não tiver o e-mail dele, peça junto.`);
+      systemParts.push(`- Registre a resposta com record_marketing_consent: accepted=true só com um sim claro. Recusa, silêncio ou dúvida = false. Nunca insista nem pergunte de novo.`);
+      systemParts.push(`- Não faça essa pergunta em nenhuma outra situação.`);
+    }
+
     const hasScheduleFollowup = tools.some((t) => t.name === "schedule_followup");
     if (hasScheduleFollowup) {
       systemParts.push("");

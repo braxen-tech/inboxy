@@ -83,6 +83,8 @@ export function resolveAllowedTools(integrations: PlanIntegration[]): string[] {
 
 /** Enabled when org has follow-up automático ativo. */
 export const SCHEDULE_FOLLOWUP_TOOL = "schedule_followup";
+/** Always on: the AI saves the customer's e-mail and marketing consent (LGPD) on the contact. */
+export const LEAD_TOOL_NAMES = ["save_contact_email", "record_marketing_consent"];
 export const CHAT_PAYMENT_TOOL_NAMES = ["list_billable_services", "create_payment_link", "check_payment_status"];
 
 export function resolveEnabledToolsForOrg(org: {
@@ -118,6 +120,7 @@ export function resolveEnabledToolsForOrg(org: {
   }
 
   if (!base.includes(HANDOFF_TOOL)) base.push(HANDOFF_TOOL);
+  for (const name of LEAD_TOOL_NAMES) if (!base.includes(name)) base.push(name);
 
   if (org.hasKbDocuments && !base.includes(LOOKUP_KNOWLEDGE_TOOL)) {
     base.push(LOOKUP_KNOWLEDGE_TOOL);

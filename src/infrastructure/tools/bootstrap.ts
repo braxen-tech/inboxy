@@ -16,6 +16,7 @@ import { ShowProductImagesTool } from "./stripe/show-product-images";
 import { TransferToHumanTool } from "./transfer-to-human";
 import { LookupKnowledgeTool } from "./lookup-knowledge";
 import { ScheduleFollowupTool } from "./schedule-followup";
+import { RecordMarketingConsentTool, SaveContactEmailTool } from "./leads";
 
 interface ToolRegistryDeps {
   calendarProvider: CalendarProvider;
@@ -30,7 +31,7 @@ export function createToolRegistry(deps: ToolRegistryDeps): InMemoryToolRegistry
   const registry = new InMemoryToolRegistry();
 
   registry.register(new CheckCalendarAvailabilityTool(deps.calendarProvider));
-  registry.register(new BookCalendarAppointmentTool(deps.calendarProvider));
+  registry.register(new BookCalendarAppointmentTool(deps.calendarProvider, deps.db));
 
   registry.register(new SearchProductsTool(deps.productCatalog));
   registry.register(new GetProductDetailsTool(deps.productCatalog));
@@ -42,6 +43,8 @@ export function createToolRegistry(deps: ToolRegistryDeps): InMemoryToolRegistry
   registry.register(new ShowProductImagesTool(deps.productCatalog));
   registry.register(new TransferToHumanTool(deps.db));
   registry.register(new ScheduleFollowupTool(deps.db));
+  registry.register(new SaveContactEmailTool(deps.db));
+  registry.register(new RecordMarketingConsentTool(deps.db));
 
   if (deps.secretStore) {
     const payDeps = { db: deps.db, secretStore: deps.secretStore, resolveProvider: createPaymentProvider };

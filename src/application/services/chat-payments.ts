@@ -18,6 +18,7 @@ import {
 } from "@/lib/chat-charge-ref";
 import { isBotQueueStatus } from "@/lib/conversation-status";
 import { logger } from "@/lib/logger";
+import { refreshLeadFromOrders } from "./leads";
 
 export interface ChatPaymentsDeps {
   db: SupabaseClient;
@@ -208,6 +209,9 @@ export async function createChatCharge(
     .eq("id", order.id);
 
   logger.info("Chat charge created", { ...ctx, orderId: order.id, provider: connRow.provider, totalCents: priced.totalCents });
+  if (conversation.contact_id) {
+    await refreshLeadFromOrders(db, conversation.contact_id as string).catch(() => undefined);
+  }
   return { ok: true, orderId: order.id as string, url: charge.value.url, totalCents: priced.totalCents, summary };
 }
 
@@ -251,7 +255,7 @@ export async function applyPaymentEvent(
 
   let query = db
     .from("orders")
-    .select("id, status, conversation_id, total_amount, description")
+    .select("id, status, conversation_id, contact_id, total_amount, description")
     .eq("organization_id", conn.organization_id)
     .eq("payment_connection_id", conn.id);
   const orderId = parseChatChargeReference(event.reference);
@@ -274,6 +278,11 @@ export async function applyPaymentEvent(
     .update({ status: newStatus, ...(event.status === "paid" ? { paid_at: new Date().toISOString() } : {}) })
     .eq("id", order.id);
   logger.info("Chat charge status updated", { ...ctx, orderId: order.id, status: newStatus });
+  if (order.contact_id) {
+    await refreshLeadFromOrders(db, order.contact_id as string).catch((e) =>
+      logger.warn("refreshLeadFromOrders failed", { ...ctx, error: e instanceof Error ? e.message : String(e) }),
+    );
+  }
 
   if (event.status === "paid" && order.conversation_id) {
     await notifyConversationOfPayment(db, {

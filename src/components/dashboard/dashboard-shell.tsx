@@ -35,6 +35,7 @@ import {
   UsersRound,
   Wallet,
   X,
+  Contact,
 } from "lucide-react";
 import AppBar from "@mui/material/AppBar";
 import Badge from "@mui/material/Badge";
@@ -99,6 +100,7 @@ function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOp
       label: t("attendance"),
       items: [
         atendimento && { href: "inbox", label: t("inbox"), icon: MessagesSquare, badge: nav.unassignedCount },
+        atendimento && { href: "leads", label: t("leads"), icon: Contact },
         atendimento && isAdmin && { href: "agent", label: t("aiAgent"), icon: Bot },
       ],
     },

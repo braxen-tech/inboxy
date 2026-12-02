@@ -1,0 +1,103 @@
+/** Lead status rules. Pure, so they can be unit tested and shared by server and UI. */
+
+export const LEAD_STATUSES = ["novo", "interessado", "aguardando_pagamento", "cliente", "perdido"] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
+
+export const LEAD_STATUS_LABEL: Record<LeadStatus, string> = {
+  novo: "Novo",
+  interessado: "Interessado",
+  aguardando_pagamento: "Aguardando pagamento",
+  cliente: "Cliente",
+  perdido: "Perdido",
+};
+
+export function isLeadStatus(v: unknown): v is LeadStatus {
+  return typeof v === "string" && (LEAD_STATUSES as readonly string[]).includes(v);
+}
+
+/** What the AI classifier may set. Payment and booking states come from facts, never from the model. */
+export const AI_LEAD_STATUSES = ["novo", "interessado", "perdido"] as const;
+export type AiLeadStatus = (typeof AI_LEAD_STATUSES)[number];
+
+export interface OrderFact {
+  status: string;
+  total_amount: number;
+}
+
+export interface PaymentFacts {
+  paidCount: number;
+  paidTotalCents: number;
+  /** Status implied by the orders, or null when the contact has no chat charges. */
+  status: LeadStatus | null;
+}
+
+/** Orders → totals and the status they imply. Paid wins; then an open charge; then expired/cancelled = lost. */
+export function paymentFacts(orders: OrderFact[]): PaymentFacts {
+  const paid = orders.filter((o) => o.status === "paid");
+  const paidTotalCents = paid.reduce((s, o) => s + (o.total_amount ?? 0), 0);
+  let status: LeadStatus | null = null;
+  if (paid.length > 0) status = "cliente";
+  else if (orders.some((o) => o.status === "checkout" || o.status === "pending")) status = "aguardando_pagamento";
+  else if (orders.some((o) => o.status === "expired" || o.status === "cancelled")) status = "perdido";
+  return { paidCount: paid.length, paidTotalCents, status };
+}
+
+export type LeadStatusSource = "payment" | "booking" | "ai";
+
+/**
+ * Merges a new signal into the current status.
+ * - "cliente" is sticky: nothing downgrades a paying or booked customer.
+ * - payments and bookings are facts and override the AI.
+ * - the AI only moves between novo / interessado / perdido, and never touches an open charge.
+ */
+export function mergeLeadStatus(current: LeadStatus, proposed: LeadStatus, source: LeadStatusSource): LeadStatus {
+  if (current === "cliente") return "cliente";
+  if (source === "booking") return "cliente";
+  if (source === "payment") return proposed;
+  // source === "ai"
+  if (current === "aguardando_pagamento") return current;
+  if (!(AI_LEAD_STATUSES as readonly string[]).includes(proposed)) return current;
+  return proposed;
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export function normalizeEmail(raw: string): string | null {
+  const v = raw.trim().toLowerCase();
+  return v.length <= 254 && EMAIL_RE.test(v) ? v : null;
+}
+
+/** Interests are short lowercase tags, deduplicated, at most 8. */
+export function normalizeInterests(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const tag = item.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 40);
+    if (tag && !out.includes(tag)) out.push(tag);
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+export interface LeadClassification {
+  status: AiLeadStatus;
+  interests: string[];
+  summary: string;
+}
+
+/** Validates the model's structured output; returns null when it is unusable. */
+export function parseLeadClassification(raw: unknown): LeadClassification | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.status !== "string" || !(AI_LEAD_STATUSES as readonly string[]).includes(r.status)) return null;
+  const summary = typeof r.summary === "string" ? r.summary.trim().replace(/\s+/g, " ").slice(0, 280) : "";
+  return { status: r.status as AiLeadStatus, interests: normalizeInterests(r.interests), summary };
+}
+
+/** Channel from the contact identifier, for contacts whose conversation channel is unknown. */
+export function channelFromIdentifier(phone: string | null): "whatsapp" | "telegram" | "web" {
+  if (phone?.startsWith("tg:")) return "telegram";
+  if (phone?.startsWith("web:")) return "web";
+  return "whatsapp";
+}

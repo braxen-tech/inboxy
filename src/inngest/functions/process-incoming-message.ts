@@ -3,6 +3,7 @@ import { runProcessIncomingMessageJobSafe } from "@/application/services/process
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { captureServerException } from "@/lib/posthog-server";
 import { flushPostHogTelemetry } from "@/lib/posthog-telemetry";
+import { requestLeadClassification } from "./classify-lead";
 
 const MAX_RETRIES = 2;
 
@@ -57,5 +58,7 @@ export const processMessage = inngest.createFunction(
       // attempt is 0-based; with retries: MAX_RETRIES the last run is attempt === MAX_RETRIES.
       isFinalAttempt: attempt >= MAX_RETRIES,
     });
+
+    await requestLeadClassification(orgId, conversationId);
   },
 );
