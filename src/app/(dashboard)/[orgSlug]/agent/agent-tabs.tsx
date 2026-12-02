@@ -5,8 +5,7 @@ import Box from "@mui/material/Box";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 
-export const AGENT_TABS = ["comportamento", "conhecimento", "testar"] as const;
-export type AgentTab = (typeof AGENT_TABS)[number];
+import { AGENT_TABS, type AgentTab } from "./agent-tab-ids";
 
 const LABELS: Record<AgentTab, string> = {
   comportamento: "Comportamento",
