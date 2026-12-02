@@ -149,7 +149,7 @@ export function ChatPhone() {
         <div className="bub bub--bot" data-msg>R$ 120. Já deixei reservado — é só confirmar o pagamento:<small>Agente IA · 14:03</small></div>
         <div className="chat__pay" data-msg>
           <div className="prod__t t-yellow" style={{ width: 34, height: 34 }}>R$</div>
-          <div><b>Avaliação · amanhã 16h</b><small>R$ 120,00 · PIX ou cartão</small></div>
+          <div><b>Avaliação · amanhã 16h</b><small>R$ 120,00 · Pix, boleto ou cartão</small></div>
         </div>
         <div className="bub bub--in" data-msg>Pago! ✓<small>14:05</small></div>
       </div>
@@ -164,15 +164,15 @@ export function Dashboard() {
     <div className="dash" id="bizDash">
       <div className="dash__side"><b>i</b><i className="on" /><i /><i /><i /><i /></div>
       <div className="dash__main">
-        <div className="dash__top"><h4>Visão geral · Novembro</h4><span className="live">Agente online</span></div>
+        <div className="dash__top"><h4>Inbox · Novembro</h4><span className="live">Agente online</span></div>
         <div className="dash__stats" id="dStats">
-          <div className="st"><span>Receita</span><strong data-count="12480" data-prefix="R$ ">R$ 0</strong><em>▲ 18%</em></div>
-          <div className="st"><span>Conversas</span><strong data-count="1932">0</strong><em>▲ 12%</em></div>
-          <div className="st"><span>Resolvidas pelo agente</span><strong data-count="87" data-suffix="%">0%</strong><em>meta 80%</em></div>
+          <div className="st"><span>Recebido pelo chat</span><strong data-count="12480" data-prefix="R$ ">R$ 0</strong><em>Pix · boleto · cartão</em></div>
+          <div className="st"><span>Conversas</span><strong data-count="1932">0</strong><em>3 canais</em></div>
+          <div className="st"><span>Leads interessados</span><strong data-count="214">0</strong><em>pela IA</em></div>
         </div>
         <div className="dash__row">
           <div className="dash__chart" id="dChart">
-            <span className="label" style={{ color: "var(--ink-muted)" }}>Vendas por semana</span>
+            <span className="label" style={{ color: "var(--ink-muted)" }}>Novos leads por semana</span>
             <div className="bars">
               {[35, 48, 42, 60, 55, 72].map((h, i) => <span key={i} style={{ height: `${h}%` }} />)}
               <span className="on" style={{ height: "96%" }} />
@@ -180,7 +180,7 @@ export function Dashboard() {
           </div>
           <div className="dash__inbox" id="dInbox">
             <div className="msg"><i className="t-coral">A</i><div><b>Ana · WhatsApp</b><small>Agendado para 16h ✓</small></div><u>IA</u></div>
-            <div className="msg"><i className="t-yellow">J</i><div><b>João · Instagram</b><small>Link de pagamento enviado</small></div><u>IA</u></div>
+            <div className="msg"><i className="t-yellow">J</i><div><b>João · Telegram</b><small>Link de pagamento enviado</small></div><u>IA</u></div>
             <div className="msg"><i className="t-blue">P</i><div><b>Paula · WhatsApp</b><small>Quero falar com atendente</small></div><u className="h">humano</u></div>
             <div className="msg"><i className="t-ink">L</i><div><b>Lucas · Site</b><small>Vocês atendem sábado?</small></div><u>IA</u></div>
           </div>
@@ -318,7 +318,7 @@ export function Footer({ id, title, text, primary, secondary }: { id: string; ti
       </div>
       <div className="foot">
         <div><h5 className="label">Produto</h5><Link href="/">Para empresas</Link><Link href="/criadores">Para criadores</Link><Link href="/login">Entrar</Link></div>
-        <div><h5 className="label">Empresas</h5><Link href="/#painel">Dashboard</Link><Link href="/#agente">Agente IA</Link><Link href="/#como-funciona">Como funciona</Link></div>
+        <div><h5 className="label">Empresas</h5><Link href="/#painel">Inbox e leads</Link><Link href="/#agente">Agente IA</Link><Link href="/#como-funciona">Como funciona</Link></div>
         <div><h5 className="label">Criadores</h5><Link href="/criadores#recursos">Loja</Link><Link href="/criadores#recursos">Cursos</Link><Link href="/criadores#precos">Preços</Link></div>
         <div><h5 className="label">Inboxy</h5><span style={{ color: "#a3a09a", lineHeight: "30px", fontSize: 15 }}>Um produto Braxen Tech</span></div>
       </div>
