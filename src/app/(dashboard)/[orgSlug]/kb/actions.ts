@@ -52,7 +52,7 @@ export async function updateKnowledgeBase(orgId: string, orgSlug: string, knowle
 
   if (error) return { error: error.message };
 
-  revalidatePath(`/${orgSlug}/kb`);
+  revalidatePath(`/${orgSlug}/agent`);
   return { success: true };
 }
 
@@ -168,7 +168,7 @@ export async function createKbUpload(
     return { error: signedError?.message ?? "Falha ao gerar URL de upload." };
   }
 
-  revalidatePath(`/${orgSlug}/kb`);
+  revalidatePath(`/${orgSlug}/agent`);
 
   return {
     documentId,
@@ -214,7 +214,7 @@ export async function confirmKbUpload(orgSlug: string, documentId: string) {
     };
   }
 
-  revalidatePath(`/${orgSlug}/kb`);
+  revalidatePath(`/${orgSlug}/agent`);
   return { success: true };
 }
 
@@ -238,7 +238,7 @@ export async function deleteKbDocument(orgSlug: string, documentId: string) {
   await db.storage.from(KB_BUCKET).remove([document.storage_path]);
   await db.from("kb_documents").delete().eq("id", documentId);
 
-  revalidatePath(`/${orgSlug}/kb`);
+  revalidatePath(`/${orgSlug}/agent`);
   return { success: true };
 }
 
@@ -279,7 +279,7 @@ export async function retryKbDocument(orgSlug: string, documentId: string) {
     };
   }
 
-  revalidatePath(`/${orgSlug}/kb`);
+  revalidatePath(`/${orgSlug}/agent`);
   return { success: true };
 }
 

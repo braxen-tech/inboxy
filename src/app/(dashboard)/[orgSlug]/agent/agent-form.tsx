@@ -80,7 +80,7 @@ export function AgentForm({
       <Box>
         <Typography sx={{ fontWeight: 600 }}>Instruções do agente (prompt)</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-          Define a personalidade, o tom de voz e as regras do agente. A base de conhecimento é adicionada separadamente. A
+          Define a personalidade, o tom de voz e as regras do agente. As informações do negócio ficam na aba Conhecimento. A
           transferência para humano acontece automaticamente quando o cliente pedir; aqui você pode definir{" "}
           <strong>outros gatilhos</strong> e para qual pessoa da equipe transferir.
         </Typography>

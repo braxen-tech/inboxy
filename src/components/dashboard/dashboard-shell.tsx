@@ -8,7 +8,6 @@ import { useLocale, useTranslations } from "next-intl";
 import { useTheme as useColorMode } from "next-themes";
 import {
   BarChart3,
-  BookOpen,
   Bot,
   Calendar,
   ChevronDown,
@@ -102,7 +101,6 @@ function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOp
       label: t("attendance"),
       items: [
         atendimento && { href: "inbox", label: t("inbox"), icon: MessagesSquare, badge: nav.unassignedCount },
-        atendimento && isAdmin && { href: "kb", label: t("knowledgeBase"), icon: BookOpen },
         atendimento && isAdmin && { href: "agent", label: t("aiAgent"), icon: Bot },
       ],
     },
