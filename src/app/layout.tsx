@@ -22,9 +22,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Inboxy — Atenda, venda e agende em todos os canais",
+  title: "Inboxy — Atenda, venda e agende com um agente de IA",
   description:
-    "Agente IA para o WhatsApp, Instagram e site da sua empresa: responde, vende e agenda — e um painel que mostra tudo.",
+    "Agente de IA para o WhatsApp, o Telegram e o site da sua empresa: responde, agenda e cobra, com uma caixa de entrada para a sua equipe.",
 };
 
 export default async function RootLayout({

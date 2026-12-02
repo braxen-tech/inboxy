@@ -140,7 +140,7 @@ export function CreatorsLanding() {
           shape="coral"
           label="Tem uma empresa?"
           title={<>Conheça o<br />Inboxy empresas.</>}
-          text="Agente IA no WhatsApp e no Instagram, agenda, pagamentos e um dashboard completo para o seu atendimento."
+          text="Agente de IA no WhatsApp, no Telegram e no site, com agenda, cobrança pelo chat e uma caixa de entrada para a sua equipe."
           href="/"
           cta="Ver Inboxy para empresas"
         />
