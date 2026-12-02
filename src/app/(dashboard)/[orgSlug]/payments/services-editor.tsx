@@ -77,6 +77,11 @@ export function ServicesEditor({
       {!paymentsActive && (
         <Alert severity="info">Ative os pagamentos em Integrações para a IA poder enviar links de cobrança.</Alert>
       )}
+      {paymentsActive && services.length === 0 && (
+        <Alert severity="warning">
+          Pagamentos ativos, mas sem serviços cadastrados: a IA ainda não consegue cobrar. Cadastre pelo menos um serviço.
+        </Alert>
+      )}
       {message && <Alert severity={message.type}>{message.text}</Alert>}
       {services.length > 0 && (
         <Paper variant="outlined">
@@ -127,7 +132,7 @@ export function PaymentRulesForm({ orgSlug, initialRules }: { orgSlug: string; i
       <Box>
         <Typography variant="h6">Regras de pagamento</Typography>
         <Typography variant="body2" color="text.secondary">
-          Diga à IA quando cobrar. Sem regras, ela só envia link se o cliente pedir para pagar.
+          Diga à IA quando cobrar. Sem regras, ela só envia link se o cliente pedir para pagar. As regras só valem com pelo menos um serviço cadastrado em Conhecimento.
         </Typography>
       </Box>
       <TextField

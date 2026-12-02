@@ -114,8 +114,11 @@ export class ClaudeAdapter implements AgentRunner {
       systemParts.push(`- Antes de gerar o link, confirme com o cliente quais serviços e quantidades. Nunca invente nem negocie valores: o total vem do sistema.`);
       systemParts.push(`- Ao receber o link, envie a URL completa (https://...) ao cliente.`);
       systemParts.push(`- Quando chegar a mensagem "[PAGAMENTO CONFIRMADO]", agradeça, confirme o pagamento e siga o fluxo combinado.`);
+      if (toolContext.calendar) {
+        systemParts.push(`- Se as regras pedirem pagamento antes do agendamento: depois que o cliente escolher o horário, gere e envie o link e NÃO chame book_calendar_appointment até check_payment_status mostrar PAGO (ou chegar "[PAGAMENTO CONFIRMADO]"). Só então peça nome e e-mail e agende o horário combinado.`);
+      }
       if (paymentRules?.trim()) {
-        systemParts.push(`### Regras de pagamento do negócio`);
+        systemParts.push(`### Regras de pagamento do negócio (têm prioridade sobre as instruções de agendamento)`);
         systemParts.push(paymentRules.trim());
       }
     }
