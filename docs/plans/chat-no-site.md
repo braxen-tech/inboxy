@@ -1,5 +1,7 @@
 # Chat no site (widget com script copiável)
 
+> **Status (dez/2026):** entregue e em produção. Configuração em Integrações → Chat no site; operação no [runbook](../runbook.md#chat-do-site-widget).
+
 ## Objetivo
 A empresa copia um `<script>` e cola em qualquer site (WordPress, Wix, Shopify, HTML).
 Aparece um botão de chat no canto, e o visitante conversa com o mesmo agente de IA do WhatsApp e do Telegram:

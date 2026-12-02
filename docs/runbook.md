@@ -47,7 +47,7 @@ Três níveis:
 
 - Cadastro público fica desligado (`PUBLIC_SIGNUP_ENABLED` ausente/false): empresa só entra por convite.
 - Convites: link `/invite/<token>` (vale 7 dias, guardado só como hash), enviado via Resend (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`). A tela também mostra o link para copiar caso o e-mail não chegue.
-- **Módulos por empresa** (`organizations.modules`): `atendimento` (Inbox, Agente de IA, Base de conhecimento, WhatsApp/Telegram, Cal.com) e `criador` (loja, produtos, cursos, mentorias, e-mails, financeiro). Definidos no convite (Empresa / Influencer / Completo) e editáveis no `/admin`.
+- **Módulos por empresa** (`organizations.modules`): `atendimento` (Inbox, Agente de IA, Base de conhecimento, WhatsApp/Telegram/chat do site, Cal.com, cobrança pelo chat, Leads) e `criador` (loja, produtos, cursos, mentorias, e-mails, financeiro). Definidos no convite (Empresa / Influencer / Completo) e editáveis no `/admin`.
 - **Suspender** uma empresa bloqueia o dashboard e a IA para de responder. **Remover** é suave (`deleted_at`) e pode ser restaurado.
 
 ### Canais (WhatsApp Cloud API e Telegram)
@@ -85,9 +85,30 @@ O histórico enviado ao modelo é limitado por tamanho (`src/application/service
 2. Identifique o **Event Type ID** — é o número na URL ao editar o tipo de evento (ex.: `cal.com/event-types/123` → ID = 123).
 3. No dashboard, abra **Integrações** → card Cal.com → cole API key, Event Type ID e fuso horário.
 4. (Opcional) Cole o link público de agendamento (ex.: `https://cal.com/sua-clinica/consulta`) — a IA oferece como alternativa para pacientes que prefiram agendar sozinhos.
-5. Ao salvar, o sistema valida a credencial consultando slots e habilita as tools `check_calendar_availability` e `book_calendar_appointment` automaticamente.
+5. Ao salvar, o sistema valida a credencial consultando slots. As tools `check_calendar_availability` e `book_calendar_appointment` são habilitadas automaticamente quando o plano inclui agenda (Professional, Business ou piloto) e a conexão está completa (`resolveEnabledToolsForOrg`, `src/lib/plans.ts`).
 
-A API key é criptografada com `ENCRYPTION_KEY`.
+A API key é criptografada com `ENCRYPTION_KEY` e guardada em `organizations.cal_access_token_enc` (com `cal_event_type_id`, `cal_timezone` e `cal_managed_user_id`).
+
+### Cobrança pelo chat (Asaas)
+
+- **Variáveis:** `ASAAS_API_KEY` (chave mestra da plataforma, cria as subcontas), `ASAAS_API_BASE_URL` (hoje o **sandbox**; voltar para produção depois da homologação), `ASAAS_PLATFORM_WALLET_ID` (carteira da Braxen que recebe o split) e `PLATFORM_FEE_PERCENT` (% da plataforma; **ainda não definida em produção**, então o split sai 0%). A % pode ser sobrescrita por empresa na coluna `organizations.platform_fee_percent` (ainda sem tela; hoje só por SQL).
+- **Ativar:** Integrações → card Pagamentos → dados da empresa. Isso cria a subconta Asaas e uma linha em `payment_connections`, com webhook próprio em `POST /api/webhooks/payments/<connectionId>`.
+- **Serviços:** a tela **Pagamentos** tem a tabela de serviços com preço. A IA só cobra itens dessa tabela e o servidor calcula o total. As tools `list_billable_services`, `create_payment_link` e `check_payment_status` só aparecem com conexão ativa **e** pelo menos um serviço ativo.
+- **Confirmação:** o webhook marca o pedido em `orders` como pago. Com a conversa na IA, entra a mensagem sintética "[PAGAMENTO CONFIRMADO]" e a IA continua; com um humano, vira nota interna.
+- **Não confundir:** `/api/webhooks/asaas/<orgId>` é a loja do módulo Criador, e `/api/webhooks/asaas-billing` (`ASAAS_BILLING_WEBHOOK_SECRET`) é a assinatura via Asaas.
+
+### Chat do site (widget)
+
+- Integrações → **Chat no site**: título, boas-vindas, cor, posição e **sites permitidos** (um domínio por linha). O card mostra o `<script>` para colar no site (`public/widget.js` com `data-key="pk_..."`).
+- O widget fala com `/api/widget/config`, `/api/widget/session` e `/api/widget/messages` (polling, com limite de taxa: responde 429 em excesso).
+- Cada visitante vira um contato `web:<sessão>` e a conversa aparece no Inbox com o chip "Site". Segue o mesmo pipeline do Inngest dos outros canais.
+- Não aparece no site? Confira se o domínio está na lista de sites permitidos e se `NEXT_PUBLIC_APP_URL` aponta para o domínio de produção.
+
+### Leads
+
+- Tela **Leads** (`/{orgSlug}/leads`): status, interesses, último contato, total pago e e-mail, com filtros. Exportação CSV só para admin (`/{orgSlug}/leads/export`).
+- O status vem de fatos (cobrança, pagamento, agendamento) e da IA. O job Inngest `classify-lead` roda 30 min depois da última mensagem da conversa (debounce por conversa) e preenche status, interesses e resumo. Usa a chave própria da empresa quando ela tem uma, e o modelo padrão da plataforma quando não tem.
+- Lead sem classificação: confira no Inngest se `classify-lead` aparece sincronizado e se rodou para a conversa.
 
 ```bash
 # First deploy (Vercel)
@@ -102,28 +123,29 @@ supabase db push
 
 ### Stripe Billing (assinatura Inboxy)
 
-Variáveis em Vercel (separadas da integração Stripe por org para vendas no chat):
+Variáveis em Vercel:
 
-- `STRIPE_BILLING_SECRET_KEY` — secret key da conta Stripe da plataforma
-- `STRIPE_BILLING_WEBHOOK_SECRET` — signing secret do endpoint de billing
-- `STRIPE_PRICE_STARTER` / `STRIPE_PRICE_PROFESSIONAL` / `STRIPE_PRICE_BUSINESS` (opcional)
+- `STRIPE_SECRET_KEY` — secret key da conta Stripe da plataforma
+- `STRIPE_WEBHOOK_SECRET` — signing secret do endpoint de assinatura
+- `STRIPE_PRICE_ID_STARTER` / `STRIPE_PRICE_ID_PROFESSIONAL` / `STRIPE_PRICE_ID_BUSINESS` — Price IDs de cada plano (`src/infrastructure/adapters/stripe/billing-adapter.ts`)
+- `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`
+- Loja do módulo Criador (Stripe Connect): `STRIPE_CONNECT_WEBHOOK_SECRET` (endpoint `/api/webhooks/stripe-connect`) e `STRIPE_PLATFORM_FEE_PERCENT`
 
 No Stripe Dashboard → Webhooks, crie um endpoint apontando para:
 
-`https://inboxy.braxentech.com/api/webhooks/stripe-billing`
+`https://inboxy.braxentech.com/api/webhooks/stripe`
 
-Eventos: `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`, `invoice.paid`.
+Eventos: `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_succeeded`, `invoice.payment_failed`.
 
 Owners gerenciam plano em **Assinatura** (`/{orgSlug}/billing`). Quota de mensagens de saída/mês; ao estourar, conversas vão para a fila humana do Inbox (`open`) e o cliente recebe mensagem de transferência.
 
-**Onboarding:** após criar conta, o usuário é redirecionado para `/billing?setup=required` até concluir o Stripe Checkout (cartão obrigatório). Todos os planos usam `STRIPE_TRIAL_DAYS` (padrão 14) de trial antes da primeira cobrança.
+**Onboarding:** fora do modo piloto, o dono de uma empresa sem assinatura é redirecionado para `/billing?setup=required` até concluir o Stripe Checkout. Não há período de teste grátis configurado no código.
 
 ## Creating a New Organization
 
-Self-service signup now auto-provisions an organization for each new auth user (migration `00006_auto_create_organization.sql`).
-Existing accounts without an org are backfilled on first login via `ensureUserOrganization`.
+O caminho normal é o convite pelo `/admin` (master admin). Com `PUBLIC_SIGNUP_ENABLED=true`, o cadastro no `/login` cria a empresa sozinho via `ensureUserOrganization`; desligado (padrão), ninguém cria empresa sem convite.
 
-The admin API remains available for onboarding with a custom slug/name or sending a magic link:
+Também existe uma API administrativa (protegida por `ADMIN_SECRET`) para criar a empresa com slug e nome definidos e mandar um magic link:
 
 ```bash
 curl -X POST https://your-domain.vercel.app/api/admin/organizations \
@@ -151,8 +173,10 @@ curl https://your-domain.vercel.app/api/health
 ### Message processing (Inngest)
 All inbound channel messages (WhatsApp/Telegram) and KB uploads are enqueued via `EventBus` → `InngestEventBus`:
 1. Webhook persists message → `message.received` event
-2. Inngest function `process-incoming-message` runs the agent (concurrency 1 per conversation)
+2. Inngest function `process-incoming-message` runs the agent (concurrency 1 per conversation, 2 retries)
 3. Failures after retries land in `webhook_failures` (DLQ)
+
+Funções registradas em `/api/inngest`: `process-incoming-message`, `ingest-kb-document`, `followup-dispatch` (cron a cada 15 min) e `classify-lead` (debounce de 30 min por conversa).
 
 Production requires `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`, and app sync at `/api/inngest`.
 
@@ -167,11 +191,11 @@ npm run inngest:dev    # terminal 2 — dev server :8288
 - Failed messages go to `webhook_failures` table for manual replay
 
 ### Stripe Billing (staging)
-- Webhook de prod aponta para `inboxy.braxentech.com/api/webhooks/stripe-billing` — **staging não recebe eventos**
+- Webhook de prod aponta para `inboxy.braxentech.com/api/webhooks/stripe` — **staging não recebe eventos**
 - A página `/billing` sincroniza assinatura direto do Stripe ao carregar (fallback)
 - Para sync automático no staging, adicione um segundo endpoint no Stripe Dashboard:
-  `https://whatsapp-ai-agent-git-staging-tiago-rochas-projects-16ddf7f9.vercel.app/api/webhooks/stripe-billing`
-- Use um `STRIPE_BILLING_WEBHOOK_SECRET` separado na branch `staging` (Preview)
+  `https://whatsapp-ai-agent-git-staging-tiago-rochas-projects-16ddf7f9.vercel.app/api/webhooks/stripe`
+- Use um `STRIPE_WEBHOOK_SECRET` separado na branch `staging` (Preview)
 
 ### PostHog
 - Product analytics, error tracking, session replay, **logs (OTLP)**, and AI observability
@@ -203,14 +227,15 @@ npm run inngest:dev    # terminal 2 — dev server :8288
 Integrações → reconecte o canal (WhatsApp: confira token e app secret; Telegram: token do bot). Conversas desse canal param de receber respostas da IA enquanto ele estiver inativo.
 
 ### Cal.com not booking
-1. Verify `cal_status = 'active'` and `tools_enabled` contains `check_calendar_availability`
-2. Check that `cal_api_key` can be decrypted (same `ENCRYPTION_KEY` as used when connecting)
+1. Verify the org has `cal_access_token_enc`, `cal_event_type_id` and `cal_managed_user_id` filled, and a plan that includes agenda (Professional, Business or pilot)
+2. Check that `cal_access_token_enc` can be decrypted (same `ENCRYPTION_KEY` as used when connecting)
 3. If "AUTH_EXPIRED" in logs → the Cal.com API key was revoked or expired; reconnect via dashboard
 4. If "BOOKING_FAILED: Slot not available" → the time slot was taken between availability check and booking attempt; patient should retry
 
 ### High token usage
 - Check `usage_counters` table for per-org daily totals
-- If a tenant's KB is too large (>40k tokens), suggest splitting or migration to RAG
+- Documentos da base de conhecimento já são consultados por RAG (`lookup_knowledge`), então só os trechos relevantes entram no prompt. Se o **texto livre** da base estiver muito grande, sugira movê-lo para documentos.
+- O modelo padrão da plataforma está em `src/lib/agent-models.ts`. Empresas com alto volume podem usar a **IA própria** (Integrações), e aí os tokens saem da conta delas.
 
 ## Incident Response
 
@@ -250,9 +275,12 @@ PDF, DOCX, TXT, MD, CSV — no images.
 ### Plan limits
 | Plan | Max files | Max storage |
 |------|-----------|-------------|
+| free | 1 | 5 MB |
 | starter | 5 | 25 MB |
 | professional | 20 | 100 MB |
 | business | 50 | 500 MB |
+
+Fonte: `src/lib/kb-limits.ts`.
 
 ## Staging environment
 

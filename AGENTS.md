@@ -1,0 +1,66 @@
+# AGENTS.md — como trabalhar neste repositório
+
+Inboxy é um SaaS multi-empresa: agente de IA que atende no WhatsApp, no Telegram e no chat do site, com Inbox
+humano, agenda (Cal.com), cobrança pelo chat (Asaas), Leads e um módulo Criador (loja, cursos). Visão geral das
+funcionalidades e do que precisa rodar em produção: [README.md](README.md). Operação: [docs/runbook.md](docs/runbook.md).
+
+## Stack
+
+- Next.js 16 (App Router), React 19, MUI 9, TypeScript
+- Supabase (Postgres + Auth + Storage), pgvector para a base de conhecimento
+- Inngest 4 para jobs assíncronos (processar mensagem, ingestão de documentos, follow-up, classificação de leads)
+- AI SDK 6 (`ai`, `@ai-sdk/anthropic`, `@ai-sdk/openai`); modelo padrão em `src/lib/agent-models.ts`
+- Voyage AI para embeddings; Resend para e-mail; Stripe e Asaas para pagamentos
+- Vitest para testes
+
+## Comandos
+
+```bash
+npm run dev            # app em localhost:3000
+npm run dev:inngest    # app com INNGEST_DEV=1 (use com o próximo)
+npm run inngest:dev    # dev server do Inngest em :8288
+npm run lint
+npm test               # vitest run
+npx tsc --noEmit       # typecheck
+npm run build
+```
+
+Antes de commitar: `npx tsc --noEmit`, `npm run lint` e `npm test` verdes.
+
+## Arquitetura (ports & adapters)
+
+| Pasta | O que vai lá |
+|-------|--------------|
+| `src/domain/` | Entidades e portas (interfaces). Sem dependências externas. |
+| `src/application/` | Casos de uso (`use-cases/`) e serviços (`services/`). Depende só do domínio. |
+| `src/infrastructure/` | Adaptadores (Meta, Telegram, web, Claude/OpenAI, Cal.com, Asaas, Stripe, Voyage, pgvector), ferramentas da IA (`tools/`) e repositórios |
+| `src/inngest/functions/` | Jobs assíncronos, registrados em `src/app/api/inngest/route.ts` |
+| `src/app/` | Rotas e telas do Next.js. Camada fina: chama serviços e casos de uso. |
+| `src/lib/` | Regras puras e utilitários (planos, autorização, modelos de IA, leads, CSV) |
+| `supabase/migrations/` | Esquema do banco |
+| `tests/unit/` | Testes do Vitest |
+
+Decisões de arquitetura: [docs/adr/](docs/adr/).
+
+## Convenções
+
+- **Idioma:** toda a interface e as mensagens para o usuário em português do Brasil, tratando por "você".
+  Código, nomes e comentários em inglês.
+- **Autorização:** toda server action e rota do painel começa com `requireOrgMemberWithModule` ou
+  `requireOrgAdminWithModule` (`src/lib/authz-server.ts`), passando o módulo (`atendimento` ou `criador`).
+  Escritas usam o client admin (`getAdminClient`) depois dessa checagem, sempre filtrando por `organization_id`.
+- **Validação:** entradas de server actions com `zod/v4`.
+- **Migrações:** arquivos novos em `supabase/migrations/` com o próximo número (`000NN_nome.sql`), aditivas e
+  com RLS. Nunca edite uma migração já aplicada. Aplicar em produção só com o OK do responsável.
+- **Segredos:** nunca no código nem em commits. Credenciais das empresas (tokens de canal, chaves de API, Cal.com,
+  Asaas) ficam criptografadas com `ENCRYPTION_KEY` (`AesSecretStore`).
+- **IA:** ferramentas novas em `src/infrastructure/tools/`, registradas em `bootstrap.ts` e habilitadas em
+  `resolveEnabledToolsForOrg` (`src/lib/plans.ts`). Preço e valores são sempre calculados no servidor, nunca pela IA.
+- **Jobs:** efeitos demorados (IA, ingestão, e-mails em massa) vão para o Inngest, não para o request.
+- **UI:** componentes MUI e ícones `lucide-react`. Siga [docs/design-system/](docs/design-system/).
+- **Testes:** regra nova em `src/lib/` ou em serviço ganha teste unitário em `tests/unit/`.
+
+## Documentação
+
+Mudou algo que um documento descreve (variável de ambiente, rota, fluxo, limite de plano)? Atualize o README, o
+runbook ou o plano correspondente no mesmo commit.

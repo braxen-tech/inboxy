@@ -4,17 +4,19 @@
 Accepted
 
 ## Context
-Chatwoot Agent Bot webhooks must respond quickly. Running Claude + tools can take 5–30 seconds, so processing cannot block the webhook response.
+Channel webhooks (WhatsApp Cloud API, Telegram, and the website chat API) must respond quickly. (Originalmente eram webhooks do Chatwoot Agent Bot; o Chatwoot foi substituído pelos canais nativos.) Running Claude + tools can take 5–30 seconds, so processing cannot block the webhook response.
 
 ## Decision
 Use Inngest as a durable event queue via the `EventBus` port (`InngestEventBus` adapter):
 1. Webhook receives message → persists to DB → `EventBus.emit(message.received)` → responds 200 immediately.
-2. Inngest worker picks up event → runs agent → sends reply via Chatwoot API.
+2. Inngest worker picks up event → runs agent → sends reply through the conversation's `MessagingChannel` adapter.
 
 Key configurations:
 - `concurrency: 1 per conversationId` — prevents double replies when patient sends multiple messages quickly.
 - `retries: 2` — automatic retry on transient failures.
 - `onFailure` → inserts into `webhook_failures` table (DLQ) for manual replay.
+
+Outras funções no mesmo Inngest: `ingest-kb-document`, `followup-dispatch` (cron a cada 15 min) e `classify-lead` (debounce de 30 min por conversa).
 
 ## Consequences
 - Webhook always responds in <1s.

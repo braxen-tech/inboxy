@@ -1,7 +1,9 @@
 # ADR-006: No Agent Tools in MVP
 
 ## Status
-Accepted
+Superseded (dez/2026)
+
+> **Situação atual:** o agente tem ferramentas, registradas em `src/infrastructure/tools/bootstrap.ts` e habilitadas por empresa em `resolveEnabledToolsForOrg` (`src/lib/plans.ts`): agenda (`check_calendar_availability`, `book_calendar_appointment`), base de conhecimento (`lookup_knowledge`), passar para humano (`transfer_to_human`), follow-up (`schedule_followup`), leads (`save_contact_email`, `record_marketing_consent`), cobrança (`list_billable_services`, `create_payment_link`, `check_payment_status`) e as da loja do Criador. O agente roda em várias etapas (`stopWhen`). O texto abaixo é a decisão original, mantida como histórico.
 
 ## Context
 The MVP focuses solely on contextual conversation. The agent replies based on the knowledge base and system prompt — it doesn't take actions (no scheduling, no lookups, no API calls).

@@ -76,7 +76,7 @@ Cron Inngest a cada 15 min. Ele retoma conversas paradas com uma mensagem gerada
 - **Acesso por convite** (sem cadastro aberto), com papéis *admin* e *agente*.
 - **Módulos por empresa:** `atendimento` (tudo acima) e `criador` (loja, cursos e mentorias para influenciadores:
   catálogo, produtos digitais, cursos com vídeo Mux, aulas ao vivo LiveKit, clientes e broadcasts por e-mail).
-- **Master admin** (`/admin`, e-mails em `PLATFORM_ADMIN_EMAILS`): cria empresas, liga módulos e vê pagamentos.
+- **Master admin** (`/admin`, e-mails em `PLATFORM_ADMIN_EMAILS`): cria empresas, liga módulos, suspende e remove.
 
 ### 9. Assinatura do Inboxy (como cobramos os clientes)
 - **Planos** em `src/lib/plans.ts`: Free, Starter, Professional e Business, com cota mensal de **mensagens da IA**.
@@ -127,7 +127,6 @@ WhatsApp / Telegram / Site ──► webhook / API pública ──► grava mens
 | **Stripe** | Assinatura do Inboxy (planos) e loja do módulo Criador | Sem checkout de plano novo. |
 | **Resend** | E-mails: convites, redefinição de senha, avisos de cota e broadcasts | Convites e avisos não saem. O código só registra um aviso no log. Domínio de envio já verificado. |
 | **PostHog** | Analytics e traces da IA | Nada quebra; perde-se visibilidade. |
-| **Sentry** | Erros | Nada quebra; perde-se visibilidade. |
 | **Mux / LiveKit** | Vídeo de cursos e aulas ao vivo (módulo Criador) | Só o módulo Criador é afetado. |
 
 ### Variáveis de ambiente (Vercel → Production)
@@ -141,8 +140,7 @@ Modelo completo em [`.env.example`](.env.example). Obrigatórias para o atendime
 | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | Fila de jobs |
 | `ANTHROPIC_API_KEY` | IA da plataforma |
 | `VOYAGE_API_KEY` | RAG dos documentos |
-| `META_APP_ID`, `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`, `NEXT_PUBLIC_META_*` | WhatsApp (cadastro incorporado e webhook) |
-| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | E-mails |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | E-mails (`RESEND_DOMAIN` é opcional) |
 | `PLATFORM_ADMIN_EMAILS` | Quem acessa `/admin` |
 
 Por funcionalidade:
@@ -155,7 +153,11 @@ Por funcionalidade:
 | `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_*`, `STRIPE_PLATFORM_FEE_PERCENT` | Planos do Inboxy e loja do Criador |
 | `CAL_COM_API_BASE_URL` | Opcional (padrão `https://api.cal.com`) |
 | `INBOXY_PILOT_MODE` | Piloto gratuito |
-| `NEXT_PUBLIC_POSTHOG_*`, `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID`, `SENTRY_DSN` | Observabilidade |
+| `PUBLIC_SIGNUP_ENABLED` | Cadastro aberto no `/login`. Desligado: empresa só entra por convite. |
+| `CREATOR_MARKETING_ENABLED` | Página pública `/criadores` |
+| `ADMIN_SECRET` | Header `x-admin-secret` da API `/api/admin/organizations` |
+| `META_GRAPH_API_VERSION` | Opcional: versão da Graph API da Meta. Token, app secret e verify token do WhatsApp são **por conexão**, informados no card do canal em Integrações, e não variáveis de ambiente. |
+| `NEXT_PUBLIC_POSTHOG_*`, `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID` | Observabilidade |
 | `MUX_*`, `LIVEKIT_*` | Módulo Criador (vídeo) |
 | `DEPLOYMENT_ENV`, `NEXT_PUBLIC_DEPLOYMENT_ENV` | Rótulo do ambiente nos logs |
 | `RESEND_WEBHOOK_SECRET`, `UNSUBSCRIBE_SIGNING_SECRET` | **Futuras:** campanhas por e-mail (etapa 2 de Leads) |

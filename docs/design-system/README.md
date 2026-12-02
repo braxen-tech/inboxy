@@ -3,7 +3,7 @@
 Inboxy é a plataforma onde **quem cria vende** e **quem atende automatiza**. Dois públicos, uma marca:
 
 - **Criadores** — montam a própria loja com link, vendem cursos, e-books, templates e mentorias, recebem por PIX/cartão/boleto e entregam tudo automaticamente.
-- **Empresas** — conectam o chatbot (agente IA no WhatsApp, Instagram, Facebook, TikTok) e acompanham tudo num dashboard: conversas, vendas, agendamentos, desempenho do bot.
+- **Empresas** — conectam o chatbot (agente IA no WhatsApp, no Telegram e no chat do site) e acompanham tudo num dashboard: conversas, vendas, agendamentos e leads. Instagram, Facebook e TikTok ainda não existem; não os anuncie como disponíveis.
 
 O sistema nasceu do site atual (inboxy.braxentech.com: azul elétrico, amarelo de destaque, Geist) e foi levado a um tom mais editorial e impactante, inspirado em sites de marca com tipografia gigante e animação guiada pelo scroll.
 
@@ -60,8 +60,8 @@ Referência principal: dialedcoffee.com; secundária: henrietta.wearetattoodigit
 
 ## Iconografia
 
-Traço de 1.75px, cantos arredondados, 20/24px, cor `currentColor` (ex.: Lucide). Ícones de canal (WhatsApp, Instagram etc.) só em monocromo `ink`.
+Traço de 1.75px, cantos arredondados, 20/24px, cor `currentColor` (ex.: Lucide). Ícones de canal (WhatsApp, Telegram, site) só em monocromo `ink`.
 
 ## Componentes
 
-`Button`, `Badge`, `ChatBubble`, `StatCard`, `ProductCard` — classes CSS em `components/bundle.css` (prefixo `ibx-`), todas sobre os tokens.
+`Button`, `Badge`, `ChatBubble`, `StatCard`, `ProductCard` — classes CSS em [`components.css`](components.css) (prefixo `ibx-`), todas sobre os tokens.

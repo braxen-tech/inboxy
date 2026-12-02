@@ -8,17 +8,23 @@ The MVP is minimal in product surface but maximal in code extensibility. Each fu
 
 ## Roadmap
 
-| Version | Feature | Integration Point |
-|---------|---------|-------------------|
-| **MVP** | Contextual conversation | Core `ProcessMessageUseCase` + `ClaudeAdapter` |
-| **v1.1** | Cal.com scheduling | `CalendarProvider` port + `ScheduleAppointmentTool` |
-| **v1.2** | Inbox + human handoff | `conversations.status` + pause agent when `status=human` |
-| **v1.3** | Stripe billing | `BillingProvider` port + plan gating in use case |
-| **v1.4** | RAG (large KB) | `KnowledgeRetriever` port + `LookupKnowledgeTool` |
-| **v1.5** | PDF/DOCX upload | Supabase Storage + ingest job + RAG pipeline |
-| **v1.6** | WhatsApp HSM templates | `MessagingChannel.sendTemplate()` extension |
-| **v1.7** | Multi-channel | New `MessagingChannel` adapter (Chatwoot, Twilio, etc.) |
-| **v2** | ElevenLabs voice | `VoiceChannel` port or voice adapter |
+Situação em dez/2026 na última coluna.
+
+| Version | Feature | Integration Point | Situação |
+|---------|---------|-------------------|----------|
+| **MVP** | Contextual conversation | Core `ProcessMessageUseCase` + `ClaudeAdapter` | Entregue |
+| **v1.1** | Cal.com scheduling | `CalendarProvider` port + `ScheduleAppointmentTool` | Entregue (`book_calendar_appointment`) |
+| **v1.2** | Inbox + human handoff | `conversations.status` + pause agent when `status=human` | Entregue (`pending`/`open`/`closed`) |
+| **v1.3** | Stripe billing | `BillingProvider` port + plan gating in use case | Entregue |
+| **v1.4** | RAG (large KB) | `KnowledgeRetriever` port + `LookupKnowledgeTool` | Entregue |
+| **v1.5** | PDF/DOCX upload | Supabase Storage + ingest job + RAG pipeline | Entregue |
+| **v1.6** | WhatsApp HSM templates | `MessagingChannel.sendTemplate()` extension | Pendente |
+| **v1.7** | Multi-channel | New `MessagingChannel` adapter | Entregue: Telegram e chat do site |
+| **v2** | ElevenLabs voice | `VoiceChannel` port or voice adapter | Pendente |
+| — | Cobrança pelo chat | `PaymentProvider` port (Asaas) + payment tools | Entregue |
+| — | Leads (etapa 1) | `classify-lead` job + lead tools | Entregue |
+| — | IA própria (BYOK) | `AgentRunParams.ai` + `createLanguageModel` | Entregue |
+| — | Campanhas por e-mail (Leads etapa 2) | Resend + unsubscribe | Pendente |
 
 ## Decision
 Each version's work is isolated to:

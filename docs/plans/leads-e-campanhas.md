@@ -1,5 +1,7 @@
 # Leads e campanhas por e-mail (etapas 1 e 2)
 
+> **Status (dez/2026):** etapa 1 (Leads) entregue e em produção, com a migração `00053_leads.sql` aplicada. A etapa 2 (campanhas por e-mail) está pendente e depende das variáveis `RESEND_WEBHOOK_SECRET` e `UNSUBSCRIBE_SIGNING_SECRET` na Vercel.
+
 ## Objetivo
 A empresa vê todos os clientes que conversaram com ela, já organizados pela IA, e manda uma campanha por e-mail
 para um grupo em poucos cliques. A campanha leva o cliente de volta para a conversa, onde a IA agenda e cobra.
