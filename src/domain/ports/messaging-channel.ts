@@ -1,6 +1,6 @@
 import type { Result } from "../errors";
 
-export type NativeChannelKind = "whatsapp_cloud" | "telegram";
+export type NativeChannelKind = "whatsapp_cloud" | "telegram" | "web";
 export type ChannelKind = NativeChannelKind;
 
 export interface InboundMessage {
@@ -25,7 +25,9 @@ export interface Attachment {
 
 export type SendTarget =
   | { kind: "whatsapp_cloud"; phoneNumberId: string; accessToken: string; to: string }
-  | { kind: "telegram"; botToken: string; chatId: string };
+  | { kind: "telegram"; botToken: string; chatId: string }
+  /** Website chat: replies are read by the widget from `messages`, nothing is pushed. */
+  | { kind: "web"; sessionId: string };
 
 export interface SendParams<T extends SendTarget = SendTarget> {
   target: T;

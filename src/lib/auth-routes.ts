@@ -12,6 +12,9 @@ export const AUTH_PUBLIC_PATH_PREFIXES = [
   "/s/",
   "/api/store",
   "/portal/",
+  // Website chat widget: loader script, embedded frame and its public API.
+  "/widget",
+  "/api/widget",
 ] as const;
 
 /** Top-level routes that must not be treated as organization slugs. */
@@ -30,6 +33,7 @@ export const AUTH_RESERVED_SLUGS = new Set([
   "admin",
   "invite",
   "sem-empresa",
+  "widget",
 ]);
 
 /** Public marketing pages (exact match, so org slugs like `/criadores-x` stay protected). */

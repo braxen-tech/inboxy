@@ -19,9 +19,20 @@ export interface TelegramConfig {
   bot_token_enc: string;
 }
 
+export interface WebChatConfig {
+  public_key: string;
+  title?: string | null;
+  welcome_message?: string | null;
+  primary_color?: string | null;
+  position?: "right" | "left" | null;
+  /** Sites allowed to embed the widget (origins like https://meusite.com.br). Empty = any. */
+  allowed_origins?: string[] | null;
+}
+
 export type ChannelConnection =
   | ConnectionBase<"whatsapp_cloud", WhatsAppCloudConfig>
-  | ConnectionBase<"telegram", TelegramConfig>;
+  | ConnectionBase<"telegram", TelegramConfig>
+  | ConnectionBase<"web", WebChatConfig>;
 
 interface ConnectionBase<K extends NativeChannelKind, C> {
   id: string;
@@ -49,6 +60,7 @@ export function inboundWebhookSecret(conn: ChannelConnection, secretStore: Secre
   return conn.channel === "whatsapp_cloud"
     ? secretStore.decrypt(conn.config.app_secret_enc)
     : conn.webhook_secret;
+
 }
 
 export function buildSendTarget(
@@ -63,6 +75,9 @@ export function buildSendTarget(
       accessToken: secretStore.decrypt(conn.config.access_token_enc),
       to: externalContactId,
     };
+  }
+  if (conn.channel === "web") {
+    return { kind: "web", sessionId: externalContactId };
   }
   return {
     kind: "telegram",
@@ -94,6 +109,16 @@ export function nativeIngestParams(conn: ChannelConnection, msg: InboundMessage)
       source: "whatsapp_cloud",
       contactIdentifier: msg.senderPhone ?? `+${msg.externalConversationId}`,
       contactMetadata: { whatsapp_wa_id: msg.externalConversationId },
+    };
+  }
+
+  if (conn.channel === "web") {
+    return {
+      key,
+      eventId: `web:${conn.id}:${msg.externalMessageId}`,
+      source: "web",
+      contactIdentifier: `web:${msg.externalConversationId}`,
+      contactMetadata: { web_session_id: msg.externalConversationId },
     };
   }
 

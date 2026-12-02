@@ -7,6 +7,8 @@ import { IntegrationCard } from "./integration-card";
 import { CalComCredentialsForm } from "./cal-com-credentials-form";
 import { StripeOnboarding } from "./stripe-onboarding";
 import { AsaasPaymentsForm } from "./asaas-payments-form";
+import { WebChatForm } from "./web-chat-form";
+import { getAppUrl } from "@/lib/app-url";
 import { TelegramConnectForm, WhatsAppConnectForm } from "./channel-connect-forms";
 import { requireOrgAdmin } from "@/lib/authz-server";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -14,7 +16,7 @@ import { buildChannelWebhookUrl } from "@/application/use-cases/connect-channel"
 
 interface ConnectionRow {
   id: string;
-  channel: "whatsapp_cloud" | "telegram";
+  channel: "whatsapp_cloud" | "telegram" | "web";
   status: string;
   config: Record<string, string | null | undefined>;
   webhook_secret: string;
@@ -73,6 +75,16 @@ function StripeIcon() {
   );
 }
 
+function WebChatIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="none">
+      <rect x="2" y="3" width="20" height="15" rx="2" stroke="currentColor" strokeWidth="2" />
+      <path d="M8 21h8M12 18v3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M7 9h10M7 12h6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function PaymentsIcon() {
   return (
     <svg viewBox="0 0 24 24" className="size-5" fill="none">
@@ -99,6 +111,9 @@ export default async function IntegrationsPage({ params }: Props) {
   const tg = connections.find((c) => c.channel === "telegram");
   const isWaActive = wa?.status === "active";
   const isTgActive = tg?.status === "active";
+  const web = connections.find((c) => c.channel === "web");
+  const isWebActive = web?.status === "active";
+  const webCfg = (web?.config ?? {}) as Record<string, unknown>;
 
   // Returns null until migration 00051 is applied.
   const { data: payConn } = await getAdminClient()
@@ -154,6 +169,28 @@ export default async function IntegrationsPage({ params }: Props) {
             isConnected={isTgActive}
             botUsername={tg?.config.bot_username ?? null}
             lastError={tg?.last_error ?? null}
+          />
+        </IntegrationCard>
+
+        <IntegrationCard
+          name="Chat no site"
+          description="Um chat no seu site com o mesmo agente de IA, copiando e colando um script"
+          summary={isWebActive ? "Ativo" : t("pending")}
+          icon={<WebChatIcon />}
+          status={isWebActive ? "active" : "pending"}
+        >
+          <WebChatForm
+            orgSlug={orgSlug}
+            appUrl={getAppUrl().replace(/\/+$/, "")}
+            settings={{
+              active: isWebActive,
+              publicKey: (webCfg.public_key as string | undefined) ?? null,
+              title: (webCfg.title as string | undefined) ?? org.name ?? "",
+              welcomeMessage: (webCfg.welcome_message as string | undefined) ?? "Olá! Como posso ajudar?",
+              primaryColor: (webCfg.primary_color as string | undefined) ?? "#2B3BFF",
+              position: webCfg.position === "left" ? "left" : "right",
+              allowedOrigins: Array.isArray(webCfg.allowed_origins) ? (webCfg.allowed_origins as string[]) : [],
+            }}
           />
         </IntegrationCard>
 

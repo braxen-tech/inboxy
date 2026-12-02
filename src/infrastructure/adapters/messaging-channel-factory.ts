@@ -1,6 +1,7 @@
 import type { NativeChannelKind, MessagingChannel } from "@/domain/ports";
 import { TelegramAdapter } from "./telegram/adapter";
 import { WhatsAppCloudAdapter } from "./whatsapp-cloud/adapter";
+import { WebChatAdapter } from "./web-chat/adapter";
 
 export function createMessagingChannel(kind: NativeChannelKind): MessagingChannel {
   switch (kind) {
@@ -8,5 +9,7 @@ export function createMessagingChannel(kind: NativeChannelKind): MessagingChanne
       return new WhatsAppCloudAdapter();
     case "telegram":
       return new TelegramAdapter();
+    case "web":
+      return new WebChatAdapter();
   }
 }

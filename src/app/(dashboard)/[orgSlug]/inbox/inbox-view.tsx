@@ -51,7 +51,7 @@ const STATUS_CHIP: Record<string, { label: string; color: "default" | "primary" 
   closed: { label: "Resolvida", color: "success" },
 };
 
-const CHANNEL_LABEL: Record<string, string> = { whatsapp_cloud: "WhatsApp", telegram: "Telegram" };
+const CHANNEL_LABEL: Record<string, string> = { whatsapp_cloud: "WhatsApp", telegram: "Telegram", web: "Site" };
 
 type Member = { id: string; name: string };
 

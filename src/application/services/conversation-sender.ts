@@ -69,6 +69,6 @@ export async function sendToConversation(
   const sent = await deps.resolveChannel(connection.channel).send({ target, content });
   if (!sent.ok) return { ok: false, code: "SEND_FAILED", message: sent.error.message };
 
-  const prefix = connection.channel === "telegram" ? "tg" : "wa";
+  const prefix = connection.channel === "telegram" ? "tg" : connection.channel === "web" ? "web" : "wa";
   return { ok: true, externalMessageId: `${prefix}-out:${sent.value}` };
 }
