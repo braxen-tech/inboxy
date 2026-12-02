@@ -40,14 +40,15 @@ export async function runProcessIncomingMessageJob(
   const agentRunner = new ClaudeAdapter();
   const voyage = createVoyageEmbeddingAdapter();
   const knowledgeRetriever = voyage ? new PgVectorKnowledgeRetriever(db, voyage) : undefined;
+  const secretStore = new AesSecretStore(encryptionKey);
   const toolRegistry = createToolRegistry({
     calendarProvider: new CalComAdapter(),
     productCatalog: new StripeCatalogAdapter(db),
     paymentGateway: new StripePaymentAdapter(),
     knowledgeRetriever,
     db,
+    secretStore,
   });
-  const secretStore = new AesSecretStore(encryptionKey);
 
   await processIncomingMessage(
     { db, agentRunner, resolveChannel: createMessagingChannel, toolRegistry, secretStore },

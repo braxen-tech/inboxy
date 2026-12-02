@@ -83,6 +83,7 @@ export function resolveAllowedTools(integrations: PlanIntegration[]): string[] {
 
 /** Enabled when org has follow-up automático ativo. */
 export const SCHEDULE_FOLLOWUP_TOOL = "schedule_followup";
+export const CHAT_PAYMENT_TOOL_NAMES = ["list_billable_services", "create_payment_link", "check_payment_status"];
 
 export function resolveEnabledToolsForOrg(org: {
   subscription_plan?: string | null;
@@ -94,6 +95,8 @@ export function resolveEnabledToolsForOrg(org: {
   tools_enabled?: string[] | null;
   hasKbDocuments?: boolean;
   followup_enabled?: boolean | null;
+  /** Active payment connection and at least one active service. */
+  chatPaymentsReady?: boolean;
 }): string[] {
   const planId = (org.subscription_plan ?? "starter") as PlanId;
   const plan = PLANS[planId] ?? PLANS.starter;
@@ -122,6 +125,10 @@ export function resolveEnabledToolsForOrg(org: {
 
   if (org.followup_enabled && !base.includes(SCHEDULE_FOLLOWUP_TOOL)) {
     base.push(SCHEDULE_FOLLOWUP_TOOL);
+  }
+
+  if (org.chatPaymentsReady) {
+    for (const name of CHAT_PAYMENT_TOOL_NAMES) if (!base.includes(name)) base.push(name);
   }
 
   // Legacy Chatwoot-only tools may linger in tools_enabled; they no longer exist.

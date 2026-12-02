@@ -66,6 +66,7 @@ export interface AsaasPayment {
     | "CANCELED";
   value: number;
   netValue?: number;
+  paymentLink?: string | null;
   invoiceUrl?: string;
   bankSlipUrl?: string;
   externalReference?: string;
@@ -83,6 +84,14 @@ export interface CreatePaymentLinkInput {
   externalReference?: string;
   /** Business days until the charge is due. Asaas requires this for every payment link. */
   dueDateLimitDays?: number;
+  /** Routes part of each payment to other Asaas wallets (e.g. the platform's fee). */
+  split?: AsaasSplit[];
+}
+
+export interface AsaasSplit {
+  walletId: string;
+  percentualValue?: number;
+  fixedValue?: number;
 }
 
 const DEFAULT_DUE_DATE_LIMIT_DAYS = 3;
@@ -102,6 +111,16 @@ export async function getPayment(
   paymentId: string,
 ): Promise<AsaasPayment> {
   return request<AsaasPayment>(apiKey, "GET", `/payments/${paymentId}`);
+}
+
+/** Payments created when a customer pays through a payment link. */
+export async function listPaymentsByLink(apiKey: string, paymentLinkId: string): Promise<AsaasPayment[]> {
+  const res = await request<{ data?: AsaasPayment[] }>(
+    apiKey,
+    "GET",
+    `/payments?paymentLink=${encodeURIComponent(paymentLinkId)}&limit=10`,
+  );
+  return res.data ?? [];
 }
 
 export async function cancelSubscription(apiKey: string, subscriptionId: string): Promise<void> {

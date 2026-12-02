@@ -1,4 +1,6 @@
-import type { CalendarProvider, ProductCatalog, PaymentGateway, KnowledgeRetriever } from "@/domain/ports";
+import type { CalendarProvider, ProductCatalog, PaymentGateway, KnowledgeRetriever, SecretStore } from "@/domain/ports";
+import { createPaymentProvider } from "@/infrastructure/adapters/payment-provider-factory";
+import { CheckPaymentStatusTool, CreatePaymentLinkTool, ListBillableServicesTool } from "./payments";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { InMemoryToolRegistry } from "./registry";
 import { CheckCalendarAvailabilityTool } from "./check-calendar-availability";
@@ -21,6 +23,7 @@ interface ToolRegistryDeps {
   paymentGateway: PaymentGateway;
   knowledgeRetriever?: KnowledgeRetriever;
   db: SupabaseClient;
+  secretStore?: SecretStore;
 }
 
 export function createToolRegistry(deps: ToolRegistryDeps): InMemoryToolRegistry {
@@ -39,6 +42,13 @@ export function createToolRegistry(deps: ToolRegistryDeps): InMemoryToolRegistry
   registry.register(new ShowProductImagesTool(deps.productCatalog));
   registry.register(new TransferToHumanTool(deps.db));
   registry.register(new ScheduleFollowupTool(deps.db));
+
+  if (deps.secretStore) {
+    const payDeps = { db: deps.db, secretStore: deps.secretStore, resolveProvider: createPaymentProvider };
+    registry.register(new ListBillableServicesTool(payDeps));
+    registry.register(new CreatePaymentLinkTool(payDeps));
+    registry.register(new CheckPaymentStatusTool(payDeps));
+  }
 
   if (deps.knowledgeRetriever) {
     registry.register(new LookupKnowledgeTool(deps.knowledgeRetriever));

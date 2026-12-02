@@ -76,3 +76,14 @@ export type {
   PaymentError,
   RecurringInterval,
 } from "./payment-gateway";
+export type {
+  PaymentProvider,
+  PaymentProviderKind,
+  PaymentProviderCapabilities,
+  PaymentConnectionCredentials,
+  CreateChargeInput,
+  CreatedCharge,
+  ChargeStatus,
+  PaymentWebhookEvent,
+  PaymentProviderError,
+} from "./payment-provider";

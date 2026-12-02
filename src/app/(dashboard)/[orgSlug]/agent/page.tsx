@@ -13,6 +13,8 @@ import { KnowledgeForm } from "./knowledge-form";
 import { KbDocuments } from "../kb/kb-documents";
 import { KbAgentTest } from "../kb/kb-agent-test";
 import { listKbDocuments } from "../kb/actions";
+import { PaymentRulesForm, ServicesEditor, type ServiceRow } from "../payments/services-editor";
+import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 
 interface Props {
   params: Promise<{ orgSlug: string }>;
@@ -30,6 +32,12 @@ export default async function AgentPage({ params, searchParams }: Props) {
   const docsResult = await listKbDocuments(orgSlug);
   const documents = docsResult.documents ?? [];
   const usage = docsResult.usage ?? { fileCount: 0, totalBytes: 0, maxFiles: 5, maxTotalBytes: 25 * 1024 * 1024 };
+  const db = getAdminClient();
+  // Both return nothing until migration 00051 is applied.
+  const [{ data: services }, { data: payConn }] = await Promise.all([
+    db.from("services").select("id, name, description, price_cents").eq("organization_id", org.id).eq("active", true).order("sort").order("created_at"),
+    db.from("payment_connections").select("status").eq("organization_id", org.id).eq("is_default", true).maybeSingle(),
+  ]);
   const initialTab: AgentTab = (AGENT_TABS as readonly string[]).includes(tab ?? "") ? (tab as AgentTab) : "comportamento";
 
   return (
@@ -45,6 +53,7 @@ export default async function AgentPage({ params, searchParams }: Props) {
         initialTab={initialTab}
         panels={{
           comportamento: (
+            <Stack spacing={4}>
             <AgentForm
               orgId={org.id}
               orgSlug={orgSlug}
@@ -52,6 +61,10 @@ export default async function AgentPage({ params, searchParams }: Props) {
               initialFollowupEnabled={org.followup_enabled ?? false}
               initialFollowupIdleMinutes={normalizeFollowupIdleMinutes(org.followup_idle_minutes ?? 60)}
             />
+            <Box sx={{ maxWidth: 760 }}>
+              <PaymentRulesForm orgSlug={orgSlug} initialRules={org.payment_rules ?? ""} />
+            </Box>
+            </Stack>
           ),
           conhecimento: (
             <Stack spacing={4} sx={{ maxWidth: 760 }}>
@@ -59,6 +72,11 @@ export default async function AgentPage({ params, searchParams }: Props) {
                 orgId={org.id}
                 orgSlug={orgSlug}
                 initialProfile={initialKnowledgeProfile(org.knowledge_profile, org.knowledge_base)}
+              />
+              <ServicesEditor
+                orgSlug={orgSlug}
+                services={(services ?? []) as ServiceRow[]}
+                paymentsActive={payConn?.status === "active"}
               />
               <KbDocuments orgSlug={orgSlug} initialDocuments={documents} initialUsage={usage} />
             </Stack>

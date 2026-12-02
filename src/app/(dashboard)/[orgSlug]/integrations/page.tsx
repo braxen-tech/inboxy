@@ -6,6 +6,7 @@ import Typography from "@mui/material/Typography";
 import { IntegrationCard } from "./integration-card";
 import { CalComCredentialsForm } from "./cal-com-credentials-form";
 import { StripeOnboarding } from "./stripe-onboarding";
+import { AsaasPaymentsForm } from "./asaas-payments-form";
 import { TelegramConnectForm, WhatsAppConnectForm } from "./channel-connect-forms";
 import { requireOrgAdmin } from "@/lib/authz-server";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -72,6 +73,15 @@ function StripeIcon() {
   );
 }
 
+function PaymentsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="none">
+      <rect x="2" y="5" width="20" height="14" rx="2" stroke="currentColor" strokeWidth="2" />
+      <path d="M2 10h20M6 15h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export default async function IntegrationsPage({ params }: Props) {
   const { orgSlug } = await params;
   const auth = await requireOrgAdmin(orgSlug);
@@ -89,6 +99,15 @@ export default async function IntegrationsPage({ params }: Props) {
   const tg = connections.find((c) => c.channel === "telegram");
   const isWaActive = wa?.status === "active";
   const isTgActive = tg?.status === "active";
+
+  // Returns null until migration 00051 is applied.
+  const { data: payConn } = await getAdminClient()
+    .from("payment_connections")
+    .select("id, status")
+    .eq("organization_id", org.id)
+    .eq("provider", "asaas")
+    .maybeSingle();
+  const isPayActive = payConn?.status === "active";
 
   const isCalActive = !!org.cal_managed_user_id && !!org.cal_access_token_enc;
   const isStripeActive = org.stripe_account_status === "active";
@@ -155,6 +174,16 @@ export default async function IntegrationsPage({ params }: Props) {
             savedEventTypeId={org.cal_event_type_id ?? ""}
             savedTimezone={org.cal_timezone ?? "America/Sao_Paulo"}
           />
+        </IntegrationCard>
+
+        <IntegrationCard
+          name="Pagamentos (Asaas)"
+          description="Cobre seus clientes pelo WhatsApp e Telegram com Pix, boleto ou cartão"
+          summary={isPayActive ? "Ativo" : t("pending")}
+          icon={<PaymentsIcon />}
+          status={isPayActive ? "active" : "pending"}
+        >
+          <AsaasPaymentsForm orgSlug={orgSlug} connection={payConn ?? null} />
         </IntegrationCard>
         </>
         )}

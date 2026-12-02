@@ -15,7 +15,7 @@ const MAX_STEPS_WITH_TOOLS = 10;
 
 export class ClaudeAdapter implements AgentRunner {
   async run(params: AgentRunParams): Promise<Result<AgentOutput, AgentError>> {
-    const { systemPrompt, knowledgeBase, history, tools, toolContext, model, language, availableAgents } =
+    const { systemPrompt, knowledgeBase, history, tools, toolContext, model, language, availableAgents, paymentRules } =
       params;
     const resolvedModel = resolveAgentModel(model);
 
@@ -104,6 +104,20 @@ export class ClaudeAdapter implements AgentRunner {
       systemParts.push(`- Existem documentos indexados além do texto acima. Para perguntas factuais (serviços, preços, políticas, procedimentos, detalhes operacionais), SEMPRE chame lookup_knowledge antes de responder.`);
       systemParts.push(`- Use a query com os termos principais da pergunta do cliente.`);
       systemParts.push(`- Baseie respostas factuais nos trechos retornados ou no texto inline da base de conhecimento. Nunca invente informações.`);
+    }
+
+    if (tools.some((t) => t.name === "create_payment_link")) {
+      systemParts.push("");
+      systemParts.push(`## Pagamentos`);
+      systemParts.push(`- Você pode cobrar o cliente com list_billable_services, create_payment_link e check_payment_status.`);
+      systemParts.push(`- Só cobre quando as regras de pagamento do negócio abaixo pedirem. Sem regra clara, não ofereça link por conta própria; gere apenas se o cliente pedir para pagar.`);
+      systemParts.push(`- Antes de gerar o link, confirme com o cliente quais serviços e quantidades. Nunca invente nem negocie valores: o total vem do sistema.`);
+      systemParts.push(`- Ao receber o link, envie a URL completa (https://...) ao cliente.`);
+      systemParts.push(`- Quando chegar a mensagem "[PAGAMENTO CONFIRMADO]", agradeça, confirme o pagamento e siga o fluxo combinado.`);
+      if (paymentRules?.trim()) {
+        systemParts.push(`### Regras de pagamento do negócio`);
+        systemParts.push(paymentRules.trim());
+      }
     }
 
     const hasScheduleFollowup = tools.some((t) => t.name === "schedule_followup");

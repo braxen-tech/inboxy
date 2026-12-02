@@ -13,6 +13,8 @@ export interface AgentRunParams {
   model: string;
   language: string;
   availableAgents?: { name: string; email?: string }[];
+  /** The business's own rules for when/how to charge (free text). */
+  paymentRules?: string | null;
 }
 
 export interface AgentOutput {

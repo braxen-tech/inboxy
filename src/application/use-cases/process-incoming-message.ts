@@ -9,6 +9,7 @@ import { notifyQuotaExceeded } from "../services/quota-notification";
 import { incrementUsage } from "../services/usage-tracker";
 import { needsBillingSetup } from "@/lib/billing-setup";
 import { isBotQueueStatus } from "@/lib/conversation-status";
+import { isChatPaymentsReady } from "@/application/services/chat-payments";
 import { QUOTA_HANDOFF_MESSAGE, resolveEnabledToolsForOrg, HANDOFF_TOOL } from "@/lib/plans";
 import { handoffConversationToHuman } from "@/application/services/conversation-handoff";
 import { sendToConversation, type SendableConversation } from "@/application/services/conversation-sender";
@@ -184,6 +185,7 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
     const enabledToolNames = resolveEnabledToolsForOrg({
       ...org,
       hasKbDocuments: await orgHasReadyKbDocuments(db, orgId),
+      chatPaymentsReady: await isChatPaymentsReady(db, orgId),
     });
 
     let calendarCtx: CalendarContext | undefined;
@@ -242,6 +244,7 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       model: org.model,
       language: org.language,
       availableAgents,
+      paymentRules: org.payment_rules ?? null,
     });
 
     if (!agentResult.ok) {

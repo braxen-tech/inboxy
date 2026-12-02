@@ -23,7 +23,8 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { ArrowLeft, Bot, CheckCircle2, Hand, RotateCcw, Search, Send, StickyNote } from "lucide-react";
+import { ChargeDialog } from "../payments/charge-dialog";
+import { ArrowLeft, Bot, CheckCircle2, Hand, Receipt, RotateCcw, Search, Send, StickyNote } from "lucide-react";
 import type { ConversationThread, InboxListItem, InboxTab, ThreadMessage } from "@/application/services/inbox";
 import {
   assignConversationAction,
@@ -256,6 +257,7 @@ function ThreadPane(props: {
   const [text, setText] = useState("");
   const [mode, setMode] = useState<"reply" | "note">("reply");
   const [pending, start] = useTransition();
+  const [chargeOpen, setChargeOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const lastCount = useRef(0);
   // Parent callbacks change identity every render; keep the latest without restarting the poll.
@@ -376,6 +378,12 @@ function ThreadPane(props: {
               Resolver
             </Button>
           )}
+          {thread.status !== "closed" && canReply && (
+            <Button size="small" variant="outlined" startIcon={<Receipt size={14} />} disabled={pending}
+              onClick={() => setChargeOpen(true)}>
+              Cobrar
+            </Button>
+          )}
           {thread.status === "closed" && (
             <Button size="small" variant="outlined" startIcon={<RotateCcw size={14} />} disabled={pending}
               onClick={() => act(() => conversationAction(orgSlug, conversationId, "reopen"))}>
@@ -383,6 +391,13 @@ function ThreadPane(props: {
             </Button>
           )}
         </Stack>
+        <ChargeDialog
+          orgSlug={orgSlug}
+          conversationId={conversationId}
+          open={chargeOpen}
+          onClose={() => setChargeOpen(false)}
+          onSent={onChanged}
+        />
       </Paper>
 
       <Box sx={{ flex: 1, overflowY: "auto", px: { xs: 1.5, sm: 3 }, py: 2 }}>

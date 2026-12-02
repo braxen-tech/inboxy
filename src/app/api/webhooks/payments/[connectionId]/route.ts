@@ -1,0 +1,53 @@
+import { NextResponse } from "next/server";
+import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
+import { AesSecretStore, isValidEncryptionKeyHex } from "@/infrastructure/crypto/aes-secret-store";
+import { createPaymentProvider } from "@/infrastructure/adapters/payment-provider-factory";
+import { applyPaymentEvent, decryptConnection, type PaymentConnectionRow } from "@/application/services/chat-payments";
+import { logger } from "@/lib/logger";
+import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
+
+/** One webhook for every payment provider: the connection says which adapter verifies and parses it. */
+export async function POST(request: Request, { params }: { params: Promise<{ connectionId: string }> }) {
+  scheduleTelemetryFlush();
+  const { connectionId } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(connectionId)) return NextResponse.json({ status: "ignored" }, { status: 404 });
+
+  const key = process.env.ENCRYPTION_KEY?.trim() ?? "";
+  if (!isValidEncryptionKeyHex(key)) {
+    logger.error("Payments webhook: ENCRYPTION_KEY invalid");
+    return NextResponse.json({ error: "misconfigured" }, { status: 500 });
+  }
+
+  const db = getAdminClient();
+  const { data: row } = await db
+    .from("payment_connections")
+    .select("id, organization_id, provider, status, credentials_enc, webhook_secret_enc, external_account_id")
+    .eq("id", connectionId)
+    .maybeSingle();
+  if (!row || row.status === "disabled") return NextResponse.json({ status: "ignored" }, { status: 404 });
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const conn = row as PaymentConnectionRow;
+  const provider = createPaymentProvider(conn.provider);
+  let parsed;
+  try {
+    parsed = provider.parseWebhook(decryptConnection(new AesSecretStore(key), conn), request.headers, body);
+  } catch (error) {
+    logger.error("Payments webhook: cannot read connection", { connectionId, error: String(error) });
+    return NextResponse.json({ error: "connection" }, { status: 500 });
+  }
+  if (!parsed.ok) {
+    logger.warn("Payments webhook rejected", { connectionId, reason: parsed.error.message });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!parsed.value) return NextResponse.json({ status: "ignored" });
+
+  const result = await applyPaymentEvent(db, conn, parsed.value);
+  return NextResponse.json({ status: result });
+}
