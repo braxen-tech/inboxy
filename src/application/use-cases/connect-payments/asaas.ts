@@ -49,6 +49,9 @@ export async function connectAsaasPayments(
   } catch (error) {
     const body = error instanceof AsaasApiError ? error.body : String(error);
     logger.error("Asaas subaccount creation failed", { ...ctx, body });
+    if (error instanceof AsaasApiError && (error.status === 401 || /invalid_access_token/.test(JSON.stringify(error.body)))) {
+      return fail("A chave da plataforma no Asaas foi recusada. Fale com o suporte da Inboxy.");
+    }
     const detail = error instanceof AsaasApiError ? asaasErrorText(error.body) : null;
     return fail(detail ? `Asaas recusou o cadastro: ${detail}` : "Erro ao criar a subconta no Asaas.");
   }
@@ -108,7 +111,7 @@ export async function disconnectPayments(db: SupabaseClient, orgId: string, conn
 }
 
 function asaasErrorText(body: unknown): string | null {
-  const errors = (body as { errors?: { description?: string }[] } | null)?.errors;
-  const text = errors?.map((e) => e.description).filter(Boolean).join("; ");
+  const b = body as { errors?: { description?: string }[]; message?: string } | null;
+  const text = b?.errors?.map((e) => e.description).filter(Boolean).join("; ") || b?.message;
   return text || null;
 }
