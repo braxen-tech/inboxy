@@ -4,11 +4,13 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { captureServerException } from "@/lib/posthog-server";
 import { flushPostHogTelemetry } from "@/lib/posthog-telemetry";
 
+const MAX_RETRIES = 2;
+
 export const processMessage = inngest.createFunction(
   {
     id: "process-incoming-message",
     concurrency: [{ key: "event.data.conversationId", limit: 1 }],
-    retries: 2,
+    retries: MAX_RETRIES,
     timeouts: { finish: "5m" },
     triggers: [{ event: "message.received" }],
     onFailure: async ({ event, error }) => {
@@ -39,7 +41,7 @@ export const processMessage = inngest.createFunction(
       await flushPostHogTelemetry();
     },
   },
-  async ({ event }) => {
+  async ({ event, attempt }) => {
     const { orgId, conversationId, messageId, correlationId } = event.data as {
       orgId: string;
       conversationId: string;
@@ -52,6 +54,8 @@ export const processMessage = inngest.createFunction(
       conversationId,
       messageId,
       correlationId,
+      // attempt is 0-based; with retries: MAX_RETRIES the last run is attempt === MAX_RETRIES.
+      isFinalAttempt: attempt >= MAX_RETRIES,
     });
   },
 );

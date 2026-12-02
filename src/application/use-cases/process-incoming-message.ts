@@ -77,7 +77,19 @@ interface Input {
   conversationId: string;
   messageId: string;
   correlationId: string;
+  /** Last Inngest attempt: escalate to a human instead of throwing for another retry. */
+  isFinalAttempt?: boolean;
 }
+
+/** Thrown so Inngest retries the job (transient failure before the final attempt). */
+export class RetryableProcessingError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RetryableProcessingError";
+  }
+}
+
+const HISTORY_LIMIT = 100;
 
 export async function processIncomingMessage(deps: Deps, input: Input): Promise<void> {
   const { db, agentRunner, resolveChannel, toolRegistry, secretStore } = deps;
@@ -87,8 +99,12 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
 
   const locked = await acquireConversationLock(db, conversationId, correlationId);
   if (!locked) {
-    logger.info("Conversation already locked, skipping", ctx);
-    return;
+    // Inngest already serializes per conversation; a held lock is usually stale (crashed run).
+    // Retry instead of dropping the customer's message; on the last attempt, proceed anyway.
+    if (!input.isFinalAttempt) {
+      throw new RetryableProcessingError("Conversation locked by another run");
+    }
+    logger.warn("Conversation lock still held on final attempt, proceeding", ctx);
   }
 
   try {
@@ -236,14 +252,18 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       return;
     }
 
-    const { data: messages } = await db
+    // Most recent messages (newest first from the DB, then back to chronological order).
+    // Ordering ascending with a limit would return the OLDEST messages and drop the current one
+    // in long-lived conversations.
+    const { data: recentMessages } = await db
       .from("messages")
       .select("*")
       .eq("conversation_id", conversationId)
-      .order("created_at", { ascending: true })
-      .limit(100);
+      .order("created_at", { ascending: false })
+      .limit(HISTORY_LIMIT);
+    const messages = [...(recentMessages ?? [])].reverse();
 
-    const history = (messages ?? []).map((m: Record<string, unknown>) => ({
+    const history = messages.map((m: Record<string, unknown>) => ({
       id: m.id as MessageId,
       organizationId: toOrgId(m.organization_id as string),
       conversationId: m.conversation_id as ConversationId,
@@ -267,7 +287,7 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       ...org,
       hasKbDocuments: await orgHasReadyKbDocuments(db, orgId),
     });
-    const tools = toolRegistry.getToolsForOrg(toOrgId(orgId), enabledToolNames);
+    const registeredTools = toolRegistry.getToolsForOrg(toOrgId(orgId), enabledToolNames);
 
     let availableLabels: string[] | undefined;
     let availableAgents: { name: string; email?: string }[] | undefined;
@@ -314,13 +334,23 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
 
     let calendarCtx: import("@/domain/ports").CalendarContext | undefined;
     if (org.cal_managed_user_id && org.cal_access_token_enc && org.cal_event_type_id) {
-      calendarCtx = {
-        eventTypeId: org.cal_event_type_id,
-        apiToken: secretStore.decrypt(org.cal_access_token_enc),
-        timezone: org.cal_timezone ?? "America/Sao_Paulo",
-        bookingUrl: null,
-      };
+      try {
+        calendarCtx = {
+          eventTypeId: org.cal_event_type_id,
+          apiToken: secretStore.decrypt(org.cal_access_token_enc),
+          timezone: org.cal_timezone ?? "America/Sao_Paulo",
+          bookingUrl: null,
+        };
+      } catch {
+        // A bad credential must not take the whole conversation down: answer without scheduling.
+        logger.error("Cannot decrypt Cal.com token; running without calendar tools", ctx);
+      }
     }
+
+    const calendarToolNames = new Set(["check_calendar_availability", "book_calendar_appointment"]);
+    const tools = calendarCtx
+      ? registeredTools
+      : registeredTools.filter((t) => !calendarToolNames.has(t.name));
 
     let paymentCtx: import("@/domain/ports").PaymentContext | undefined;
     if (org.stripe_account_status === "active" && org.stripe_account_id) {
@@ -401,10 +431,19 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
 
     if (!agentResult.ok) {
       reportAgentRunFailed(ctx, agentResult.error, org.model);
+      if (!input.isFinalAttempt) {
+        // Transient (rate limit, timeout, provider error): let Inngest retry with backoff.
+        throw new RetryableProcessingError(`Agent run failed: ${agentResult.error.code}`);
+      }
       await db
         .from("messages")
         .update({ status: "failed" })
         .eq("id", messageId);
+      // Never leave the customer in silence: hand off to a human with an internal note.
+      await escalateAfterAgentFailure(
+        { db, secretStore, resolveChannel, chatwootChannel },
+        { org, conversation, connection, ctx, reason: `${agentResult.error.code}: ${agentResult.error.message}` },
+      );
       return;
     }
 
@@ -574,6 +613,96 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
     });
   } finally {
     await releaseConversationLock(db, conversationId);
+  }
+}
+
+export const AGENT_FAILURE_CUSTOMER_MESSAGE =
+  "Recebemos sua mensagem! Um de nossos atendentes vai continuar o atendimento em instantes. 🙂";
+
+/** Final-attempt fallback when the AI could not produce a reply: move to the human queue and tell everyone. */
+async function escalateAfterAgentFailure(
+  deps: {
+    db: SupabaseClient;
+    secretStore: SecretStore;
+    resolveChannel: Deps["resolveChannel"];
+    chatwootChannel: MessagingChannel;
+  },
+  p: {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    org: Record<string, any>;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    conversation: Record<string, any>;
+    connection: ChannelConnection | null;
+    ctx: Record<string, string>;
+    reason: string;
+  },
+): Promise<void> {
+  const { db, secretStore, resolveChannel, chatwootChannel } = deps;
+  const { org, conversation, connection, ctx } = p;
+  const logContext = { ...ctx, trigger: "agent_failure" };
+
+  try {
+    if (connection) {
+      await handoffConversationToHuman({ db, orgId: ctx.orgId!, conversationId: ctx.conversationId!, logContext });
+      const sent = await sendViaConnection(
+        resolveChannel,
+        secretStore,
+        connection,
+        conversation.external_contact_id,
+        AGENT_FAILURE_CUSTOMER_MESSAGE,
+      );
+      if (!sent.ok) reportMessageSendFailed(ctx, sent.error);
+      return;
+    }
+
+    if (!org.chatwoot_api_token || !org.chatwoot_account_id || !conversation.chatwoot_conversation_id) {
+      await handoffConversationToHuman({ db, orgId: ctx.orgId!, conversationId: ctx.conversationId!, logContext });
+      return;
+    }
+
+    const adminToken = secretStore.decrypt(org.chatwoot_api_token);
+    let botToken: string | null = null;
+    if (org.chatwoot_agent_bot_access_token) {
+      try {
+        botToken = secretStore.decrypt(org.chatwoot_agent_bot_access_token);
+      } catch {
+        /* admin token is enough */
+      }
+    }
+
+    const cw = new ChatwootClient(org.chatwoot_api_url, adminToken);
+    await cw.sendPrivateNote(
+      org.chatwoot_account_id,
+      conversation.chatwoot_conversation_id,
+      `🤖 A IA não conseguiu responder esta mensagem (${p.reason.slice(0, 200)}). Conversa enviada para atendimento humano.`,
+    );
+
+    await chatwootChannel.send({
+      target: {
+        kind: "chatwoot",
+        apiUrl: org.chatwoot_api_url,
+        apiToken: botToken ?? adminToken,
+        accountId: org.chatwoot_account_id,
+        conversationId: conversation.chatwoot_conversation_id,
+      },
+      content: AGENT_FAILURE_CUSTOMER_MESSAGE,
+    });
+
+    await handoffConversationToHuman({
+      db,
+      orgId: ctx.orgId!,
+      conversationId: ctx.conversationId!,
+      chatwoot: {
+        apiUrl: org.chatwoot_api_url,
+        adminToken,
+        botToken,
+        accountId: org.chatwoot_account_id,
+        conversationId: conversation.chatwoot_conversation_id,
+      },
+      logContext,
+    });
+  } catch (err) {
+    logger.error("Escalation after agent failure failed", { ...ctx, error: String(err) });
   }
 }
 

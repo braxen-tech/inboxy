@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { parseChatwootWebhookPayload } from "@/infrastructure/adapters/chatwoot/webhook-events";
 import {
+  parseChatwootHumanReply,
   processChatwootInboundMessage,
+  recordChatwootHumanReply,
   syncConversationStatusByChatwootId,
 } from "@/application/services/chatwoot-inbound";
 import { logger } from "@/lib/logger";
@@ -37,58 +39,49 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: "ignored", reason: "no account id" });
   }
 
-  const { data: org } = await db
-    .from("organizations")
-    .select("id, chatwoot_account_id, chatwoot_agent_bot_webhook_secret")
-    .eq("chatwoot_account_id", accountId)
-    .eq("chatwoot_status", "active")
-    .maybeSingle();
-
-  // Fallback: secret uniquely identifies the Inboxy org (helps diagnose account mismatches).
-  let resolvedOrg = org;
-  if (!resolvedOrg && querySecret) {
-    const { data: bySecret } = await db
-      .from("organizations")
-      .select("id, chatwoot_account_id, chatwoot_agent_bot_webhook_secret")
-      .eq("chatwoot_agent_bot_webhook_secret", querySecret)
-      .eq("chatwoot_status", "active")
-      .maybeSingle();
-    if (bySecret) {
-      logger.warn("Agent bot webhook account mismatch", {
-        webhook: WEBHOOK,
-        incomingAccountId: accountId,
-        linkedAccountId: bySecret.chatwoot_account_id,
-        orgId: bySecret.id,
-      });
-      // Do not process under the wrong Chatwoot account — replies would fail.
-      logWebhookIgnored(WEBHOOK, "account_mismatch", {
-        accountId,
-        orgId: bySecret.id,
-        linkedAccountId: bySecret.chatwoot_account_id ?? "",
-      });
-      return NextResponse.json({
-        status: "ignored",
-        reason: "account_mismatch",
-        hint: `Webhook veio da conta Chatwoot ${accountId}, mas a org Inboxy está ligada à conta ${bySecret.chatwoot_account_id}. Reconecte o Chatwoot com a conta correta em Integrações.`,
-      });
-    }
-  }
-
-  if (!resolvedOrg?.chatwoot_agent_bot_webhook_secret) {
-    logWebhookIgnored(WEBHOOK, "unknown_account", { accountId });
-    return NextResponse.json({
-      status: "ignored",
-      reason: "unknown_account",
-      hint: `Nenhuma org Inboxy ativa com chatwoot_account_id=${accountId}. Conecte essa conta em Integrações.`,
-    });
-  }
-
-  if (querySecret !== resolvedOrg.chatwoot_agent_bot_webhook_secret) {
-    logger.warn("Agent bot webhook secret mismatch", { accountId, orgId: resolvedOrg.id });
+  // The per-org secret in the Agent Bot outgoing URL is unique; the Chatwoot account id is not
+  // (several Inboxy orgs may point at the same Chatwoot account, e.g. a test org and the client's).
+  if (!querySecret) {
     return NextResponse.json({ error: "Invalid secret" }, { status: 403 });
   }
 
+  const { data: resolvedOrg } = await db
+    .from("organizations")
+    .select("id, chatwoot_account_id, chatwoot_agent_bot_webhook_secret")
+    .eq("chatwoot_agent_bot_webhook_secret", querySecret)
+    .eq("chatwoot_status", "active")
+    .maybeSingle();
+
+  if (!resolvedOrg) {
+    logger.warn("Agent bot webhook secret mismatch", { webhook: WEBHOOK, accountId });
+    return NextResponse.json({ error: "Invalid secret" }, { status: 403 });
+  }
+
+  if (String(resolvedOrg.chatwoot_account_id) !== accountId) {
+    logger.warn("Agent bot webhook account mismatch", {
+      webhook: WEBHOOK,
+      incomingAccountId: accountId,
+      linkedAccountId: resolvedOrg.chatwoot_account_id,
+      orgId: resolvedOrg.id,
+    });
+    // Do not process under the wrong Chatwoot account — replies would fail.
+    logWebhookIgnored(WEBHOOK, "account_mismatch", {
+      accountId,
+      orgId: resolvedOrg.id,
+      linkedAccountId: resolvedOrg.chatwoot_account_id ?? "",
+    });
+    return NextResponse.json({ status: "ignored", reason: "account_mismatch" });
+  }
+
   const orgForProcessing = resolvedOrg;
+
+  // Human agent replies: keep them in the AI history so the bot has context when the
+  // conversation comes back to the bot queue.
+  const humanReply = parseChatwootHumanReply(payload);
+  if (humanReply) {
+    await recordChatwootHumanReply(db, orgForProcessing.id, humanReply);
+    return NextResponse.json({ status: "ok", recorded: "human_reply" });
+  }
 
   const event = parseChatwootWebhookPayload(
     payload as unknown as Parameters<typeof parseChatwootWebhookPayload>[0],

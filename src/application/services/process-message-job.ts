@@ -1,4 +1,7 @@
-import { processIncomingMessage } from "@/application/use-cases/process-incoming-message";
+import {
+  processIncomingMessage,
+  RetryableProcessingError,
+} from "@/application/use-cases/process-incoming-message";
 import { createMessagingChannel } from "@/infrastructure/adapters/messaging-channel-factory";
 import { ClaudeAdapter } from "@/infrastructure/adapters/claude/adapter";
 import { CalComAdapter } from "@/infrastructure/adapters/cal-com/adapter";
@@ -21,6 +24,7 @@ export interface ProcessMessageJobInput {
   conversationId: string;
   messageId: string;
   correlationId: string;
+  isFinalAttempt?: boolean;
 }
 
 /** Runs the AI reply pipeline (Inngest worker). */
@@ -57,6 +61,10 @@ export async function runProcessIncomingMessageJobSafe(
   try {
     await runProcessIncomingMessageJob(input);
   } catch (error) {
+    if (error instanceof RetryableProcessingError) {
+      logger.warn("process-incoming-message will retry", { reason: error.message, ...input });
+      throw error;
+    }
     logger.error("process-incoming-message job failed", {
       error: String(error),
       ...input,

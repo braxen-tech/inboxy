@@ -59,10 +59,13 @@ export class ClaudeAdapter implements AgentRunner {
       systemParts.push("");
       systemParts.push(`## Instruções de agendamento`);
       systemParts.push(`- Quando o paciente demonstrar intenção de agendar ou perguntar sobre horários disponíveis, CHAME IMEDIATAMENTE a tool check_calendar_availability com a data desejada.`);
-      systemParts.push(`- Apresente os horários disponíveis retornados pela tool no fuso ${toolContext.calendar.timezone}. Nunca invente horários.`);
+      systemParts.push(`- Os horários retornados pela tool já estão no fuso ${toolContext.calendar.timezone}: apresente-os como vieram, sem converter. Nunca invente horários.`);
+      systemParts.push(`- Se houver muitos horários, ofereça poucas opções (ex.: 3 a 5) próximas do que o cliente pediu.`);
       systemParts.push(`- Após o paciente escolher um horário, IMEDIATAMENTE peça apenas nome completo e e-mail para confirmar o agendamento (não peça "qual serviço").`);
       systemParts.push(`- Assim que receber nome e e-mail válidos, CHAME IMEDIATAMENTE book_calendar_appointment com esses dados.`);
-      systemParts.push(`- Aguarde a resposta da tool com a confirmação de ID antes de confirmar ao paciente.`);
+      systemParts.push(`- Em book_calendar_appointment, envie start como "YYYY-MM-DDTHH:mm" no horário local exatamente como listado (não converta para UTC).`);
+      systemParts.push(`- Aguarde a resposta da tool com a confirmação antes de confirmar ao paciente. Se o agendamento falhar, consulte a disponibilidade de novo e ofereça outro horário.`);
+      systemParts.push(`- Você não consegue remarcar nem cancelar agendamentos existentes: nesses casos, use transfer_to_human (se disponível) ou oriente a usar o link do e-mail de confirmação.`);
       if (toolContext.calendar.bookingUrl) {
         systemParts.push(`- Se o paciente recusar informar e-mail após 1 tentativa, ofereça APENAS o link: ${toolContext.calendar.bookingUrl}`);
       }

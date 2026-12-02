@@ -3,16 +3,22 @@ import type { AgentTool, ToolContext, ToolError } from "@/domain/ports";
 import type { CalendarProvider } from "@/domain/ports";
 import type { Result } from "@/domain/errors";
 import { Ok, Err } from "@/domain/errors";
+import { formatInTimeZone, parseStartInTimeZone, toE164 } from "@/lib/timezone";
 
 const inputSchema = z.object({
-  start: z.string().describe("Horário exato em formato ISO 8601 UTC (ex: 2025-01-10T12:00:00Z)"),
-  attendeeName: z.string().min(2).describe("Nome completo do paciente"),
-  attendeeEmail: z.email().describe("E-mail do paciente"),
+  start: z
+    .string()
+    .describe(
+      'Horário escolhido, no fuso local da empresa, formato "YYYY-MM-DDTHH:mm" (ex: 2026-12-03T09:00), exatamente como listado por check_calendar_availability',
+    ),
+  attendeeName: z.string().min(2).describe("Nome completo do cliente"),
+  attendeeEmail: z.email().describe("E-mail do cliente"),
 });
 
 export class BookCalendarAppointmentTool implements AgentTool {
   name = "book_calendar_appointment";
-  description = "Agenda uma consulta no horário escolhido pelo paciente. Use somente após confirmar nome e e-mail.";
+  description =
+    "Agenda no horário escolhido pelo cliente. Use somente após consultar check_calendar_availability e confirmar nome e e-mail.";
   inputSchema = inputSchema;
 
   constructor(private calendarProvider: CalendarProvider) {}
@@ -24,36 +30,61 @@ export class BookCalendarAppointmentTool implements AgentTool {
 
     const parsed = inputSchema.safeParse(input);
     if (!parsed.success) {
-      return Err({ code: "VALIDATION_FAILED", message: "Informe start (ISO), attendeeName e attendeeEmail válidos." });
+      return Err({
+        code: "VALIDATION_FAILED",
+        message: 'Informe start ("YYYY-MM-DDTHH:mm"), attendeeName e um attendeeEmail válido.',
+      });
     }
 
-    const { start, attendeeName, attendeeEmail } = parsed.data;
-    const idempotencyKey = `${ctx.conversationId}:${start}`;
+    const { attendeeName, attendeeEmail } = parsed.data;
+    const timeZone = ctx.calendar.timezone;
+    const startAt = parseStartInTimeZone(parsed.data.start, timeZone);
+    if (!startAt) {
+      return Err({
+        code: "VALIDATION_FAILED",
+        message: 'Horário inválido. Use "YYYY-MM-DDTHH:mm" com uma data e horário listados por check_calendar_availability.',
+      });
+    }
+    if (startAt.getTime() <= Date.now()) {
+      return Err({ code: "VALIDATION_FAILED", message: "Esse horário já passou. Consulte os horários disponíveis novamente." });
+    }
 
+    const startIso = startAt.toISOString();
     const result = await this.calendarProvider.createBooking({
       eventTypeId: ctx.calendar.eventTypeId,
-      start,
+      start: startIso,
       attendeeName,
       attendeeEmail,
-      attendeePhone: ctx.contactPhone,
-      timeZone: ctx.calendar.timezone,
+      // Cal.com rejects non-E.164 numbers; non-phone channels carry ids here.
+      attendeePhone: toE164(ctx.contactPhone) ?? undefined,
+      timeZone,
       apiToken: ctx.calendar.apiToken,
-      idempotencyKey,
+      idempotencyKey: `${ctx.conversationId}:${startIso}`,
     });
 
     if (!result.ok) {
       if (result.error.code === "AUTH_EXPIRED") {
-        return Err({ code: "EXECUTION_FAILED", message: "Credencial do calendário expirada. Entre em contato com a clínica." });
+        return Err({
+          code: "EXECUTION_FAILED",
+          message: "Credencial do calendário inválida. Transfira para um atendente humano para concluir o agendamento.",
+        });
       }
-      return Err({ code: "EXECUTION_FAILED", message: `Não foi possível agendar: ${result.error.message}` });
+      return Err({
+        code: "EXECUTION_FAILED",
+        message:
+          `Não foi possível agendar (${result.error.message.slice(0, 200)}). ` +
+          "O horário pode ter sido ocupado: consulte a disponibilidade novamente e ofereça outra opção.",
+      });
     }
 
     const booking = result.value;
+    const local = formatInTimeZone(new Date(booking.start || startIso), timeZone);
     return Ok(
-      `Consulta agendada com sucesso!\n` +
-      `ID: ${booking.id}\n` +
-      `Horário: ${booking.start}\n` +
-      `Paciente: ${booking.attendeeName} (${booking.attendeeEmail})`
+      `Agendamento confirmado!\n` +
+        `Data: ${local.weekday}, ${local.dateBr} às ${local.time} (fuso ${timeZone})\n` +
+        `Nome: ${booking.attendeeName}\n` +
+        `E-mail: ${booking.attendeeEmail} (a confirmação foi enviada para esse e-mail)\n` +
+        `Código da reserva: ${booking.id}`,
     );
   }
 }

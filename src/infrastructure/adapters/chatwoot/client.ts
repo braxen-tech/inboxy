@@ -117,10 +117,19 @@ async function chatwootFetch<T>(
       body: body ? JSON.stringify(body) : undefined,
     });
 
-    const json = await res.json();
+    // DELETE and some actions answer 204/empty body: res.json() would throw and turn success into failure.
+    const text = await res.text();
+    let json: Record<string, unknown> | null = null;
+    if (text) {
+      try {
+        json = JSON.parse(text);
+      } catch {
+        json = { message: text.slice(0, 500) };
+      }
+    }
 
     if (!res.ok) {
-      const errMsg = json?.error ?? json?.message ?? JSON.stringify(json);
+      const errMsg = String(json?.error ?? json?.message ?? (text || res.statusText));
       logger.error("Chatwoot API error", { url, status: res.status, error: errMsg });
       return { ok: false, status: res.status, error: errMsg };
     }

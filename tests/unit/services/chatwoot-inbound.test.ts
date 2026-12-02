@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EventBus, InboundMessage } from "@/domain/ports";
-import { processChatwootInboundMessage } from "@/application/services/chatwoot-inbound";
+import { parseChatwootHumanReply, processChatwootInboundMessage } from "@/application/services/chatwoot-inbound";
 
 vi.mock("@/application/services/usage-tracker", () => ({
   incrementUsage: vi.fn().mockResolvedValue(undefined),
@@ -129,11 +129,11 @@ function createMockDb(options: {
 }
 
 describe("processChatwootInboundMessage", () => {
-  let emit: ReturnType<typeof vi.fn>;
+  let emit: ReturnType<typeof vi.fn<EventBus["emit"]>>;
   let eventBus: EventBus;
 
   beforeEach(() => {
-    emit = vi.fn().mockResolvedValue(undefined);
+    emit = vi.fn<EventBus["emit"]>().mockResolvedValue(undefined);
     eventBus = { emit };
   });
 
@@ -194,5 +194,35 @@ describe("processChatwootInboundMessage", () => {
       chatwoot_channel: "Channel::Whatsapp",
       chatwoot_inbox_id: 7,
     });
+  });
+});
+
+describe("parseChatwootHumanReply", () => {
+  const base = {
+    event: "message_created",
+    id: 99,
+    content: "Oi, aqui é a Ana do atendimento",
+    message_type: "outgoing",
+    private: false,
+    sender: { type: "user" },
+    conversation: { id: 7 },
+  };
+
+  it("parses a public reply typed by a human agent", () => {
+    expect(parseChatwootHumanReply(base)).toEqual({
+      chatwootMessageId: 99,
+      chatwootConversationId: 7,
+      content: "Oi, aqui é a Ana do atendimento",
+    });
+  });
+
+  it.each([
+    ["bot reply", { sender: { type: "agent_bot" } }],
+    ["private note", { private: true }],
+    ["customer message", { message_type: "incoming", sender: { type: "contact" } }],
+    ["empty content", { content: "  " }],
+    ["other event", { event: "conversation_updated" }],
+  ])("ignores %s", (_label, over) => {
+    expect(parseChatwootHumanReply({ ...base, ...over })).toBeNull();
   });
 });
