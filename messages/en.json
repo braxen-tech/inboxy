@@ -74,7 +74,8 @@
     "closeMenu": "Close menu",
     "inbox": "Inbox",
     "leads": "Leads",
-    "team": "Team"
+    "team": "Team",
+    "gettingStarted": "Getting started"
   },
   "auth": {
     "login": "Sign in",

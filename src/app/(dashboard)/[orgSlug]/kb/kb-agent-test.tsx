@@ -12,6 +12,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import type { KbAgentTestOutput } from "@/application/services/test-kb-agent";
 import { testKbAgent } from "./actions";
+import { TESTED_STORAGE_KEY } from "@/lib/onboarding";
 
 interface Props {
   orgSlug: string;
@@ -88,6 +89,8 @@ export function KbAgentTest({ orgSlug, hasReadyDocuments, hasManualKb }: Props) 
 
       if (outcome.result) {
         setResult(outcome.result);
+        // "Primeiros passos" reads this to tick the "Teste as respostas" step.
+        window.localStorage.setItem(TESTED_STORAGE_KEY(orgSlug), "1");
         if (process.env.NEXT_PUBLIC_POSTHOG_KEY) {
           posthog.capture("kb_agent_test_completed", {
             org_slug: orgSlug,

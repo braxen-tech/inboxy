@@ -22,6 +22,8 @@ export interface WebChatSettings {
   allowedOrigins: string[];
 }
 
+const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
+
 /** Website chat: look & feel, allowed sites, the copyable script and a live preview. */
 export function WebChatForm({ orgSlug, appUrl, settings }: { orgSlug: string; appUrl: string; settings: WebChatSettings }) {
   const router = useRouter();
@@ -36,6 +38,21 @@ export function WebChatForm({ orgSlug, appUrl, settings }: { orgSlug: string; ap
   const [copied, setCopied] = useState(false);
   const [previewKey, setPreviewKey] = useState(0);
   const [pending, start] = useTransition();
+  // What the user is typing in the hex field; the color only changes once it is a full #RRGGBB.
+  const [hexDraft, setHexDraft] = useState(settings.primaryColor.toUpperCase());
+  const hexValid = HEX_COLOR.test(hexDraft);
+
+  function setColor(value: string) {
+    setForm((f) => ({ ...f, primaryColor: value.toLowerCase() }));
+    setHexDraft(value.toUpperCase());
+  }
+
+  function onHexChange(raw: string) {
+    const cleaned = raw.trim().replace(/[^#0-9a-fA-F]/g, "");
+    const value = (cleaned.startsWith("#") ? cleaned : `#${cleaned}`).slice(0, 7).toUpperCase();
+    setHexDraft(value);
+    if (HEX_COLOR.test(value)) setForm((f) => ({ ...f, primaryColor: value.toLowerCase() }));
+  }
 
   const snippet = settings.publicKey
     ? `<script src="${appUrl}/widget.js" data-key="${settings.publicKey}" async></script>`
@@ -96,8 +113,14 @@ export function WebChatForm({ orgSlug, appUrl, settings }: { orgSlug: string; ap
         value={form.welcomeMessage} onChange={(e) => setForm({ ...form, welcomeMessage: e.target.value })}
         slotProps={{ htmlInput: { maxLength: 300 } }} />
       <Stack direction="row" spacing={2}>
-        <TextField size="small" type="color" label="Cor" value={form.primaryColor} sx={{ width: 120 }}
-          onChange={(e) => setForm({ ...form, primaryColor: e.target.value })} />
+        <TextField size="small" type="color" label="Cor" value={form.primaryColor} sx={{ width: 72 }}
+          onChange={(e) => setColor(e.target.value)} slotProps={{ htmlInput: { "aria-label": "Escolher cor" } }} />
+        <TextField size="small" label="Hexadecimal" value={hexDraft} sx={{ width: 130 }}
+          onChange={(e) => onHexChange(e.target.value)}
+          onBlur={() => { if (!hexValid) setHexDraft(form.primaryColor.toUpperCase()); }}
+          error={!hexValid}
+          placeholder="#2B3BFF"
+          slotProps={{ htmlInput: { maxLength: 7, spellCheck: false, style: { fontFamily: "var(--font-geist-mono), monospace" } } }} />
         <TextField size="small" select label="Posição" value={form.position} sx={{ flex: 1 }}
           onChange={(e) => setForm({ ...form, position: e.target.value as "right" | "left" })}>
           <MenuItem value="right">Canto direito</MenuItem>

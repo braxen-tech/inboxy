@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { integrationsLockError } from "@/application/services/onboarding";
 import { newPublicKey, normalizeOrigin } from "@/application/services/web-chat";
 import type { WebChatConfig } from "@/application/services/channel-connections";
 
@@ -23,6 +24,8 @@ export async function saveWebChatAction(raw: z.input<typeof settingsSchema>) {
   const { orgSlug, title, welcomeMessage, primaryColor, position, allowedOrigins } = parsed.data;
   const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
   if (!auth.ok) return { error: auth.error };
+  const locked = await integrationsLockError(getAdminClient(), auth.org.id);
+  if (locked) return { error: locked };
 
   const lines = allowedOrigins.split(/[\s,]+/).filter(Boolean);
   const origins = lines.map(normalizeOrigin);

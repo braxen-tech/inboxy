@@ -16,6 +16,8 @@ import { TelegramConnectForm, WhatsAppConnectForm } from "./channel-connect-form
 import { requireOrgAdmin } from "@/lib/authz-server";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { buildChannelWebhookUrl } from "@/application/use-cases/connect-channel";
+import { hasAgentInstructions, isIntegrationsLocked } from "@/lib/onboarding";
+import { IntegrationsLocked } from "./integrations-locked";
 
 interface ConnectionRow {
   id: string;
@@ -141,6 +143,13 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
   const aiProvider: AiProvider | null = isAiProvider(org.ai_provider) && org.ai_api_key_enc ? org.ai_provider : null;
   const calendar = await getCalendarConnection(getAdminClient(), org.id);
   const isStripeActive = org.stripe_account_status === "active";
+  // No customer should reach an AI that knows nothing: channels unlock once the AI has instructions.
+  const locked =
+    atendimento &&
+    isIntegrationsLocked({
+      hasInstructions: hasAgentInstructions(org),
+      hasActiveChannel: connections.some((c) => c.status === "active"),
+    });
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
@@ -151,8 +160,10 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
         </Typography>
       </Box>
 
+      {locked && <IntegrationsLocked orgSlug={orgSlug} />}
+
       <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", lg: "1fr 1fr 1fr" } }}>
-        {atendimento && (
+        {atendimento && !locked && (
         <>
         <IntegrationCard
           name="WhatsApp"
@@ -246,6 +257,7 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
         </>
         )}
 
+        {!locked && (
         <IntegrationCard
           name="Google Agenda"
           description="Agendamentos pela IA direto na agenda do Google da empresa, com vagas por horário"
@@ -274,6 +286,7 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
             }
           />
         </IntegrationCard>
+        )}
 
         {criador && (
 

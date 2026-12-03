@@ -22,6 +22,9 @@ Os três seguem a mesma porta, `MessagingChannel`. Um canal novo é só um adapt
 
 ### 2. Agente de IA
 - **Instruções e tom** definidos pela empresa (Agente de IA → Instruções).
+- **Primeiros passos**: checklist para o admin (instruções da IA, testar, conectar canal, Google Agenda, equipe).
+  Enquanto faltar um passo obrigatório, o admin entra por essa tela. **Integrações fica travada** até a IA ter
+  instruções (exceto para quem já tem um canal ativo), na tela e nas server actions de conectar canal.
 - **Base de conhecimento:** texto livre e documentos (PDF, DOCX). Os documentos são quebrados em trechos,
   transformados em vetores (Vercel AI Gateway, `openai/text-embedding-3-small`) e consultados pela ferramenta `lookup_knowledge` (RAG).
   *Por quê:* a IA só responde o que está na base e não inventa preço nem política.

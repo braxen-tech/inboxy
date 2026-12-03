@@ -6,6 +6,9 @@ import { isPilotMode } from "@/lib/billing-setup";
 import { getOrgAccess } from "@/lib/authz-server";
 import { isPlatformAdminEmail } from "@/lib/authz";
 import { countUnassignedConversations } from "@/application/services/inbox";
+import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
+import { getOnboardingState } from "@/application/services/onboarding";
+import { pendingRequiredSteps } from "@/lib/onboarding";
 import { SuspendedNotice } from "@/components/dashboard/suspended-notice";
 
 interface LayoutProps {
@@ -29,9 +32,13 @@ export default async function DashboardLayout({ children, params }: LayoutProps)
     );
   }
 
-  const unassignedCount = org.modules.includes("atendimento")
-    ? await countUnassignedConversations(org.id)
-    : 0;
+  const atendimento = org.modules.includes("atendimento");
+  const [unassignedCount, setupPending] = await Promise.all([
+    atendimento ? countUnassignedConversations(org.id) : Promise.resolve(0),
+    atendimento && role === "admin"
+      ? getOnboardingState(getAdminClient(), org.id, org.owner_user_id).then(pendingRequiredSteps)
+      : Promise.resolve(0),
+  ]);
 
   return (
     <>
@@ -52,6 +59,7 @@ export default async function DashboardLayout({ children, params }: LayoutProps)
           billingEnabled={!isPilotMode()}
           modules={org.modules}
           unassignedCount={unassignedCount}
+          setupPending={setupPending}
           isPlatformAdmin={isPlatformAdminEmail(user.email)}
         >
           {children}

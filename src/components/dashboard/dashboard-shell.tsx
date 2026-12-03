@@ -36,6 +36,7 @@ import {
   Wallet,
   X,
   Contact,
+  ListChecks,
 } from "lucide-react";
 import AppBar from "@mui/material/AppBar";
 import Badge from "@mui/material/Badge";
@@ -66,6 +67,8 @@ export interface NavOptions {
   billingEnabled: boolean;
   modules: readonly ("atendimento" | "criador")[];
   unassignedCount: number;
+  /** Required "Primeiros passos" still open (admins). */
+  setupPending: number;
 }
 
 interface DashboardShellProps {
@@ -76,6 +79,7 @@ interface DashboardShellProps {
   billingEnabled?: boolean;
   modules?: readonly ("atendimento" | "criador")[];
   unassignedCount?: number;
+  setupPending?: number;
   /** Braxen staff: shows a shortcut to /admin. */
   isPlatformAdmin?: boolean;
   children: React.ReactNode;
@@ -99,6 +103,12 @@ function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOp
     {
       label: t("attendance"),
       items: [
+        atendimento && isAdmin && {
+          href: "primeiros-passos",
+          label: t("gettingStarted"),
+          icon: ListChecks,
+          badge: nav.setupPending,
+        },
         atendimento && { href: "inbox", label: t("inbox"), icon: MessagesSquare, badge: nav.unassignedCount },
         atendimento && { href: "leads", label: t("leads"), icon: Contact },
         atendimento && isAdmin && { href: "agent", label: t("aiAgent"), icon: Bot },
@@ -561,6 +571,7 @@ export function DashboardShell({
   billingEnabled = true,
   modules = ["atendimento"],
   unassignedCount = 0,
+  setupPending = 0,
   isPlatformAdmin = false,
   children,
 }: DashboardShellProps) {
@@ -569,7 +580,7 @@ export function DashboardShell({
   const mini = useStored(MINI_KEY) === "1";
   const tNav = useTranslations("nav");
   const tDash = useTranslations("dashboard");
-  const nav: NavOptions = { role, isOwner, billingEnabled, modules, unassignedCount };
+  const nav: NavOptions = { role, isOwner, billingEnabled, modules, unassignedCount, setupPending };
   // The Inbox is a two-pane workspace: let it use the full width.
   const fullWidth = isPathActive(pathname, `/${orgSlug}/inbox`);
 

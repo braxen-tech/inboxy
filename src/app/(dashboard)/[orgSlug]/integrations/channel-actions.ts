@@ -10,17 +10,25 @@ import {
   disconnectChannel,
 } from "@/application/use-cases/connect-channel";
 import { getOwnedOrg } from "@/lib/get-owned-org";
+import { integrationsLockError } from "@/application/services/onboarding";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
 type ActionError = { error: string };
 
-async function authorize(orgSlug: string): Promise<{ orgId: string; secretStore: AesSecretStore } | ActionError> {
+async function authorize(
+  orgSlug: string,
+  opts: { connecting?: boolean } = {},
+): Promise<{ orgId: string; secretStore: AesSecretStore } | ActionError> {
   const supabase = await getServerClientFromCookies();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Não autenticado." };
 
   const org = await getOwnedOrg(orgSlug, user.id);
   if (!org) return { error: "Organização não encontrada ou sem permissão." };
+  if (opts.connecting) {
+    const locked = await integrationsLockError(getAdminClient(), org.id);
+    if (locked) return { error: locked };
+  }
 
   const key = process.env.ENCRYPTION_KEY?.trim() ?? "";
   if (!isValidEncryptionKeyHex(key)) return { error: "ENCRYPTION_KEY inválida no servidor." };
@@ -41,7 +49,7 @@ export async function connectWhatsAppAction(raw: z.infer<typeof whatsappSchema>)
   const parsed = whatsappSchema.safeParse(raw);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
 
-  const auth = await authorize(parsed.data.orgSlug);
+  const auth = await authorize(parsed.data.orgSlug, { connecting: true });
   if ("error" in auth) return auth;
 
   const result = await connectWhatsAppCloud(getAdminClient(), auth.secretStore, {
@@ -67,7 +75,7 @@ export async function connectTelegramAction(raw: z.infer<typeof telegramSchema>)
   const parsed = telegramSchema.safeParse(raw);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
 
-  const auth = await authorize(parsed.data.orgSlug);
+  const auth = await authorize(parsed.data.orgSlug, { connecting: true });
   if ("error" in auth) return auth;
 
   const result = await connectTelegram(getAdminClient(), auth.secretStore, {
