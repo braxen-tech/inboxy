@@ -18,7 +18,7 @@ Key configurations:
 - `retries: 2` — automatic retry on transient failures.
 - `onFailure` → inserts into `webhook_failures` table (DLQ) for manual replay.
 
-Outras funções no mesmo Inngest: `ingest-kb-document`, `followup-dispatch` (cron a cada 15 min) e `classify-lead` (debounce de 30 min por conversa).
+Outras funções no mesmo Inngest: `ingest-kb-document`, `followup-dispatch` (cron a cada 15 min; hoje são workflows por evento, ver ADR-008) e `classify-lead` (debounce de 30 min por conversa).
 
 ## Consequences
 - Webhook always responds in <1s.

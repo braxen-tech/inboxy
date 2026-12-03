@@ -199,6 +199,15 @@ Vercel Cron (`vercel.json`, daily 09:00 UTC) calls `/api/cron/workflows` with `C
 
 Local dev: `npm run dev` runs workflows in-process (local world). Inspect runs with `npx workflow web`.
 
+### Follow-ups (operação)
+Regras completas: README → "Follow-up automático". Resumo do que olhar:
+- **Tabela `scheduled_followups`:** `type` (`silent_nudge` | `manual`), `status` (`pending` → `sent` | `cancelled` | `failed`),
+  `scheduled_at`, `metadata.reason` (motivo dado pela IA).
+- **Workflows:** `silenceFollowupWorkflow` (token `followup-silence:<conversationId>`) e `manualFollowupWorkflow`
+  (token `followup-manual:<followupId>`). Um run por conversa/follow-up; um segundo início só acorda o que já existe.
+- **Logs de envio pulado** (`send-followup-message`): `conversation locked`, `quota exceeded`, `outside 24h window`.
+- **Varredura manual:** `curl -H "Authorization: Bearer $CRON_SECRET" https://inboxy.braxentech.com/api/cron/workflows`.
+
 ### Workflows dashboard
 - Vercel → project → Observability → Workflows: runs, steps, retries and failures
 - Failed messages go to `webhook_failures` table for manual replay
@@ -221,6 +230,15 @@ Local dev: `npm run dev` runs workflows in-process (local world). Inspect runs w
 - **Events/exceptions:** filter by property `deployment_environment`
 
 ## Troubleshooting
+
+### Follow-up não saiu
+1. A empresa está com o follow-up ligado (Agente de IA → Comportamento)? Assinatura ativa e cota do mês disponível?
+2. A conversa ainda está com a IA (`conversations.status = pending`)? Se um humano assumiu, respondeu ou fechou, os
+   pendentes foram cancelados — esperado.
+3. Passou de 24h desde a última mensagem do cliente? Então não sai mais (janela do WhatsApp).
+4. Silêncio: o cliente respondeu depois da IA, ou a conversa já recebeu um follow-up automático? Então não sai — esperado.
+5. Vercel → Workflows: o `silenceFollowupWorkflow`/`manualFollowupWorkflow` da conversa existe e está dormindo até o horário certo?
+6. Ainda assim nada: rode a varredura manual (acima) e veja os logs `Follow-up skipped` / `Follow-up sweep completed`.
 
 ### Bot not responding
 1. Check `/api/health` — is Supabase reachable?

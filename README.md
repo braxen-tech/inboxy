@@ -74,7 +74,42 @@ regras (`calendar_connections`) e um registro dos agendamentos que fez (`appoint
 - *Por quê:* é a base das campanhas por e-mail (próxima etapa, em [`docs/plans/leads-e-campanhas.md`](docs/plans/leads-e-campanhas.md)).
 
 ### 7. Follow-up automático
-Disparado por evento: depois de cada resposta da IA, um workflow da conversa (`silenceFollowupWorkflow`) espera o silêncio do cliente e manda o follow-up no minuto certo; o que a IA agenda ("me chama amanhã às 10h") vira um `manualFollowupWorkflow` que dorme até o horário. Só dentro da janela de 24h do WhatsApp. Um cron diário varre o que tiver escapado.
+Retoma conversas paradas com uma mensagem escrita pela IA. Configuração em **Agente de IA → Comportamento**
+(`organizations.followup_enabled` e `followup_idle_minutes`). Tudo é disparado por evento (Vercel Workflow), sem
+verificação periódica.
+
+**Dois tipos:**
+
+| | Follow-up por silêncio (`silent_nudge`) | Follow-up agendado pela IA (`manual`) |
+|---|---|---|
+| Quando nasce | Depois de cada resposta da IA | Quando a IA chama `schedule_followup` ("me chama amanhã às 10h") |
+| Quando sai | `última mensagem do cliente + tempo de espera` | No horário pedido (`scheduled_at`) |
+| Tempo | O tempo de espera da empresa: 30, 40, 50 min ou 1 a 12 h (padrão 1 h) | `delay_minutes` (mesmos valores) ou um horário exato |
+| Quantos | **No máximo 1 por conversa** | 1 pendente por conversa: agendar de novo **move** o existente |
+| Disponível | Com o follow-up ligado | A ferramenta `schedule_followup` só é dada à IA com o follow-up ligado |
+| Workflow | `silenceFollowupWorkflow` | `manualFollowupWorkflow` |
+
+**Regras conferidas na hora do envio** (se alguma falhar, nada é enviado):
+1. A empresa está com o follow-up ligado, não está suspensa nem removida, e a assinatura está ativa.
+2. A cota mensal de mensagens do plano não acabou.
+3. A conversa está com a IA (fila do bot). Se um humano assumiu, respondeu ou fechou a conversa, os follow-ups
+   pendentes são cancelados (`cancelPendingFollowups`).
+4. Está dentro da **janela de 24h** desde a última mensagem do cliente (regra do WhatsApp; vale para todos os canais).
+   A IA não consegue agendar para depois dessa janela.
+5. Só para o de silêncio: a última mensagem da conversa é nossa (o cliente não respondeu) e a conversa ainda não
+   recebeu follow-up automático.
+6. Nenhuma outra resposta da IA está em andamento na conversa (trava por conversa).
+
+**Como o tempo é contado:** cada nova resposta da IA acorda o workflow da conversa, que recalcula o horário a partir da
+última mensagem do cliente. Se o cliente responder antes, o follow-up simplesmente não sai. Se a IA mudar o horário de
+um follow-up agendado, o workflow acorda e passa a esperar o novo horário.
+
+**Rede de segurança:** um Vercel Cron diário (`/api/cron/workflows`, 09:00 UTC) varre as mesmas regras e envia o que
+tiver escapado, por exemplo um workflow perdido durante um deploy.
+
+A mensagem é gerada pela IA com o histórico da conversa (e o motivo, no agendado), conta como mensagem enviada no uso
+do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `cancelled` ou `failed`). Regras no código:
+`src/application/use-cases/dispatch-followups.ts` e `send-followup-message.ts`.
 
 ### 8. Empresas, equipe e acesso
 - **Acesso por convite** (sem cadastro aberto), com papéis *admin* e *agente*.
