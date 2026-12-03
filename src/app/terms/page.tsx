@@ -12,7 +12,7 @@ export default function TermsPage() {
     <LegalPage title="Termos de Uso" updatedAt="3 de dezembro de 2026">
       <p>
         Estes termos regem o uso do Inboxy, serviço da Braxen Tech. Ao criar uma conta ou usar o serviço, você concorda
-        com eles e com a <Link className="underline" href="/privacidade">Política de Privacidade</Link>.
+        com eles e com a <Link className="underline" href="/privacy">Política de Privacidade</Link>.
       </p>
 
       <h2>O serviço</h2>
