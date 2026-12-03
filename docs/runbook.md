@@ -194,8 +194,8 @@ Inbound messages and KB uploads go through `EventBus` → `WorkflowEventBus` (`s
 2. One run at a time per conversation (`conversations.agent_lock_until`, waits up to ~5 min), agent step with 2 retries
 3. Failures after retries land in `webhook_failures` (DLQ)
 
-Workflows: `processMessageWorkflow`, `ingestKbDocumentWorkflow`, `classifyLeadWorkflow` (debounce of 30 min per conversation via a hook, max 6h) and `followupTickerWorkflow` (singleton loop: dispatch follow-ups, sleep 15 min).
-Vercel Cron (`vercel.json`, daily 09:00 UTC) calls `/api/cron/workflows` with `CRON_SECRET` to make sure the follow-up loop is running. To start it right away after a deploy: `curl -H "Authorization: Bearer $CRON_SECRET" https://inboxy.braxentech.com/api/cron/workflows`.
+Workflows: `processMessageWorkflow`, `ingestKbDocumentWorkflow`, `classifyLeadWorkflow` (debounce of 30 min per conversation via a hook, max 6h), `silenceFollowupWorkflow` (started/woken after each AI reply; sleeps until `last_inbound_at + followup_idle_minutes`, re-checks the rules, sends one automatic nudge) and `manualFollowupWorkflow` (follow-ups scheduled by the AI; sleeps until `scheduled_at`, woken when the AI moves it). Rules live in `src/application/use-cases/dispatch-followups.ts`.
+Vercel Cron (`vercel.json`, daily 09:00 UTC) calls `/api/cron/workflows` with `CRON_SECRET`: a safety-net sweep that sends any follow-up the workflows missed (e.g. a run lost during a deploy). Run it by hand: `curl -H "Authorization: Bearer $CRON_SECRET" https://inboxy.braxentech.com/api/cron/workflows`.
 
 Local dev: `npm run dev` runs workflows in-process (local world). Inspect runs with `npx workflow web`.
 

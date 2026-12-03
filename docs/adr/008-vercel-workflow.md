@@ -13,8 +13,10 @@ Vercel Workflow tem passos duráveis, `sleep` sem limite, hooks e tokens de iní
   `RetryableError`); o Workflow não tem limite de concorrência por chave.
 - **Mensagem duplicada:** token de início `message.received:<id>` guardado por 1 dia (`HookConflictError` = ignorar).
 - **Debounce de leads:** um run por conversa espera 30 min de silêncio num hook; cada mensagem nova faz `resumeHook`.
-- **Follow-up:** um run singleton em loop (despacha, dorme 15 min, passa a vez para um run novo a cada 2000 ciclos).
-  O plano Hobby só permite cron diário, então o Vercel Cron diário apenas garante que o loop está vivo.
+- **Follow-up por evento, sem polling:** após cada resposta da IA, um run por conversa dorme até o cliente completar
+  `followup_idle_minutes` de silêncio e manda o follow-up automático (cada resposta nova acorda o run, que recalcula).
+  Follow-ups agendados pela IA viram um run que dorme até `scheduled_at`. O Vercel Cron diário só faz uma varredura de
+  segurança (no Hobby o cron é diário).
 
 ## Consequências
 - Sem chaves nem painel externo; runs ficam em Vercel → Observability → Workflows.

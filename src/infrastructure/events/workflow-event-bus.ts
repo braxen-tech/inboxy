@@ -3,7 +3,6 @@ import { HookConflictError } from "workflow/errors";
 import type { DomainEvent, EventBus } from "@/domain/ports";
 import { processMessageWorkflow } from "@/workflows/process-message";
 import { ingestKbDocumentWorkflow } from "@/workflows/ingest-kb-document";
-import { ensureFollowupTicker } from "@/workflows/start";
 
 /** Same message or document twice (webhook retries) → one run: the token stays claimed for a day. */
 function once(token: string) {
@@ -38,7 +37,6 @@ export class WorkflowEventBus implements EventBus {
             once(`message.received:${event.payload.messageId}`),
           ),
         );
-        await ensureFollowupTicker();
         return;
       case "kb.document.uploaded":
         // Re-processing a document is a new upload, so this token is only held while the run is active.

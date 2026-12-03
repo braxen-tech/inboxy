@@ -4,7 +4,7 @@ import { tryLockAgentRun, unlockAgentRun } from "@/application/services/agent-ru
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { captureServerException } from "@/lib/posthog-server";
 import { flushPostHogTelemetry } from "@/lib/posthog-telemetry";
-import { requestLeadClassification } from "./start";
+import { requestLeadClassification, scheduleSilenceFollowup } from "./start";
 
 export interface ProcessMessageInput {
   orgId: string;
@@ -26,7 +26,7 @@ export async function processMessageWorkflow(input: ProcessMessageInput) {
   } finally {
     await unlockConversationStep(input.conversationId);
   }
-  await classifyLeadLaterStep(input.orgId, input.conversationId);
+  await afterReplyStep(input.orgId, input.conversationId);
   return { ok: true };
 }
 
@@ -58,7 +58,8 @@ async function recordFailureStep(input: ProcessMessageInput, message: string) {
   await flushPostHogTelemetry();
 }
 
-async function classifyLeadLaterStep(orgId: string, conversationId: string) {
+async function afterReplyStep(orgId: string, conversationId: string) {
   "use step";
   await requestLeadClassification(orgId, conversationId);
+  await scheduleSilenceFollowup(orgId, conversationId);
 }

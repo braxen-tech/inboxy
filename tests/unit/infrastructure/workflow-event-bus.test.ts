@@ -13,7 +13,6 @@ vi.mock("workflow/api", () => ({
 }));
 vi.mock("@/workflows/process-message", () => ({ processMessageWorkflow: { name: "process" } }));
 vi.mock("@/workflows/ingest-kb-document", () => ({ ingestKbDocumentWorkflow: { name: "ingest" } }));
-vi.mock("@/workflows/start", () => ({ ensureFollowupTicker: async () => {} }));
 
 import { WorkflowEventBus } from "@/infrastructure/events/workflow-event-bus";
 

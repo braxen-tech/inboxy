@@ -4,6 +4,7 @@ import type { AgentTool, ToolContext, ToolError } from "@/domain/ports";
 import type { Result } from "@/domain/errors";
 import { Ok, Err } from "@/domain/errors";
 import { isAllowedFollowupIdleMinutes } from "@/lib/followup-idle-options";
+import { scheduleManualFollowup } from "@/workflows/start";
 
 const inputSchema = z
   .object({
@@ -103,22 +104,28 @@ export class ScheduleFollowupTool implements AgentTool {
           updated_at: new Date().toISOString(),
         })
         .eq("id", existing.id);
+      await scheduleManualFollowup(existing.id);
     } else {
-      const { error } = await this.db.from("scheduled_followups").insert({
-        organization_id: String(ctx.orgId),
-        conversation_id: ctx.conversationId,
-        type: "manual",
-        scheduled_at: scheduledAt.toISOString(),
-        status: "pending",
-        metadata: { reason: parsed.data.reason },
-      });
+      const { data: created, error } = await this.db
+        .from("scheduled_followups")
+        .insert({
+          organization_id: String(ctx.orgId),
+          conversation_id: ctx.conversationId,
+          type: "manual",
+          scheduled_at: scheduledAt.toISOString(),
+          status: "pending",
+          metadata: { reason: parsed.data.reason },
+        })
+        .select("id")
+        .single();
 
-      if (error) {
+      if (error || !created) {
         return Err({
           code: "EXECUTION_FAILED",
           message: "Não foi possível agendar o follow-up agora.",
         });
       }
+      await scheduleManualFollowup(created.id);
     }
 
     const formatted = scheduledAt.toLocaleString("pt-BR", {

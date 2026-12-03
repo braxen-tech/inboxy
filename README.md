@@ -74,7 +74,7 @@ regras (`calendar_connections`) e um registro dos agendamentos que fez (`appoint
 - *Por quê:* é a base das campanhas por e-mail (próxima etapa, em [`docs/plans/leads-e-campanhas.md`](docs/plans/leads-e-campanhas.md)).
 
 ### 7. Follow-up automático
-Um workflow em loop (`followupTickerWorkflow`) roda a cada 15 min; o Vercel Cron diário garante que ele esteja ativo. Ele retoma conversas paradas com uma mensagem gerada pela IA, dentro da janela de 24h do WhatsApp.
+Disparado por evento: depois de cada resposta da IA, um workflow da conversa (`silenceFollowupWorkflow`) espera o silêncio do cliente e manda o follow-up no minuto certo; o que a IA agenda ("me chama amanhã às 10h") vira um `manualFollowupWorkflow` que dorme até o horário. Só dentro da janela de 24h do WhatsApp. Um cron diário varre o que tiver escapado.
 
 ### 8. Empresas, equipe e acesso
 - **Acesso por convite** (sem cadastro aberto), com papéis *admin* e *agente*.
@@ -96,7 +96,7 @@ Um workflow em loop (`followupTickerWorkflow`) roda a cada 15 min; o Vercel Cron
 - **Portas e adaptadores** (`src/domain/ports` → `src/infrastructure/adapters`): canal, IA, calendário, pagamentos,
   embeddings e segredos. Trocar fornecedor = trocar adaptador ([ADR-001](docs/adr/001-ports-and-adapters.md)).
 - **Vercel Workflow** para tudo que é assíncrono ([ADR-008](docs/adr/008-vercel-workflow.md)): `processMessageWorkflow`,
-  `ingestKbDocumentWorkflow`, `followupTickerWorkflow` e `classifyLeadWorkflow` (`src/workflows/`).
+  `ingestKbDocumentWorkflow`, `silenceFollowupWorkflow`, `manualFollowupWorkflow` e `classifyLeadWorkflow` (`src/workflows/`).
 - **Segredos de terceiros** (tokens da Meta, Google Agenda, Asaas, chave de IA da empresa) ficam criptografados com AES-GCM
   (`ENCRYPTION_KEY`) e nunca voltam para o navegador.
 
@@ -167,7 +167,7 @@ Por funcionalidade:
 ### Checklist depois de cada deploy
 1. Migrações novas aplicadas no Supabase de produção **antes** do push.
 2. `GET /api/health` devolve `healthy`.
-3. Vercel → Workflows: `followupTickerWorkflow` rodando (se não, chame `/api/cron/workflows` com o `CRON_SECRET`).
+3. Vercel → Workflows: depois da mensagem de teste, aparecem `processMessageWorkflow` e `silenceFollowupWorkflow`.
 4. Mandar uma mensagem de teste (Telegram ou chat do site) e ver a resposta da IA e a conversa no Inbox.
 
 ---

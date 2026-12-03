@@ -1,7 +1,12 @@
 import { resumeHook, start } from "workflow/api";
 import { logger } from "@/lib/logger";
 import { classifyLeadWorkflow, leadHookToken } from "./classify-lead";
-import { followupTickerWorkflow } from "./followup-ticker";
+import {
+  manualFollowupHookToken,
+  manualFollowupWorkflow,
+  silenceFollowupWorkflow,
+  silenceHookToken,
+} from "./followups";
 
 /** Fire-and-forget: lead tracking must never fail message processing. */
 export async function requestLeadClassification(orgId: string, conversationId: string): Promise<void> {
@@ -23,24 +28,30 @@ export async function requestLeadClassification(orgId: string, conversationId: s
   }
 }
 
-/** Starts the follow-up loop; a second run exits at once (it owns a singleton hook). */
-export async function startFollowupTicker(): Promise<void> {
-  await start(followupTickerWorkflow, []);
+/** Starts a workflow, or wakes the one already waiting on `token` so it re-checks its rules. */
+async function startOrWake(token: string, begin: () => Promise<unknown>, ctx: Record<string, unknown>): Promise<void> {
+  try {
+    await resumeHook(token, { at: Date.now() });
+    return;
+  } catch {
+    // nothing waiting yet
+  }
+  try {
+    await begin();
+  } catch (err) {
+    logger.warn("Could not start follow-up workflow", { ...ctx, error: err instanceof Error ? err.message : String(err) });
+  }
 }
 
-let lastTickerCheck = 0;
-const TICKER_CHECK_EVERY_MS = 60 * 60 * 1000;
+/** After every AI reply: (re)start the conversation's silence timer for the automatic nudge. */
+export async function scheduleSilenceFollowup(orgId: string, conversationId: string): Promise<void> {
+  await startOrWake(silenceHookToken(conversationId), () => start(silenceFollowupWorkflow, [orgId, conversationId]), {
+    orgId,
+    conversationId,
+  });
+}
 
-/**
- * Self-healing: at most once an hour per server instance, make sure the follow-up loop runs
- * (covers a missing CRON_SECRET or a stopped run between daily crons). Never throws.
- */
-export async function ensureFollowupTicker(now = Date.now()): Promise<void> {
-  if (now - lastTickerCheck < TICKER_CHECK_EVERY_MS) return;
-  lastTickerCheck = now;
-  try {
-    await startFollowupTicker();
-  } catch (err) {
-    logger.warn("Could not ensure follow-up ticker", { error: err instanceof Error ? err.message : String(err) });
-  }
+/** When the AI schedules (or moves) a follow-up. */
+export async function scheduleManualFollowup(followupId: string): Promise<void> {
+  await startOrWake(manualFollowupHookToken(followupId), () => start(manualFollowupWorkflow, [followupId]), { followupId });
 }
