@@ -195,9 +195,6 @@ export function KbDocuments({
 
   return (
     <Stack spacing={2}>
-      <Typography variant="body2" color="text.secondary">
-        Formatos aceitos: PDF, DOCX, TXT, MD ou CSV.
-      </Typography>
 
       <Box
         onDragOver={(e) => e.preventDefault()}

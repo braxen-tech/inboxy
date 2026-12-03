@@ -346,6 +346,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                       value={s.name}
                       onChange={(e) => updateService(s.key, { name: e.target.value })}
                       inputRef={index === form.services.length - 1 ? lastServiceRef : undefined}
+                      slotProps={{ inputLabel: { shrink: true } }}
                       sx={{ flex: 2 }}
                     />
                     <TextField
@@ -357,8 +358,9 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                       slotProps={{
                         input: { startAdornment: <InputAdornment position="start">R$</InputAdornment> },
                         htmlInput: { inputMode: "decimal" },
+                        inputLabel: { shrink: true },
                       }}
-                      sx={{ flex: 1.2 }}
+                      sx={{ flex: 1.2, minWidth: 120 }}
                     />
                     <TextField
                       size="small"
@@ -369,8 +371,9 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                       slotProps={{
                         input: { endAdornment: <InputAdornment position="end">min</InputAdornment> },
                         htmlInput: { inputMode: "numeric" },
+                        inputLabel: { shrink: true },
                       }}
-                      sx={{ flex: 1 }}
+                      sx={{ flex: 1, minWidth: 110 }}
                     />
                     <TextField
                       size="small"
@@ -378,6 +381,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                       placeholder="Inclui secagem"
                       value={s.description}
                       onChange={(e) => updateService(s.key, { description: e.target.value })}
+                      slotProps={{ inputLabel: { shrink: true } }}
                       sx={{ flex: 2 }}
                     />
                     <IconButton aria-label={`Remover ${s.name || "serviço"}`} onClick={() => removeService(s.key)} sx={{ alignSelf: { xs: "flex-end", sm: "center" } }}>
