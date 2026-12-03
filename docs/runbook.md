@@ -87,7 +87,7 @@ O histórico enviado ao modelo é limitado por tamanho (`src/application/service
 3. *Google Auth Platform → Clientes* (cliente "Aplicativo da Web" do login): em **URIs de redirecionamento**, adicione
    `https://inboxy.braxentech.com/api/integrations/google-calendar/callback` (e `http://localhost:3000/...` para dev).
 4. Vercel: `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` (os mesmos do provider Google no Supabase).
-5. *Branding*: página inicial, `/privacidade` e `/termos`; domínio `braxentech.com` verificado.
+5. *Branding*: página inicial, `/privacy` e `/terms`; domínio `braxentech.com` verificado.
 6. *Público*: em **Teste**, o acesso expira em 7 dias e só vale para usuários de teste. Em **Produção** sem verificação
    funciona com aviso de "app não verificado" (até 100 usuários). Para tirar o aviso, envie para verificação
    (escopo sensível: vídeo de demonstração + justificativa).
