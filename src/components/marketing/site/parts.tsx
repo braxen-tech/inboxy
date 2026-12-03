@@ -322,7 +322,7 @@ export function Footer({ id, title, text, primary, secondary }: { id: string; ti
         <div><h5 className="label">Criadores</h5><Link href="/criadores#recursos">Loja</Link><Link href="/criadores#recursos">Cursos</Link><Link href="/criadores#precos">Preços</Link></div>
         <div><h5 className="label">Inboxy</h5><span style={{ color: "#a3a09a", lineHeight: "30px", fontSize: 15 }}>Um produto Braxen Tech</span></div>
       </div>
-      <div className="legal"><span>© {new Date().getFullYear()} Inboxy · Braxen Tech</span><span>Atendimento, vendas e agenda em um só lugar.</span></div>
+      <div className="legal"><span>© {new Date().getFullYear()} Inboxy · Braxen Tech</span><span><Link href="/privacidade">Privacidade</Link> · <Link href="/termos">Termos de uso</Link></span></div>
       <div className="mega" aria-hidden="true" id="mega">Inboxy</div>
     </footer>
   );

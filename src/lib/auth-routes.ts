@@ -34,10 +34,12 @@ export const AUTH_RESERVED_SLUGS = new Set([
   "invite",
   "sem-empresa",
   "widget",
+  "privacidade",
+  "termos",
 ]);
 
 /** Public marketing pages (exact match, so org slugs like `/criadores-x` stay protected). */
-export const MARKETING_PUBLIC_PATHS = new Set(["/criadores"]);
+export const MARKETING_PUBLIC_PATHS = new Set(["/criadores", "/privacidade", "/termos"]);
 
 export function isAuthPublicPath(pathname: string): boolean {
   if (MARKETING_PUBLIC_PATHS.has(pathname)) return true;
