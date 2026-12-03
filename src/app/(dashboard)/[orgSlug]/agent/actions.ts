@@ -12,18 +12,32 @@ import { compileKnowledgeProfile, normalizeKnowledgeProfile } from "@/lib/knowle
 const MAX_KB_CHARS = 200_000;
 const MAX_PROMPT_CHARS = 20_000;
 const MAX_PAYMENT_RULES_CHARS = 4_000;
+const MAX_SERVICES = 100;
+
+const ServiceInput = z.object({
+  id: z.uuid().optional(),
+  name: z.string().trim().min(1, "Dê um nome a cada serviço.").max(120, "Nome de serviço longo demais."),
+  priceCents: z.number().int().min(100, "O preço mínimo de um serviço é R$ 1,00.").max(10_000_000),
+  durationMinutes: z.number().int().min(5, "A duração mínima é 5 minutos.").max(720, "A duração máxima é 12 horas.").nullable(),
+  description: z.string().trim().max(500),
+});
 
 const InstructionsInput = z.object({
-  systemPrompt: z.string().max(MAX_PROMPT_CHARS, "As instruções de atendimento estão longas demais."),
+  systemPrompt: z.string().max(MAX_PROMPT_CHARS, "O texto de \"Como a IA atende\" está longo demais."),
   knowledge: z.record(z.string(), z.string()),
+  services: z.array(ServiceInput).max(MAX_SERVICES, `No máximo ${MAX_SERVICES} serviços.`),
   paymentRules: z.string().max(MAX_PAYMENT_RULES_CHARS, "As regras de cobrança estão longas demais."),
   followupEnabled: z.boolean(),
   followupIdleMinutes: z.number().int(),
 });
 
 export type AgentInstructionsInput = z.infer<typeof InstructionsInput>;
+export type AgentServiceInput = z.infer<typeof ServiceInput>;
 
-/** Saves everything on the "Instruções" tab in one go: how to answer, business info, payment rules, follow-up. */
+/**
+ * Saves the whole "Instruções" tab in one go: business info, the services table, how the AI answers,
+ * payment rules and follow-up. The services table is also written into the text the AI reads.
+ */
 export async function saveAgentInstructions(orgId: string, orgSlug: string, input: AgentInstructionsInput) {
   scheduleTelemetryFlush();
   // Server actions are public endpoints: always check the caller administers this org.
@@ -33,14 +47,47 @@ export async function saveAgentInstructions(orgId: string, orgSlug: string, inpu
   const parsed = InstructionsInput.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   const v = parsed.data;
+  const db = getAdminClient();
 
   const profile = normalizeKnowledgeProfile(v.knowledge);
-  const knowledgeBase = sanitizeKnowledgeBase(compileKnowledgeProfile(profile));
+  const knowledgeBase = sanitizeKnowledgeBase(compileKnowledgeProfile(profile, v.services));
   if (knowledgeBase.length > MAX_KB_CHARS) {
-    return { error: `As informações do negócio passaram do limite de ${MAX_KB_CHARS.toLocaleString("pt-BR")} caracteres.` };
+    return { error: `As informações passaram do limite de ${MAX_KB_CHARS.toLocaleString("pt-BR")} caracteres.` };
   }
 
-  const { error } = await getAdminClient()
+  // Services: update the ones kept, add the new ones, retire the removed ones (soft delete keeps old orders intact).
+  const { data: existing, error: listError } = await db
+    .from("services")
+    .select("id")
+    .eq("organization_id", orgId)
+    .eq("active", true);
+  if (listError) return { error: "Não foi possível salvar os serviços. Tente de novo." };
+  const existingIds = new Set((existing ?? []).map((r) => r.id as string));
+  const keptIds = new Set<string>();
+
+  for (const [index, s] of v.services.entries()) {
+    const row = {
+      name: s.name,
+      price_cents: s.priceCents,
+      duration_minutes: s.durationMinutes,
+      description: s.description || null,
+      sort: index,
+      active: true,
+    };
+    const { error } =
+      s.id && existingIds.has(s.id)
+        ? await db.from("services").update(row).eq("id", s.id).eq("organization_id", orgId)
+        : await db.from("services").insert({ ...row, organization_id: orgId });
+    if (error) return { error: `Não foi possível salvar o serviço "${s.name}".` };
+    if (s.id) keptIds.add(s.id);
+  }
+  const removed = [...existingIds].filter((id) => !keptIds.has(id));
+  if (removed.length) {
+    const { error } = await db.from("services").update({ active: false }).in("id", removed).eq("organization_id", orgId);
+    if (error) return { error: "Não foi possível remover os serviços apagados." };
+  }
+
+  const { error } = await db
     .from("organizations")
     .update({
       system_prompt: v.systemPrompt,

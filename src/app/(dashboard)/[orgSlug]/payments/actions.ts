@@ -59,48 +59,6 @@ export async function disconnectPaymentsAction(orgSlug: string, connectionId: st
   return { success: true };
 }
 
-// --- Tabela de serviços e regras (admin) ---
-
-const serviceSchema = z.object({
-  orgSlug: z.string().min(1),
-  id: z.uuid().optional(),
-  name: z.string().trim().min(1, "Informe o nome.").max(120),
-  description: z.string().trim().max(500).optional(),
-  priceCents: z.number().int().min(100, "Preço mínimo R$ 1,00.").max(10_000_000),
-  durationMinutes: z.number().int().min(5, "Duração mínima: 5 minutos.").max(720).nullable().optional(),
-  active: z.boolean().default(true),
-});
-
-export async function saveServiceAction(raw: z.input<typeof serviceSchema>) {
-  const parsed = serviceSchema.safeParse(raw);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
-  const { orgSlug, id, name, description, priceCents, durationMinutes, active } = parsed.data;
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
-  if (!auth.ok) return { error: auth.error };
-  const db = getAdminClient();
-  const row = { name, description: description || null, price_cents: priceCents, duration_minutes: durationMinutes ?? null, active };
-  const { error } = id
-    ? await db.from("services").update(row).eq("id", id).eq("organization_id", auth.org.id)
-    : await db.from("services").insert({ ...row, organization_id: auth.org.id });
-  if (error) return { error: "Não foi possível salvar o serviço." };
-  revalidatePath(`/${orgSlug}/agent`);
-  return { success: true };
-}
-
-export async function deleteServiceAction(orgSlug: string, id: string) {
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
-  if (!auth.ok) return { error: auth.error };
-  // Soft-delete: past orders keep their snapshot, and the AI stops offering it.
-  const { error } = await getAdminClient()
-    .from("services")
-    .update({ active: false })
-    .eq("id", id)
-    .eq("organization_id", auth.org.id);
-  if (error) return { error: "Não foi possível remover." };
-  revalidatePath(`/${orgSlug}/agent`);
-  return { success: true };
-}
-
 // --- Cobrar pelo Inbox (qualquer membro com acesso à conversa) ---
 
 async function requireConversation(orgSlug: string, conversationId: string) {

@@ -74,7 +74,7 @@ regras (`calendar_connections`) e um registro dos agendamentos que fez (`appoint
 - *Por quê:* é a base das campanhas por e-mail (próxima etapa, em [`docs/plans/leads-e-campanhas.md`](docs/plans/leads-e-campanhas.md)).
 
 ### 7. Follow-up automático
-Retoma conversas paradas com uma mensagem escrita pela IA. Configuração em **Agente de IA → Instruções** (passo 7)
+Retoma conversas paradas com uma mensagem escrita pela IA. Configuração em **Agente de IA → Instruções → Como a IA atende**
 (`organizations.followup_enabled` e `followup_idle_minutes`). Tudo é disparado por evento (Vercel Workflow), sem
 verificação periódica.
 

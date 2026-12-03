@@ -1,23 +1,30 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import NextLink from "next/link";
 import posthog from "posthog-js";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Divider from "@mui/material/Divider";
 import FormControlLabel from "@mui/material/FormControlLabel";
+import IconButton from "@mui/material/IconButton";
+import InputAdornment from "@mui/material/InputAdornment";
+import Link from "@mui/material/Link";
 import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
+import Snackbar from "@mui/material/Snackbar";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import { CircleCheck, Circle, FileText, MessageCircle, Plus, Store, Tag, Trash2, type LucideIcon } from "lucide-react";
 import { KNOWLEDGE_FIELDS, type KnowledgeFieldKey, type KnowledgeProfile } from "@/lib/knowledge-profile";
 import { FOLLOWUP_IDLE_OPTIONS, normalizeFollowupIdleMinutes } from "@/lib/followup-idle-options";
-import { saveAgentInstructions, type AgentInstructionsInput } from "./actions";
+import { saveAgentInstructions, type AgentServiceInput } from "./actions";
 
 const PROMPT_PLACEHOLDER = `Ex.:
-- Fale de forma simpática e direta, como a recepção da clínica.
+- Fale de forma simpática e direta, como a recepção da loja.
 - Nunca dê diagnóstico; ofereça marcar uma avaliação.
 - Passe para a Ana quando o assunto for financeiro.
 - Passe para uma pessoa se o cliente falar em cancelamento.`;
@@ -32,58 +39,138 @@ const FIELD = Object.fromEntries(KNOWLEDGE_FIELDS.map((f) => [f.key, f])) as Rec
   (typeof KNOWLEDGE_FIELDS)[number]
 >;
 
+export interface InitialService {
+  id: string;
+  name: string;
+  price_cents: number;
+  duration_minutes: number | null;
+  description: string | null;
+}
+
+interface ServiceDraft {
+  key: string;
+  id?: string;
+  name: string;
+  price: string;
+  duration: string;
+  description: string;
+}
+
+interface FormState {
+  systemPrompt: string;
+  knowledge: Record<string, string>;
+  services: ServiceDraft[];
+  paymentRules: string;
+  followupEnabled: boolean;
+  followupIdleMinutes: number;
+}
+
 interface Props {
   orgId: string;
   orgSlug: string;
+  paymentsActive: boolean;
   initial: {
     systemPrompt: string;
     knowledge: KnowledgeProfile;
+    services: InitialService[];
     paymentRules: string;
     followupEnabled: boolean;
     followupIdleMinutes: number;
   };
-  /** Rendered inside "Pagamentos" (saves on its own: it is a list). */
-  servicesSlot: React.ReactNode;
-  /** Rendered inside "Documentos" (uploads save on their own). */
+  /** File uploads save on their own; rendered inside "Mais informações". */
   documentsSlot: React.ReactNode;
 }
 
-function toState(initial: Props["initial"]): AgentInstructionsInput {
+const SECTIONS = [
+  { id: "negocio", title: "Seu negócio", icon: Store },
+  { id: "servicos", title: "Serviços e preços", icon: Tag },
+  { id: "atendimento", title: "Como a IA atende", icon: MessageCircle },
+  { id: "mais", title: "Mais informações", icon: FileText },
+] as const satisfies readonly { id: string; title: string; icon: LucideIcon }[];
+
+type SectionId = (typeof SECTIONS)[number]["id"];
+
+let draftCounter = 0;
+const newKey = () => `new-${++draftCounter}`;
+
+function centsToInput(cents: number): string {
+  return (cents / 100).toFixed(2).replace(".", ",");
+}
+
+function inputToCents(value: string): number {
+  return Math.round(Number(value.replace(/\./g, "").replace(",", ".")) * 100);
+}
+
+function toState(initial: Props["initial"]): FormState {
   return {
     systemPrompt: initial.systemPrompt,
     knowledge: Object.fromEntries(KNOWLEDGE_FIELDS.map((f) => [f.key, initial.knowledge[f.key] ?? ""])),
+    services: initial.services.map((s) => ({
+      key: s.id,
+      id: s.id,
+      name: s.name,
+      price: centsToInput(s.price_cents),
+      duration: s.duration_minutes ? String(s.duration_minutes) : "",
+      description: s.description ?? "",
+    })),
     paymentRules: initial.paymentRules,
     followupEnabled: initial.followupEnabled,
     followupIdleMinutes: normalizeFollowupIdleMinutes(initial.followupIdleMinutes),
   };
 }
 
-function Section({ step, title, description, children }: {
-  step: number;
+/** Rows the user left completely empty are dropped; half-filled rows are an error. */
+function servicesForSave(rows: ServiceDraft[]): { services: AgentServiceInput[] } | { error: string } {
+  const services: AgentServiceInput[] = [];
+  for (const r of rows) {
+    const name = r.name.trim();
+    if (!name && !r.price.trim() && !r.duration.trim() && !r.description.trim()) continue;
+    if (!name) return { error: "Dê um nome a cada serviço." };
+    const priceCents = inputToCents(r.price);
+    if (!r.price.trim() || !Number.isFinite(priceCents) || priceCents < 100) {
+      return { error: `Informe o preço de "${name}" (mínimo R$ 1,00).` };
+    }
+    services.push({
+      id: r.id,
+      name,
+      priceCents,
+      durationMinutes: r.duration.trim() ? Number(r.duration) : null,
+      description: r.description.trim(),
+    });
+  }
+  return { services };
+}
+
+function Section({ id, title, description, icon: Icon, children }: {
+  id: SectionId;
   title: string;
   description: string;
+  icon: LucideIcon;
   children: React.ReactNode;
 }) {
   return (
-    <Paper variant="outlined" component="section" sx={{ p: { xs: 2, sm: 3 } }}>
-      <Typography variant="overline" color="text.secondary">
-        Passo {step}
-      </Typography>
-      <Typography variant="h6">{title}</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
+    <Paper variant="outlined" component="section" id={`secao-${id}`} sx={{ p: { xs: 2, sm: 3 }, scrollMarginTop: 24 }}>
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mb: 0.5 }}>
+        <Icon size={20} aria-hidden />
+        <Typography variant="h6">{title}</Typography>
+      </Stack>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
         {description}
       </Typography>
-      <Stack spacing={2.5}>{children}</Stack>
+      <Stack spacing={3}>{children}</Stack>
     </Paper>
   );
 }
 
-/** Everything the AI is told, in one place, saved by a single button. */
-export function InstructionsForm({ orgId, orgSlug, initial, servicesSlot, documentsSlot }: Props) {
+/** Everything the AI is told, on one page, saved by one button. */
+export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, documentsSlot }: Props) {
   const [saved, setSaved] = useState(() => toState(initial));
   const [form, setForm] = useState(saved);
   const [isPending, startTransition] = useTransition();
-  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState(false);
+  const lastServiceRef = useRef<HTMLInputElement | null>(null);
+  const focusNewServiceRef = useRef(false);
 
   const dirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(saved), [form, saved]);
 
@@ -94,11 +181,42 @@ export function InstructionsForm({ orgId, orgSlug, initial, servicesSlot, docume
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  // After "Adicionar serviço", put the cursor in the new row.
+  const serviceCount = form.services.length;
+  useEffect(() => {
+    if (!focusNewServiceRef.current) return;
+    focusNewServiceRef.current = false;
+    lastServiceRef.current?.focus();
+  }, [serviceCount]);
+
+  const filled: Record<SectionId, boolean> = {
+    negocio: ["about", "hours", "location", "policies"].some((k) => form.knowledge[k]?.trim()),
+    servicos: form.services.some((s) => s.name.trim()) || Boolean(form.knowledge.services?.trim()),
+    atendimento: Boolean(form.systemPrompt.trim()),
+    mais: Boolean(form.knowledge.other?.trim()),
+  };
+
   function setKnowledge(key: KnowledgeFieldKey, value: string) {
     setForm((f) => ({ ...f, knowledge: { ...f.knowledge, [key]: value } }));
   }
 
-  function knowledgeField(key: KnowledgeFieldKey, overrides?: { label?: string; help?: string }) {
+  function updateService(key: string, patch: Partial<ServiceDraft>) {
+    setForm((f) => ({ ...f, services: f.services.map((s) => (s.key === key ? { ...s, ...patch } : s)) }));
+  }
+
+  function addService() {
+    setForm((f) => ({
+      ...f,
+      services: [...f.services, { key: newKey(), name: "", price: "", duration: "", description: "" }],
+    }));
+    focusNewServiceRef.current = true;
+  }
+
+  function removeService(key: string) {
+    setForm((f) => ({ ...f, services: f.services.filter((s) => s.key !== key) }));
+  }
+
+  function knowledgeField(key: KnowledgeFieldKey, overrides?: { label?: string; help?: React.ReactNode; rows?: number }) {
     const f = FIELD[key];
     return (
       <TextField
@@ -107,7 +225,7 @@ export function InstructionsForm({ orgId, orgSlug, initial, servicesSlot, docume
         helperText={overrides?.help ?? f.help}
         placeholder={f.placeholder}
         multiline
-        minRows={f.rows}
+        minRows={overrides?.rows ?? f.rows}
         maxRows={16}
         fullWidth
         value={form.knowledge[key] ?? ""}
@@ -118,163 +236,320 @@ export function InstructionsForm({ orgId, orgSlug, initial, servicesSlot, docume
   }
 
   function handleSave() {
+    const prepared = servicesForSave(form.services);
+    if ("error" in prepared) {
+      setError(prepared.error);
+      document.getElementById("secao-servicos")?.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
     const snapshot = form;
+    setError(null);
     startTransition(async () => {
-      const result = await saveAgentInstructions(orgId, orgSlug, snapshot);
+      const result = await saveAgentInstructions(orgId, orgSlug, {
+        systemPrompt: snapshot.systemPrompt,
+        knowledge: snapshot.knowledge,
+        services: prepared.services,
+        paymentRules: snapshot.paymentRules,
+        followupEnabled: snapshot.followupEnabled,
+        followupIdleMinutes: snapshot.followupIdleMinutes,
+      });
       if ("error" in result && result.error) {
-        setMessage({ type: "error", text: result.error });
+        setError(result.error);
         return;
       }
-      setSaved(snapshot);
-      setMessage({ type: "success", text: "Instruções salvas. A IA já usa a versão nova." });
+      // Empty rows were dropped on save; keep the form in step with what was stored.
+      const cleaned = { ...snapshot, services: snapshot.services.filter((s) => s.name.trim()) };
+      setSaved(cleaned);
+      setForm(cleaned);
+      setToast(true);
       if (process.env.NEXT_PUBLIC_POSTHOG_KEY) posthog.capture("agent_instructions_saved", { org_slug: orgSlug });
-      setTimeout(() => setMessage(null), 4000);
     });
   }
 
   return (
-    <Stack spacing={3} sx={{ maxWidth: 760 }}>
-      <Section
-        step={1}
-        title="Sobre o seu negócio"
-        description="O básico que a IA precisa para se apresentar e responder às dúvidas mais comuns. Campos vazios são ignorados."
-      >
-        {knowledgeField("about")}
-        {knowledgeField("hours")}
-        {knowledgeField("location")}
-      </Section>
-
-      <Section
-        step={2}
-        title="Serviços e preços"
-        description="O que a IA informa quando o cliente pergunta o que vocês fazem e quanto custa."
-      >
-        {knowledgeField("services", {
-          help: "Um serviço por linha. Para a IA também cobrar pelo chat, cadastre os serviços no passo 4.",
-        })}
-      </Section>
-
-      <Section
-        step={3}
-        title="Como a IA deve atender"
-        description="Tom de voz, o que ela nunca deve fazer e quando passar a conversa para alguém da equipe. Se o cliente pedir para falar com uma pessoa, a IA já transfere sozinha."
-      >
-        <TextField
-          label="Jeito de atender e regras"
-          placeholder={PROMPT_PLACEHOLDER}
-          multiline
-          minRows={6}
-          maxRows={24}
-          fullWidth
-          value={form.systemPrompt}
-          onChange={(e) => setForm((f) => ({ ...f, systemPrompt: e.target.value }))}
-          slotProps={{ inputLabel: { shrink: true } }}
-        />
-      </Section>
-
-      <Section
-        step={4}
-        title="Pagamentos"
-        description="Como o cliente pode pagar e, se você usa cobrança pelo chat, quando a IA deve mandar o link."
-      >
-        {knowledgeField("payments", { label: "Formas de pagamento aceitas" })}
-        <TextField
-          label="Quando cobrar pelo chat"
-          helperText="Sem regras, a IA só manda link de pagamento se o cliente pedir para pagar."
-          placeholder={PAYMENT_RULES_PLACEHOLDER}
-          multiline
-          minRows={3}
-          maxRows={12}
-          fullWidth
-          value={form.paymentRules}
-          onChange={(e) => setForm((f) => ({ ...f, paymentRules: e.target.value }))}
-          slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: 4000 } }}
-        />
-        <Box>{servicesSlot}</Box>
-      </Section>
-
-      <Section
-        step={5}
-        title="Políticas e outras informações"
-        description="Regras de cancelamento, perguntas frequentes e avisos temporários."
-      >
-        {knowledgeField("policies")}
-        {knowledgeField("other")}
-      </Section>
-
-      <Section
-        step={6}
-        title="Documentos (opcional)"
-        description="Cardápio, tabela de preços ou manual em PDF. A IA consulta o arquivo quando a resposta não está nos passos acima."
-      >
-        {documentsSlot}
-      </Section>
-
-      <Section
-        step={7}
-        title="Retomar conversas paradas"
-        description="A IA manda uma mensagem quando o cliente para de responder depois que ela falou por último. No WhatsApp, só dentro da janela de 24h, e no máximo uma vez por conversa."
-      >
-        <FormControlLabel
-          control={
-            <Switch
-              checked={form.followupEnabled}
-              onChange={(e) => setForm((f) => ({ ...f, followupEnabled: e.target.checked }))}
-            />
-          }
-          label="Retomar conversas com clientes que pararam de responder"
-        />
-        {form.followupEnabled && (
-          <Box>
-            <TextField
-              select
-              size="small"
-              label="Esperar antes de retomar"
-              value={form.followupIdleMinutes}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, followupIdleMinutes: normalizeFollowupIdleMinutes(Number(e.target.value)) }))
+    <Box
+      sx={{
+        display: "grid",
+        gridTemplateColumns: { xs: "1fr", md: "200px minmax(0, 760px)" },
+        gap: 4,
+        alignItems: "start",
+        pb: dirty ? 12 : 0,
+      }}
+    >
+      <Box component="nav" aria-label="Seções" sx={{ display: { xs: "none", md: "block" }, position: "sticky", top: 24 }}>
+        <Stack spacing={0.5}>
+          {SECTIONS.map((s) => (
+            <Button
+              key={s.id}
+              href={`#secao-${s.id}`}
+              color="inherit"
+              startIcon={
+                filled[s.id] ? (
+                  <CircleCheck size={16} aria-label="preenchido" />
+                ) : (
+                  <Circle size={16} aria-label="vazio" />
+                )
               }
-              sx={{ minWidth: 240 }}
+              sx={{ justifyContent: "flex-start", fontWeight: 500, color: filled[s.id] ? "text.primary" : "text.secondary" }}
             >
-              {FOLLOWUP_IDLE_OPTIONS.map((option) => (
-                <MenuItem key={option.minutes} value={option.minutes}>
-                  {option.label}
-                </MenuItem>
-              ))}
-            </TextField>
-            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
-              Com essa opção ligada, a IA também pode agendar retornos combinados com o cliente.
-            </Typography>
-          </Box>
-        )}
-      </Section>
+              {s.title}
+            </Button>
+          ))}
+        </Stack>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 2, px: 1 }}>
+          Preencha o que se aplica ao seu negócio. Depois, use a aba Testar.
+        </Typography>
+      </Box>
 
-      <Paper
-        elevation={3}
-        sx={{
-          position: "sticky",
-          bottom: 16,
-          zIndex: 2,
-          p: 2,
-          display: "flex",
-          alignItems: "center",
-          gap: 2,
-          flexWrap: "wrap",
-        }}
+      <Stack spacing={3}>
+        <Section
+          id="negocio"
+          icon={Store}
+          title="Seu negócio"
+          description="O básico para a IA se apresentar e responder às dúvidas mais comuns."
+        >
+          {knowledgeField("about")}
+          {knowledgeField("hours", {
+            help: (
+              <>
+                O que a IA responde quando perguntam se vocês estão abertos. Os horários que aceitam agendamento ficam em{" "}
+                <Link component={NextLink} href={`/${orgSlug}/integrations`}>
+                  Integrações → Google Agenda
+                </Link>
+                .
+              </>
+            ),
+          })}
+          {knowledgeField("location")}
+          {knowledgeField("policies")}
+        </Section>
+
+        <Section
+          id="servicos"
+          icon={Tag}
+          title="Serviços e preços"
+          description="A IA usa esta lista para informar preços, agendar com a duração certa e, se você ativar a cobrança, enviar o link de pagamento."
+        >
+          <Box>
+            {form.services.length === 0 ? (
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                Nenhum serviço cadastrado.
+              </Typography>
+            ) : (
+              <Stack spacing={1.5} sx={{ mb: 1.5 }}>
+                {form.services.map((s, index) => (
+                  <Stack key={s.key} direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: { sm: "flex-start" } }}>
+                    <TextField
+                      size="small"
+                      label="Serviço"
+                      placeholder="Banho"
+                      value={s.name}
+                      onChange={(e) => updateService(s.key, { name: e.target.value })}
+                      inputRef={index === form.services.length - 1 ? lastServiceRef : undefined}
+                      sx={{ flex: 2 }}
+                    />
+                    <TextField
+                      size="small"
+                      label="Preço"
+                      placeholder="60,00"
+                      value={s.price}
+                      onChange={(e) => updateService(s.key, { price: e.target.value.replace(/[^\d.,]/g, "") })}
+                      slotProps={{
+                        input: { startAdornment: <InputAdornment position="start">R$</InputAdornment> },
+                        htmlInput: { inputMode: "decimal" },
+                      }}
+                      sx={{ flex: 1.2 }}
+                    />
+                    <TextField
+                      size="small"
+                      label="Duração"
+                      placeholder="60"
+                      value={s.duration}
+                      onChange={(e) => updateService(s.key, { duration: e.target.value.replace(/\D/g, "") })}
+                      slotProps={{
+                        input: { endAdornment: <InputAdornment position="end">min</InputAdornment> },
+                        htmlInput: { inputMode: "numeric" },
+                      }}
+                      sx={{ flex: 1 }}
+                    />
+                    <TextField
+                      size="small"
+                      label="Detalhes (opcional)"
+                      placeholder="Inclui secagem"
+                      value={s.description}
+                      onChange={(e) => updateService(s.key, { description: e.target.value })}
+                      sx={{ flex: 2 }}
+                    />
+                    <IconButton aria-label={`Remover ${s.name || "serviço"}`} onClick={() => removeService(s.key)} sx={{ alignSelf: { xs: "flex-end", sm: "center" } }}>
+                      <Trash2 size={16} />
+                    </IconButton>
+                  </Stack>
+                ))}
+              </Stack>
+            )}
+            <Button startIcon={<Plus size={16} />} onClick={addService}>
+              Adicionar serviço
+            </Button>
+          </Box>
+
+          {knowledgeField("services", { rows: 2 })}
+
+          <Divider />
+
+          {knowledgeField("payments", { label: "Formas de pagamento aceitas", rows: 2 })}
+          {paymentsActive ? (
+            <TextField
+              label="Quando a IA deve enviar o link de pagamento"
+              helperText="Sem regras, a IA só envia o link se o cliente pedir para pagar."
+              placeholder={PAYMENT_RULES_PLACEHOLDER}
+              multiline
+              minRows={3}
+              maxRows={12}
+              fullWidth
+              value={form.paymentRules}
+              onChange={(e) => setForm((f) => ({ ...f, paymentRules: e.target.value }))}
+              slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: 4000 } }}
+            />
+          ) : (
+            <Typography variant="body2" color="text.secondary">
+              Quer que a IA envie link de Pix ou cartão no chat?{" "}
+              <Link component={NextLink} href={`/${orgSlug}/integrations`}>
+                Ative a cobrança em Integrações
+              </Link>
+              .
+            </Typography>
+          )}
+        </Section>
+
+        <Section
+          id="atendimento"
+          icon={MessageCircle}
+          title="Como a IA atende"
+          description="Tom de voz, o que ela nunca deve fazer e quando passar a conversa para alguém da equipe. Quando o cliente pede para falar com uma pessoa, a IA já transfere sozinha."
+        >
+          <TextField
+            label="Jeito de atender e regras"
+            placeholder={PROMPT_PLACEHOLDER}
+            multiline
+            minRows={6}
+            maxRows={24}
+            fullWidth
+            value={form.systemPrompt}
+            onChange={(e) => setForm((f) => ({ ...f, systemPrompt: e.target.value }))}
+            slotProps={{ inputLabel: { shrink: true } }}
+          />
+          <Divider />
+          <Box>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={form.followupEnabled}
+                  onChange={(e) => setForm((f) => ({ ...f, followupEnabled: e.target.checked }))}
+                />
+              }
+              label="Chamar de novo quem parou de responder"
+            />
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              Uma mensagem por conversa, só quando a IA falou por último. No WhatsApp, só até 24h depois da última
+              mensagem do cliente.
+            </Typography>
+            {form.followupEnabled && (
+              <TextField
+                select
+                size="small"
+                label="Esperar"
+                value={form.followupIdleMinutes}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, followupIdleMinutes: normalizeFollowupIdleMinutes(Number(e.target.value)) }))
+                }
+                sx={{ minWidth: 220, mt: 2 }}
+              >
+                {FOLLOWUP_IDLE_OPTIONS.map((option) => (
+                  <MenuItem key={option.minutes} value={option.minutes}>
+                    {option.label}
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
+          </Box>
+        </Section>
+
+        <Section
+          id="mais"
+          icon={FileText}
+          title="Mais informações"
+          description="Perguntas frequentes, avisos e arquivos como cardápio ou tabela de preços."
+        >
+          {knowledgeField("other")}
+          <Box>
+            <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+              Arquivos (opcional)
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+              A IA consulta os arquivos quando a resposta não está no texto acima. Cada arquivo é salvo assim que você
+              envia.
+            </Typography>
+            {documentsSlot}
+          </Box>
+        </Section>
+      </Stack>
+
+      {dirty && (
+        <Paper
+          elevation={8}
+          role="region"
+          aria-label="Alterações não salvas"
+          sx={{
+            position: "fixed",
+            bottom: 24,
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: (t) => t.zIndex.appBar,
+            px: 2.5,
+            py: 1.5,
+            width: "min(640px, calc(100vw - 32px))",
+            display: "flex",
+            alignItems: "center",
+            gap: 2,
+            flexWrap: "wrap",
+            borderRadius: 3,
+          }}
+        >
+          <Box sx={{ flex: 1, minWidth: 180 }}>
+            {error ? (
+              <Alert severity="error" sx={{ py: 0 }}>
+                {error}
+              </Alert>
+            ) : (
+              <Typography variant="body2">Você tem alterações não salvas.</Typography>
+            )}
+          </Box>
+          <Button
+            color="inherit"
+            disabled={isPending}
+            onClick={() => {
+              setForm(saved);
+              setError(null);
+            }}
+          >
+            Descartar
+          </Button>
+          <Button variant="contained" color="secondary" onClick={handleSave} disabled={isPending}>
+            {isPending ? "Salvando…" : "Salvar alterações"}
+          </Button>
+        </Paper>
+      )}
+
+      <Snackbar
+        open={toast}
+        autoHideDuration={3500}
+        onClose={() => setToast(false)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
       >
-        <Button variant="contained" color="secondary" onClick={handleSave} disabled={isPending || !dirty}>
-          {isPending ? "Salvando…" : "Salvar instruções"}
-        </Button>
-        {message ? (
-          <Alert severity={message.type} sx={{ py: 0, flex: 1 }}>
-            {message.text}
-          </Alert>
-        ) : (
-          <Typography variant="body2" color="text.secondary">
-            {dirty ? "Você tem alterações não salvas." : "Tudo salvo."}
-          </Typography>
-        )}
-      </Paper>
-    </Stack>
+        <Alert severity="success" variant="filled" onClose={() => setToast(false)}>
+          Salvo. A IA já usa a versão nova.
+        </Alert>
+      </Snackbar>
+    </Box>
   );
 }

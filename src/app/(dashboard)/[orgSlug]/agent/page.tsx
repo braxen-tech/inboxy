@@ -7,11 +7,10 @@ import { requireOrgAdminWithModule } from "@/lib/authz-server";
 import { initialKnowledgeProfile } from "@/lib/knowledge-profile";
 import { AgentTabs } from "./agent-tabs";
 import { normalizeAgentTab } from "./agent-tab-ids";
-import { InstructionsForm } from "./instructions-form";
+import { InstructionsForm, type InitialService } from "./instructions-form";
 import { KbDocuments } from "../kb/kb-documents";
 import { KbAgentTest } from "../kb/kb-agent-test";
 import { listKbDocuments } from "../kb/actions";
-import { ServicesEditor, type ServiceRow } from "../payments/services-editor";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 
 interface Props {
@@ -54,20 +53,15 @@ export default async function AgentPage({ params, searchParams }: Props) {
             <InstructionsForm
               orgId={org.id}
               orgSlug={orgSlug}
+              paymentsActive={payConn?.status === "active"}
               initial={{
                 systemPrompt: org.system_prompt ?? "",
                 knowledge: initialKnowledgeProfile(org.knowledge_profile, org.knowledge_base),
+                services: (services ?? []) as InitialService[],
                 paymentRules: org.payment_rules ?? "",
                 followupEnabled: org.followup_enabled ?? false,
                 followupIdleMinutes: org.followup_idle_minutes ?? 60,
               }}
-              servicesSlot={
-                <ServicesEditor
-                  orgSlug={orgSlug}
-                  services={(services ?? []) as ServiceRow[]}
-                  paymentsActive={payConn?.status === "active"}
-                />
-              }
               documentsSlot={<KbDocuments orgSlug={orgSlug} initialDocuments={documents} initialUsage={usage} />}
             />
           ),

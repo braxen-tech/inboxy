@@ -94,7 +94,7 @@ export function ChargeDialog({
       <DialogContent dividers>
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         {loaded && services.length === 0 && !error && (
-          <Alert severity="info">Cadastre serviços em Agente de IA → Instruções (passo 4) para poder cobrar.</Alert>
+          <Alert severity="info">Cadastre serviços em Agente de IA → Instruções → Serviços e preços para poder cobrar.</Alert>
         )}
         <List dense disablePadding>
           {services.map((s) => (

@@ -14,10 +14,10 @@ export const KNOWLEDGE_FIELDS = [
   },
   {
     key: "services",
-    label: "Serviços e preços",
+    label: "Observações sobre serviços e preços",
     heading: "Serviços e preços",
-    help: "Um serviço por linha, com preço e duração quando fizer sentido.",
-    placeholder: "Limpeza: R$ 180 (40 min)\nClareamento: a partir de R$ 900\nAvaliação: gratuita",
+    help: "Promoções, pacotes, preços que variam (\"a partir de\") ou serviços sem preço fixo.",
+    placeholder: "Tosa de raças grandes: a partir de R$ 120\nPacote com 4 banhos: 10% de desconto",
     rows: 5,
   },
   {
@@ -80,10 +80,40 @@ export function normalizeKnowledgeProfile(input: unknown): KnowledgeProfile {
   return out;
 }
 
-/** Markdown the agent reads: one section per filled field, in the form's order. */
-export function compileKnowledgeProfile(profile: KnowledgeProfile): string {
-  return KNOWLEDGE_FIELDS.filter((f) => profile[f.key]?.trim())
-    .map((f) => `## ${f.heading}\n${profile[f.key]!.trim()}`)
+export interface KnowledgeService {
+  name: string;
+  priceCents: number;
+  durationMinutes?: number | null;
+  description?: string | null;
+}
+
+function brl(cents: number): string {
+  return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+/** One line per service from the services table, e.g. "- Banho: R$ 60,00 (60 min) — pelo curto". */
+export function formatServiceLines(services: KnowledgeService[]): string {
+  return services
+    .map((s) => {
+      const duration = s.durationMinutes ? ` (${s.durationMinutes} min)` : "";
+      const description = s.description?.trim() ? ` — ${s.description.trim()}` : "";
+      return `- ${s.name.trim()}: ${brl(s.priceCents)}${duration}${description}`;
+    })
+    .join("\n");
+}
+
+/**
+ * Markdown the agent reads: one section per filled field, in the form's order.
+ * The services table and its notes share the "Serviços e preços" section.
+ */
+export function compileKnowledgeProfile(profile: KnowledgeProfile, services: KnowledgeService[] = []): string {
+  const serviceLines = formatServiceLines(services);
+  return KNOWLEDGE_FIELDS.map((f) => {
+    const text = profile[f.key]?.trim() ?? "";
+    const body = f.key === "services" ? [serviceLines, text].filter(Boolean).join("\n\n") : text;
+    return body ? `## ${f.heading}\n${body}` : "";
+  })
+    .filter(Boolean)
     .join("\n\n");
 }
 
