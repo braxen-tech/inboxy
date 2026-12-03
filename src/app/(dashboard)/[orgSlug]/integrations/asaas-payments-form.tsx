@@ -44,7 +44,7 @@ export function AsaasPaymentsForm({
     return (
       <Stack spacing={2}>
         <Alert severity="success">
-          Pagamentos ativos. Cadastre seus serviços em Agente de IA → Conhecimento.
+          Pagamentos ativos. Cadastre seus serviços em Agente de IA → Instruções (passo 4).
         </Alert>
         <Typography variant="body2" color="text.secondary">
           O Asaas pode pedir documentos por e-mail para liberar os saques da sua conta.

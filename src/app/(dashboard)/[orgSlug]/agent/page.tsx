@@ -3,17 +3,15 @@ import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { getOrgBySlug } from "@/lib/get-org";
-import { normalizeFollowupIdleMinutes } from "@/lib/followup-idle-options";
 import { requireOrgAdminWithModule } from "@/lib/authz-server";
 import { initialKnowledgeProfile } from "@/lib/knowledge-profile";
-import { AgentForm } from "./agent-form";
 import { AgentTabs } from "./agent-tabs";
-import { AGENT_TABS, type AgentTab } from "./agent-tab-ids";
-import { KnowledgeForm } from "./knowledge-form";
+import { normalizeAgentTab } from "./agent-tab-ids";
+import { InstructionsForm } from "./instructions-form";
 import { KbDocuments } from "../kb/kb-documents";
 import { KbAgentTest } from "../kb/kb-agent-test";
 import { listKbDocuments } from "../kb/actions";
-import { PaymentRulesForm, ServicesEditor, type ServiceRow } from "../payments/services-editor";
+import { ServicesEditor, type ServiceRow } from "../payments/services-editor";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 
 interface Props {
@@ -38,48 +36,40 @@ export default async function AgentPage({ params, searchParams }: Props) {
     db.from("services").select("id, name, description, price_cents, duration_minutes").eq("organization_id", org.id).eq("active", true).order("sort").order("created_at"),
     db.from("payment_connections").select("status").eq("organization_id", org.id).eq("is_default", true).maybeSingle(),
   ]);
-  const initialTab: AgentTab = (AGENT_TABS as readonly string[]).includes(tab ?? "") ? (tab as AgentTab) : "comportamento";
+  const initialTab = normalizeAgentTab(tab);
 
   return (
     <Stack spacing={3}>
       <Box>
         <Typography variant="h5">Agente de IA</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-          Defina como o agente conversa, o que ele sabe sobre o seu negócio e teste as respostas.
+          Conte para a IA sobre o seu negócio e como ela deve atender. Depois, teste as respostas.
         </Typography>
       </Box>
 
       <AgentTabs
         initialTab={initialTab}
         panels={{
-          comportamento: (
-            <Stack spacing={4}>
-            <AgentForm
+          instrucoes: (
+            <InstructionsForm
               orgId={org.id}
               orgSlug={orgSlug}
-              initialPrompt={org.system_prompt ?? ""}
-              initialFollowupEnabled={org.followup_enabled ?? false}
-              initialFollowupIdleMinutes={normalizeFollowupIdleMinutes(org.followup_idle_minutes ?? 60)}
+              initial={{
+                systemPrompt: org.system_prompt ?? "",
+                knowledge: initialKnowledgeProfile(org.knowledge_profile, org.knowledge_base),
+                paymentRules: org.payment_rules ?? "",
+                followupEnabled: org.followup_enabled ?? false,
+                followupIdleMinutes: org.followup_idle_minutes ?? 60,
+              }}
+              servicesSlot={
+                <ServicesEditor
+                  orgSlug={orgSlug}
+                  services={(services ?? []) as ServiceRow[]}
+                  paymentsActive={payConn?.status === "active"}
+                />
+              }
+              documentsSlot={<KbDocuments orgSlug={orgSlug} initialDocuments={documents} initialUsage={usage} />}
             />
-            <Box sx={{ maxWidth: 760 }}>
-              <PaymentRulesForm orgSlug={orgSlug} initialRules={org.payment_rules ?? ""} />
-            </Box>
-            </Stack>
-          ),
-          conhecimento: (
-            <Stack spacing={4} sx={{ maxWidth: 760 }}>
-              <KnowledgeForm
-                orgId={org.id}
-                orgSlug={orgSlug}
-                initialProfile={initialKnowledgeProfile(org.knowledge_profile, org.knowledge_base)}
-              />
-              <ServicesEditor
-                orgSlug={orgSlug}
-                services={(services ?? []) as ServiceRow[]}
-                paymentsActive={payConn?.status === "active"}
-              />
-              <KbDocuments orgSlug={orgSlug} initialDocuments={documents} initialUsage={usage} />
-            </Stack>
           ),
           testar: (
             <Box sx={{ maxWidth: 760 }}>

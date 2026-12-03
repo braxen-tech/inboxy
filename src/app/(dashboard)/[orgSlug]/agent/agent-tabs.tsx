@@ -8,8 +8,7 @@ import Tabs from "@mui/material/Tabs";
 import { AGENT_TABS, type AgentTab } from "./agent-tab-ids";
 
 const LABELS: Record<AgentTab, string> = {
-  comportamento: "Comportamento",
-  conhecimento: "Conhecimento",
+  instrucoes: "Instruções",
   testar: "Testar",
 };
 

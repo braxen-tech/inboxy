@@ -21,7 +21,7 @@ Produção: https://inboxy.braxentech.com · Operação do dia a dia: [`docs/run
 Os três seguem a mesma porta, `MessagingChannel`. Um canal novo é só um adaptador, e a IA, o Inbox e a cobrança ficam iguais.
 
 ### 2. Agente de IA
-- **Instruções e tom** definidos pela empresa (Agente de IA → Comportamento).
+- **Instruções e tom** definidos pela empresa (Agente de IA → Instruções).
 - **Base de conhecimento:** texto livre e documentos (PDF, DOCX). Os documentos são quebrados em trechos,
   transformados em vetores (Vercel AI Gateway, `openai/text-embedding-3-small`) e consultados pela ferramenta `lookup_knowledge` (RAG).
   *Por quê:* a IA só responde o que está na base e não inventa preço nem política.
@@ -74,7 +74,7 @@ regras (`calendar_connections`) e um registro dos agendamentos que fez (`appoint
 - *Por quê:* é a base das campanhas por e-mail (próxima etapa, em [`docs/plans/leads-e-campanhas.md`](docs/plans/leads-e-campanhas.md)).
 
 ### 7. Follow-up automático
-Retoma conversas paradas com uma mensagem escrita pela IA. Configuração em **Agente de IA → Comportamento**
+Retoma conversas paradas com uma mensagem escrita pela IA. Configuração em **Agente de IA → Instruções** (passo 7)
 (`organizations.followup_enabled` e `followup_idle_minutes`). Tudo é disparado por evento (Vercel Workflow), sem
 verificação periódica.
 

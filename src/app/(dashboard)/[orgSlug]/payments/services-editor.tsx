@@ -15,7 +15,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { Trash2 } from "lucide-react";
-import { deleteServiceAction, savePaymentRulesAction, saveServiceAction } from "./actions";
+import { deleteServiceAction, saveServiceAction } from "./actions";
 import { formatBRL } from "@/lib/chat-charge-ref";
 
 export interface ServiceRow {
@@ -79,7 +79,7 @@ export function ServicesEditor({
   return (
     <Stack spacing={2}>
       <Box>
-        <Typography variant="h6">Serviços cobráveis</Typography>
+        <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Serviços que a IA pode cobrar</Typography>
         <Typography variant="body2" color="text.secondary">
           A IA e a equipe só cobram valores desta tabela. Ex.: Banho R$ 60, Tosa R$ 80. A duração (opcional) define o
           tamanho do horário no Google Agenda.
@@ -139,43 +139,3 @@ export function ServicesEditor({
   );
 }
 
-/** Free-text rules the AI follows to decide when to charge. */
-export function PaymentRulesForm({ orgSlug, initialRules }: { orgSlug: string; initialRules: string }) {
-  const [rules, setRules] = useState(initialRules);
-  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-  const [pending, start] = useTransition();
-
-  return (
-    <Stack spacing={1.5}>
-      <Box>
-        <Typography variant="h6">Regras de pagamento</Typography>
-        <Typography variant="body2" color="text.secondary">
-          Diga à IA quando cobrar. Sem regras, ela só envia link se o cliente pedir para pagar. As regras só valem com pelo menos um serviço cadastrado em Conhecimento.
-        </Typography>
-      </Box>
-      <TextField
-        multiline
-        minRows={4}
-        value={rules}
-        onChange={(e) => setRules(e.target.value)}
-        placeholder={"- Cobre o banho antes de confirmar o agendamento.\n- Pacote mensal é pago na hora.\n- Consulta é paga no local, não envie link."}
-        slotProps={{ htmlInput: { maxLength: 4000 } }}
-      />
-      {message && <Alert severity={message.type}>{message.text}</Alert>}
-      <Box>
-        <Button
-          variant="outlined"
-          disabled={pending}
-          onClick={() =>
-            start(async () => {
-              const r = await savePaymentRulesAction(orgSlug, rules);
-              setMessage("error" in r && r.error ? { type: "error", text: r.error } : { type: "success", text: "Regras salvas." });
-            })
-          }
-        >
-          Salvar regras
-        </Button>
-      </Box>
-    </Stack>
-  );
-}

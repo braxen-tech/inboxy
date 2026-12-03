@@ -93,7 +93,7 @@ O histórico enviado ao modelo é limitado por tamanho (`src/application/service
    (escopo sensível: vídeo de demonstração + justificativa).
 
 **Por empresa:** Integrações → card **Google Agenda** → *Conectar Google Agenda* (admin). Depois, defina dias e horário
-de atendimento, duração, vagas por horário, intervalo, antecedência e fuso. Serviços (Agente de IA → Conhecimento) podem
+de atendimento, duração, vagas por horário, intervalo, antecedência e fuso. Serviços (Agente de IA → Instruções, passo 4) podem
 ter duração própria.
 
 **Como as vagas são contadas:** a agenda do Google é a fonte de verdade. Cada evento da agenda ocupa uma vaga no
@@ -232,7 +232,7 @@ Regras completas: README → "Follow-up automático". Resumo do que olhar:
 ## Troubleshooting
 
 ### Follow-up não saiu
-1. A empresa está com o follow-up ligado (Agente de IA → Comportamento)? Assinatura ativa e cota do mês disponível?
+1. A empresa está com o follow-up ligado (Agente de IA → Instruções)? Assinatura ativa e cota do mês disponível?
 2. A conversa ainda está com a IA (`conversations.status = pending`)? Se um humano assumiu, respondeu ou fechou, os
    pendentes foram cancelados — esperado.
 3. Passou de 24h desde a última mensagem do cliente? Então não sai mais (janela do WhatsApp).

@@ -195,12 +195,9 @@ export function KbDocuments({
 
   return (
     <Stack spacing={2}>
-      <Box>
-        <Typography variant="h6">Documentos</Typography>
-        <Typography variant="body2" color="text.secondary">
-          Envie PDF, DOCX, TXT, MD ou CSV. O agente consulta estes documentos via busca semântica.
-        </Typography>
-      </Box>
+      <Typography variant="body2" color="text.secondary">
+        Formatos aceitos: PDF, DOCX, TXT, MD ou CSV.
+      </Typography>
 
       <Box
         onDragOver={(e) => e.preventDefault()}

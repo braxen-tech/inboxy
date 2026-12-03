@@ -101,18 +101,6 @@ export async function deleteServiceAction(orgSlug: string, id: string) {
   return { success: true };
 }
 
-export async function savePaymentRulesAction(orgSlug: string, rules: string) {
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
-  if (!auth.ok) return { error: auth.error };
-  const { error } = await getAdminClient()
-    .from("organizations")
-    .update({ payment_rules: rules.trim().slice(0, 4000) || null })
-    .eq("id", auth.org.id);
-  if (error) return { error: "Não foi possível salvar as regras." };
-  revalidatePath(`/${orgSlug}/agent`);
-  return { success: true };
-}
-
 // --- Cobrar pelo Inbox (qualquer membro com acesso à conversa) ---
 
 async function requireConversation(orgSlug: string, conversationId: string) {
