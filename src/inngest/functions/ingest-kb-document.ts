@@ -1,6 +1,6 @@
 import { inngest } from "@/infrastructure/events/inngest-client";
 import { ingestKbDocument } from "@/application/services/ingest-kb-document";
-import { createVoyageEmbeddingAdapter } from "@/infrastructure/adapters/voyage/embedding-adapter";
+import { createEmbeddingAdapter } from "@/infrastructure/adapters/embeddings/gateway-embedding-adapter";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { logger } from "@/lib/logger";
 import { captureServerException } from "@/lib/posthog-server";
@@ -43,9 +43,9 @@ export const ingestKbDocumentJob = inngest.createFunction(
       documentId: string;
     };
 
-    const embeddingProvider = createVoyageEmbeddingAdapter();
+    const embeddingProvider = createEmbeddingAdapter();
     if (!embeddingProvider) {
-      throw new Error("VOYAGE_API_KEY is not set");
+      throw new Error("Embeddings not configured (AI Gateway: set AI_GATEWAY_API_KEY outside Vercel)");
     }
 
     const db = getAdminClient();

@@ -3,7 +3,7 @@ import type { EmbeddingProvider } from "@/domain/ports/embedding-provider";
 import { documentTextExtractor } from "@/infrastructure/kb/extractors";
 import { chunkText } from "@/infrastructure/kb/chunker";
 import { MAX_KB_EXTRACT_CHARS, insertKbChunksInBatches } from "@/infrastructure/kb/chunk-storage";
-import { buildEmbeddingBatches } from "@/infrastructure/adapters/voyage/embedding-batches";
+import { buildEmbeddingBatches } from "@/infrastructure/adapters/embeddings/embedding-batches";
 import { sanitizeKnowledgeBase } from "@/infrastructure/security/sanitize";
 import { KB_BUCKET } from "@/lib/kb-mime";
 import { logger } from "@/lib/logger";

@@ -2,7 +2,7 @@ import { orgAiCredentials } from "@/infrastructure/adapters/ai/language-model";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ClaudeAdapter } from "@/infrastructure/adapters/claude/adapter";
 import { PgVectorKnowledgeRetriever } from "@/infrastructure/adapters/pgvector/knowledge-retriever";
-import { createVoyageEmbeddingAdapter } from "@/infrastructure/adapters/voyage/embedding-adapter";
+import { createEmbeddingAdapter } from "@/infrastructure/adapters/embeddings/gateway-embedding-adapter";
 import { LookupKnowledgeTool } from "@/infrastructure/tools/lookup-knowledge";
 import { InMemoryToolRegistry } from "@/infrastructure/tools/registry";
 import { LOOKUP_KNOWLEDGE_TOOL } from "@/lib/plans";
@@ -106,17 +106,17 @@ export async function runKbAgentTest(
     };
   }
 
-  const voyage = createVoyageEmbeddingAdapter();
-  if (hasIndexedDocuments && !voyage) {
-    return { error: "VOYAGE_API_KEY não configurada — necessária para buscar documentos." };
+  const embeddings = createEmbeddingAdapter();
+  if (hasIndexedDocuments && !embeddings) {
+    return { error: "Embeddings não configurados (AI Gateway) — necessários para buscar documentos." };
   }
 
   let directChunks: KbAgentTestChunk[] = [];
   let lookupCalls: KbAgentTestLookupCall[] = [];
   const tools = [];
 
-  if (hasIndexedDocuments && voyage) {
-    const baseRetriever = new PgVectorKnowledgeRetriever(db, voyage);
+  if (hasIndexedDocuments && embeddings) {
+    const baseRetriever = new PgVectorKnowledgeRetriever(db, embeddings);
     const directResult = await baseRetriever.retrieve(toOrgId(orgId), trimmed, 5);
     if (directResult.ok) {
       directChunks = mapChunks(directResult.value);

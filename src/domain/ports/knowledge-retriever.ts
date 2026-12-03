@@ -1,5 +1,5 @@
 /**
- * KnowledgeRetriever port — RAG with pgvector + Voyage embeddings.
+ * KnowledgeRetriever port — RAG with pgvector + embeddings via Vercel AI Gateway.
  */
 
 import type { Result } from "../errors";

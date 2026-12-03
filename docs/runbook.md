@@ -273,7 +273,7 @@ Falhas de processamento ficam em `webhook_failures` (payload + erro). A Meta e o
 
 ### Prerequisites
 1. Migration `00013_kb_rag.sql` applied (`supabase db push`)
-2. `VOYAGE_API_KEY` set in Vercel (embeddings via `voyage-3`, 1024 dims)
+2. AI Gateway enabled for the Vercel team (embeddings via `openai/text-embedding-3-small`, 1024 dims; OIDC auth on Vercel, `AI_GATEWAY_API_KEY` locally)
 3. Storage bucket `kb-documents` created by migration (private, 10 MB limit)
 4. Inngest function `ingest-kb-document` registered (`/api/inngest`)
 
@@ -282,7 +282,7 @@ PDF, DOCX, TXT, MD, CSV — no images.
 
 ### Ingest stuck in `processing`
 1. Check Inngest dashboard for `ingest-kb-document` failures
-2. Verify `VOYAGE_API_KEY` and Supabase service role can read Storage
+2. Check AI Gateway usage/errors in the Vercel dashboard and that Supabase service role can read Storage
 3. User can click **Retry** on failed documents in `/[orgSlug]/kb`
 
 ### Agent not using document content
@@ -310,7 +310,7 @@ Fonte: `src/lib/kb-limits.ts`.
 | Inngest | Production env | Branch env `staging` (after sync) |
 
 ### Vercel env vars (Preview → branch `staging` only)
-- Supabase staging keys, separate `ENCRYPTION_KEY`, `VOYAGE_API_KEY`, `NEXT_PUBLIC_APP_URL` (git-staging URL)
+- Supabase staging keys, separate `ENCRYPTION_KEY`, `NEXT_PUBLIC_APP_URL` (git-staging URL)
 - `INNGEST_EVENT_KEY` / `INNGEST_SIGNING_KEY` (same as prod — branch envs share keys)
 - `INNGEST_ENV=staging`
 

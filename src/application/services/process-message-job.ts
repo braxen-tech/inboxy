@@ -7,7 +7,7 @@ import { ClaudeAdapter } from "@/infrastructure/adapters/claude/adapter";
 import { GoogleCalendarAdapter } from "@/infrastructure/adapters/google-calendar/adapter";
 import { StripeCatalogAdapter } from "@/infrastructure/adapters/stripe/catalog-adapter";
 import { StripePaymentAdapter } from "@/infrastructure/adapters/stripe";
-import { createVoyageEmbeddingAdapter } from "@/infrastructure/adapters/voyage/embedding-adapter";
+import { createEmbeddingAdapter } from "@/infrastructure/adapters/embeddings/gateway-embedding-adapter";
 import { PgVectorKnowledgeRetriever } from "@/infrastructure/adapters/pgvector/knowledge-retriever";
 import { createToolRegistry } from "@/infrastructure/tools/bootstrap";
 import { AesSecretStore } from "@/infrastructure/crypto/aes-secret-store";
@@ -38,8 +38,8 @@ export async function runProcessIncomingMessageJob(
 
   const db = getAdminClient();
   const agentRunner = new ClaudeAdapter();
-  const voyage = createVoyageEmbeddingAdapter();
-  const knowledgeRetriever = voyage ? new PgVectorKnowledgeRetriever(db, voyage) : undefined;
+  const embeddings = createEmbeddingAdapter();
+  const knowledgeRetriever = embeddings ? new PgVectorKnowledgeRetriever(db, embeddings) : undefined;
   const secretStore = new AesSecretStore(encryptionKey);
   const toolRegistry = createToolRegistry({
     calendarProvider: new GoogleCalendarAdapter(),

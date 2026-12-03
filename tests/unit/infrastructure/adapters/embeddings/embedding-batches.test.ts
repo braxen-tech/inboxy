@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   buildEmbeddingBatches,
   estimateTokenCount,
-} from "@/infrastructure/adapters/voyage/embedding-batches";
+} from "@/infrastructure/adapters/embeddings/embedding-batches";
 
 describe("buildEmbeddingBatches", () => {
   it("returns empty for no texts", () => {

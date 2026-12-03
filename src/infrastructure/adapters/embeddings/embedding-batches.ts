@@ -1,6 +1,6 @@
-/** Conservative token estimate for Voyage batch sizing (no tokenizer in Node). */
+/** Conservative token estimate for embedding batch sizing (no tokenizer in Node). */
 const ESTIMATED_CHARS_PER_TOKEN = 3;
-/** voyage-3 allows 120k tokens/request — stay well below. */
+/** text-embedding-3-small allows ~300k tokens/request and 8k per input — stay well below. */
 const MAX_BATCH_TOKENS = 60_000;
 const MAX_BATCH_ITEMS = 8;
 

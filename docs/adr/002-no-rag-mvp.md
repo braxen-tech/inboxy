@@ -3,7 +3,7 @@
 ## Status
 Superseded (dez/2026)
 
-> **Situação atual:** o RAG foi implementado. Documentos (PDF, DOCX, TXT, MD, CSV) são quebrados em trechos, viram vetores na Voyage AI (`voyage-3`, 1024 dimensões) e ficam no pgvector (migração `00013_kb_rag.sql`). O agente consulta pela ferramenta `lookup_knowledge` através da porta `KnowledgeRetriever` (`PgVectorKnowledgeRetriever`). O texto livre da base continua indo no prompt. O texto abaixo é a decisão original, mantida como histórico.
+> **Situação atual:** o RAG foi implementado. Documentos (PDF, DOCX, TXT, MD, CSV) são quebrados em trechos, viram vetores no Vercel AI Gateway (`openai/text-embedding-3-small`, 1024 dimensões; até dez/2026 era a Voyage `voyage-3`) e ficam no pgvector (migração `00013_kb_rag.sql`). O agente consulta pela ferramenta `lookup_knowledge` através da porta `KnowledgeRetriever` (`PgVectorKnowledgeRetriever`). O texto livre da base continua indo no prompt. O texto abaixo é a decisão original, mantida como histórico.
 
 ## Context
 A typical clinic/barbershop knowledge base is 2-5 pages (~3,000-8,000 tokens). Claude Sonnet 4 supports 200k token context. RAG adds significant complexity: pgvector, chunking, embedding provider, retrieval pipeline.

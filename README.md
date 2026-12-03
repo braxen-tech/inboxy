@@ -23,7 +23,7 @@ Os três seguem a mesma porta, `MessagingChannel`. Um canal novo é só um adapt
 ### 2. Agente de IA
 - **Instruções e tom** definidos pela empresa (Agente de IA → Comportamento).
 - **Base de conhecimento:** texto livre e documentos (PDF, DOCX). Os documentos são quebrados em trechos,
-  transformados em vetores (Voyage AI) e consultados pela ferramenta `lookup_knowledge` (RAG).
+  transformados em vetores (Vercel AI Gateway, `openai/text-embedding-3-small`) e consultados pela ferramenta `lookup_knowledge` (RAG).
   *Por quê:* a IA só responde o que está na base e não inventa preço nem política.
 - **Ferramentas** que a IA chama sozinha:
   - agendar (`check_calendar_availability`, `book_calendar_appointment`);
@@ -106,7 +106,7 @@ WhatsApp / Telegram / Site ──► webhook / API pública ──► grava mens
                                   ┌──────────────────────────────────────┘
                                   ▼
                        IA (Claude ou chave da empresa) + ferramentas
-                       (KB/Voyage · Google Agenda · Asaas · handoff · follow-up · leads)
+                       (KB/AI Gateway · Google Agenda · Asaas · handoff · follow-up · leads)
                                   │
                                   ▼
                        resposta pelo mesmo canal ──► Inbox / Leads
@@ -123,7 +123,7 @@ WhatsApp / Telegram / Site ──► webhook / API pública ──► grava mens
 | **Vercel** | Hospeda o app, os webhooks e a API do widget | Tudo para. |
 | **Inngest** | Roda a IA, a ingestão de documentos, o follow-up e a classificação de leads | Mensagens chegam e ficam sem resposta. **Crítico.** O app precisa estar sincronizado no painel do Inngest a cada deploy (a integração da Vercel faz isso). |
 | **Anthropic** | Modelo da IA (quando a empresa não usa chave própria) | A IA falha e as conversas vão para a fila humana. |
-| **Voyage AI** | Embeddings dos documentos da base de conhecimento (upload e busca) | Upload de documentos trava em *processing* e o `lookup_knowledge` não acha nada. O texto livre continua funcionando. |
+| **Vercel AI Gateway** | Embeddings dos documentos da base de conhecimento (upload e busca). Autentica sozinho na Vercel (OIDC) | Upload de documentos trava em *processing* e o `lookup_knowledge` não acha nada. O texto livre continua funcionando. |
 | **Meta (WhatsApp Cloud API)** | Receber e enviar WhatsApp | Canal WhatsApp para. App Meta e webhook verificados ([ADR-005](docs/adr/005-meta-developer-app-setup.md)). |
 | **Telegram Bot API** | Canal Telegram | Canal Telegram para. |
 | **Google Agenda** | Agenda da empresa | A IA não agenda e passa para um humano. Se o Google recusar o acesso, o card pede para reconectar. |
@@ -143,7 +143,7 @@ Modelo completo em [`.env.example`](.env.example). Obrigatórias para o atendime
 | `ENCRYPTION_KEY` | 64 caracteres hex. Criptografa credenciais. **Nunca trocar sem migrar os dados.** |
 | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | Fila de jobs |
 | `ANTHROPIC_API_KEY` | IA da plataforma |
-| `VOYAGE_API_KEY` | RAG dos documentos |
+| `AI_GATEWAY_API_KEY` | RAG dos documentos, só em desenvolvimento local (na Vercel usa OIDC) |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | E-mails (`RESEND_DOMAIN` é opcional) |
 | `PLATFORM_ADMIN_EMAILS` | Quem acessa `/admin` |
 
@@ -201,7 +201,7 @@ Ambiente de staging: Supabase separado (`cwlgroaygsiaumnfaqrn`, hoje pausado) e 
 | `src/app/widget/`, `public/widget.js` | Chat no site |
 | `src/application/` | Casos de uso e serviços (processar mensagem, cobrança, leads, inbox…) |
 | `src/domain/` | Entidades e portas (interfaces) |
-| `src/infrastructure/` | Adaptadores (Meta, Telegram, web, Claude/OpenAI, Google Agenda, Asaas, Voyage), ferramentas da IA e repositórios |
+| `src/infrastructure/` | Adaptadores (Meta, Telegram, web, Claude/OpenAI, Google Agenda, Asaas, AI Gateway), ferramentas da IA e repositórios |
 | `src/inngest/functions/` | Jobs assíncronos |
 | `src/lib/` | Regras puras e utilitários (planos, modelos de IA, leads, CSV…) |
 | `supabase/migrations/` | Esquema do banco |

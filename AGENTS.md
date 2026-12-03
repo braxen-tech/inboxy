@@ -10,7 +10,7 @@ funcionalidades e do que precisa rodar em produção: [README.md](README.md). Op
 - Supabase (Postgres + Auth + Storage), pgvector para a base de conhecimento
 - Inngest 4 para jobs assíncronos (processar mensagem, ingestão de documentos, follow-up, classificação de leads)
 - AI SDK 6 (`ai`, `@ai-sdk/anthropic`, `@ai-sdk/openai`); modelo padrão em `src/lib/agent-models.ts`
-- Voyage AI para embeddings; Resend para e-mail; Stripe e Asaas para pagamentos
+- Vercel AI Gateway para embeddings (`src/infrastructure/adapters/embeddings/`); Resend para e-mail; Stripe e Asaas para pagamentos
 - Vitest para testes
 
 ## Comandos
@@ -33,7 +33,7 @@ Antes de commitar: `npx tsc --noEmit`, `npm run lint` e `npm test` verdes.
 |-------|--------------|
 | `src/domain/` | Entidades e portas (interfaces). Sem dependências externas. |
 | `src/application/` | Casos de uso (`use-cases/`) e serviços (`services/`). Depende só do domínio. |
-| `src/infrastructure/` | Adaptadores (Meta, Telegram, web, Claude/OpenAI, Google Agenda, Asaas, Stripe, Voyage, pgvector), ferramentas da IA (`tools/`) e repositórios |
+| `src/infrastructure/` | Adaptadores (Meta, Telegram, web, Claude/OpenAI, Google Agenda, Asaas, Stripe, embeddings, pgvector), ferramentas da IA (`tools/`) e repositórios |
 | `src/inngest/functions/` | Jobs assíncronos, registrados em `src/app/api/inngest/route.ts` |
 | `src/app/` | Rotas e telas do Next.js. Camada fina: chama serviços e casos de uso. |
 | `src/lib/` | Regras puras e utilitários (planos, autorização, modelos de IA, leads, CSV) |
