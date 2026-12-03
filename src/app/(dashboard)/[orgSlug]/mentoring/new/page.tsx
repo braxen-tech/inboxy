@@ -1,3 +1,5 @@
+import { getCalendarConnection } from "@/application/services/scheduling";
+import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { notFound, redirect } from "next/navigation";
 import { getOrgBySlug } from "@/lib/get-org";
 import { NewMentoringForm } from "./new-mentoring-form";
@@ -11,7 +13,7 @@ export default async function NewMentoringPage({ params }: Props) {
   const org = await getOrgBySlug(orgSlug);
   if (!org) notFound();
 
-  if (!org.cal_event_type_id) {
+  if (!(await getCalendarConnection(getAdminClient(), org.id))) {
     redirect(`/${orgSlug}/integrations`);
   }
 
@@ -20,7 +22,7 @@ export default async function NewMentoringPage({ params }: Props) {
       <div>
         <h1 className="text-2xl font-semibold">Nova Mentoria</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Preencha as informações. O agendamento usa o Cal.com configurado nas integrações.
+          Preencha as informações. O agendamento usa o Google Agenda conectado nas integrações.
         </p>
       </div>
       <NewMentoringForm orgSlug={orgSlug} />

@@ -23,14 +23,14 @@ export class ClaudeAdapter implements AgentRunner {
 
     const now = new Date();
     const currentDateStr = now.toLocaleDateString("pt-BR", {
-      timeZone: toolContext.calendar?.timezone ?? "America/Sao_Paulo",
+      timeZone: toolContext.calendar?.rules.timezone ?? "America/Sao_Paulo",
       weekday: "long",
       year: "numeric",
       month: "long",
       day: "numeric",
     });
     const currentTimeStr = now.toLocaleTimeString("pt-BR", {
-      timeZone: toolContext.calendar?.timezone ?? "America/Sao_Paulo",
+      timeZone: toolContext.calendar?.rules.timezone ?? "America/Sao_Paulo",
       hour: "2-digit",
       minute: "2-digit",
     });
@@ -39,7 +39,7 @@ export class ClaudeAdapter implements AgentRunner {
     // otherwise the prompt cache (prompt + knowledge base) would miss on almost every reply.
     const dateTimeBlock = [
       `## Data e hora atual`,
-      `Hoje é ${currentDateStr}, ${currentTimeStr} (fuso ${toolContext.calendar?.timezone ?? "America/Sao_Paulo"}).`,
+      `Hoje é ${currentDateStr}, ${currentTimeStr} (fuso ${toolContext.calendar?.rules.timezone ?? "America/Sao_Paulo"}).`,
       `Use sempre esta data como referência para interpretar "hoje", "amanhã", "semana que vem", etc.`,
     ].join("\n");
 
@@ -57,19 +57,21 @@ export class ClaudeAdapter implements AgentRunner {
     ];
 
     if (toolContext.calendar) {
+      const calendar = toolContext.calendar;
+      const services = calendar.services ?? [];
       systemParts.push("");
       systemParts.push(`## Instruções de agendamento`);
-      systemParts.push(`- Quando o paciente demonstrar intenção de agendar ou perguntar sobre horários disponíveis, CHAME IMEDIATAMENTE a tool check_calendar_availability com a data desejada.`);
-      systemParts.push(`- Os horários retornados pela tool já estão no fuso ${toolContext.calendar.timezone}: apresente-os como vieram, sem converter. Nunca invente horários.`);
-      systemParts.push(`- Se houver muitos horários, ofereça poucas opções (ex.: 3 a 5) próximas do que o cliente pediu.`);
-      systemParts.push(`- Após o paciente escolher um horário, IMEDIATAMENTE peça apenas nome completo e e-mail para confirmar o agendamento (não peça "qual serviço").`);
-      systemParts.push(`- Assim que receber nome e e-mail válidos, CHAME IMEDIATAMENTE book_calendar_appointment com esses dados.`);
-      systemParts.push(`- Em book_calendar_appointment, envie start como "YYYY-MM-DDTHH:mm" no horário local exatamente como listado (não converta para UTC).`);
-      systemParts.push(`- Aguarde a resposta da tool com a confirmação antes de confirmar ao paciente. Se o agendamento falhar, consulte a disponibilidade de novo e ofereça outro horário.`);
-      systemParts.push(`- Você não consegue remarcar nem cancelar agendamentos existentes: nesses casos, use transfer_to_human (se disponível) ou oriente a usar o link do e-mail de confirmação.`);
-      if (toolContext.calendar.bookingUrl) {
-        systemParts.push(`- Se o paciente recusar informar e-mail após 1 tentativa, ofereça APENAS o link: ${toolContext.calendar.bookingUrl}`);
+      systemParts.push(`- Quando o cliente demonstrar intenção de agendar ou perguntar sobre horários disponíveis, CHAME IMEDIATAMENTE a tool check_calendar_availability com a data desejada.`);
+      if (services.length > 0) {
+        systemParts.push(`- Serviços da empresa: ${services.map((s) => `${s.name} (${s.durationMinutes ?? calendar.rules.durationMinutes} min)`).join(", ")}. Se não estiver claro qual serviço o cliente quer, pergunte antes de consultar, e envie o nome em service nas duas tools.`);
       }
+      systemParts.push(`- Os horários retornados pela tool já estão no fuso ${calendar.rules.timezone} e só incluem horários com vaga: apresente-os como vieram, sem converter. Nunca invente horários.`);
+      systemParts.push(`- Se houver muitos horários, ofereça poucas opções (ex.: 3 a 5) próximas do que o cliente pediu.`);
+      systemParts.push(`- Após o cliente escolher um horário, peça o nome completo. Peça também o e-mail, dizendo que é para enviar o convite da agenda; se ele não quiser informar, agende sem e-mail.`);
+      systemParts.push(`- Assim que tiver o nome, CHAME IMEDIATAMENTE book_calendar_appointment.`);
+      systemParts.push(`- Em book_calendar_appointment, envie start como "YYYY-MM-DDTHH:mm" no horário local exatamente como listado (não converta para UTC).`);
+      systemParts.push(`- Aguarde a resposta da tool com a confirmação antes de confirmar ao cliente. Se o agendamento falhar, consulte a disponibilidade de novo e ofereça outro horário.`);
+      systemParts.push(`- Você não consegue remarcar nem cancelar agendamentos existentes: nesses casos, use transfer_to_human (se disponível).`);
     }
 
     if (tools.some((t) => t.name === "transfer_to_human")) {
@@ -114,7 +116,7 @@ export class ClaudeAdapter implements AgentRunner {
       systemParts.push(`- Ao receber o link, envie a URL completa (https://...) ao cliente.`);
       systemParts.push(`- Quando chegar a mensagem "[PAGAMENTO CONFIRMADO]", agradeça, confirme o pagamento e siga o fluxo combinado.`);
       if (toolContext.calendar) {
-        systemParts.push(`- Se as regras pedirem pagamento antes do agendamento: depois que o cliente escolher o horário, gere e envie o link e NÃO chame book_calendar_appointment até check_payment_status mostrar PAGO (ou chegar "[PAGAMENTO CONFIRMADO]"). Só então peça nome e e-mail e agende o horário combinado.`);
+        systemParts.push(`- Se as regras pedirem pagamento antes do agendamento: depois que o cliente escolher o horário, gere e envie o link e NÃO chame book_calendar_appointment até check_payment_status mostrar PAGO (ou chegar "[PAGAMENTO CONFIRMADO]"). Só então peça o nome (e o e-mail, opcional) e agende o horário combinado.`);
       }
       if (paymentRules?.trim()) {
         systemParts.push(`### Regras de pagamento do negócio (têm prioridade sobre as instruções de agendamento)`);

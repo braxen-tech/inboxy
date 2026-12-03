@@ -31,7 +31,7 @@ export const PLANS = {
     allowedIntegrations: ["cal", "store"] as PlanIntegration[],
     features: [
       "Tudo do Starter",
-      "Cal.com (agendamento)",
+      "Google Agenda (agendamento)",
       "Loja e pagamentos (Stripe)",
       "2.000 mensagens de saída/mês",
     ],
@@ -89,9 +89,8 @@ export const CHAT_PAYMENT_TOOL_NAMES = ["list_billable_services", "create_paymen
 
 export function resolveEnabledToolsForOrg(org: {
   subscription_plan?: string | null;
-  cal_managed_user_id?: number | null;
-  cal_access_token_enc?: string | null;
-  cal_event_type_id?: string | null;
+  /** Google Agenda connected and active. */
+  calendarReady?: boolean;
   stripe_account_status?: string | null;
   stripe_account_id?: string | null;
   tools_enabled?: string[] | null;
@@ -106,7 +105,7 @@ export function resolveEnabledToolsForOrg(org: {
 
   const fromPlan = toolNamesFromPlan.filter((name) => {
     if (INTEGRATION_TOOLS.cal.includes(name)) {
-      return !!org.cal_managed_user_id && !!org.cal_access_token_enc && !!org.cal_event_type_id;
+      return !!org.calendarReady;
     }
     if (INTEGRATION_TOOLS.store.includes(name)) {
       return org.stripe_account_status === "active" && !!org.stripe_account_id;

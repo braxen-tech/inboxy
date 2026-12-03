@@ -7,7 +7,7 @@
  * - agent: member with role "agent" — only the Inbox
  *
  * What (per company, `organizations.modules`):
- * - atendimento: Inbox, AI agent, knowledge base, channels, Cal.com
+ * - atendimento: Inbox, AI agent, knowledge base, channels, Google Agenda
  * - criador: store, digital products, courses, mentoring, customers, e-mails, finances
  */
 

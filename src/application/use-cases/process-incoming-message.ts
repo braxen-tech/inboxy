@@ -12,6 +12,7 @@ import { incrementUsage } from "../services/usage-tracker";
 import { needsBillingSetup } from "@/lib/billing-setup";
 import { isBotQueueStatus } from "@/lib/conversation-status";
 import { isChatPaymentsReady } from "@/application/services/chat-payments";
+import { calendarContextFromRow, getCalendarConnection, listSchedulableServices } from "@/application/services/scheduling";
 import { QUOTA_HANDOFF_MESSAGE, resolveEnabledToolsForOrg, HANDOFF_TOOL } from "@/lib/plans";
 import { handoffConversationToHuman } from "@/application/services/conversation-handoff";
 import { sendToConversation, type SendableConversation } from "@/application/services/conversation-sender";
@@ -184,26 +185,17 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       return;
     }
 
+    // A bad credential must not take the whole conversation down: answer without scheduling.
+    const calendarCtx: CalendarContext | undefined =
+      calendarContextFromRow(await getCalendarConnection(db, orgId), secretStore) ?? undefined;
+    if (calendarCtx) calendarCtx.services = await listSchedulableServices(db, orgId);
+
     const enabledToolNames = resolveEnabledToolsForOrg({
       ...org,
+      calendarReady: !!calendarCtx,
       hasKbDocuments: await orgHasReadyKbDocuments(db, orgId),
       chatPaymentsReady: await isChatPaymentsReady(db, orgId),
     });
-
-    let calendarCtx: CalendarContext | undefined;
-    if (org.cal_managed_user_id && org.cal_access_token_enc && org.cal_event_type_id) {
-      try {
-        calendarCtx = {
-          eventTypeId: org.cal_event_type_id,
-          apiToken: secretStore.decrypt(org.cal_access_token_enc),
-          timezone: org.cal_timezone ?? "America/Sao_Paulo",
-          bookingUrl: null,
-        };
-      } catch {
-        // A bad credential must not take the whole conversation down: answer without scheduling.
-        logger.error("Cannot decrypt Cal.com token; running without calendar tools", ctx);
-      }
-    }
 
     const tools = toolRegistry
       .getToolsForOrg(toOrgId(orgId), enabledToolNames)

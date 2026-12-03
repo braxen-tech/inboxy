@@ -356,7 +356,7 @@ function InviteCompanyDialog(props: {
               label="Plano"
               value={plan}
               onChange={(e) => setPlan(e.target.value as typeof plan)}
-              helperText="Agendamento (Cal.com) exige Professional ou Business."
+              helperText="Agendamento (Google Agenda) exige Professional ou Business."
             >
               {Object.entries(PLAN_LABEL).map(([v, l]) => (
                 <MenuItem key={v} value={v}>

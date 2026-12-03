@@ -232,8 +232,8 @@
     "description": "Paid 1:1 sessions — students schedule after payment",
     "new": "New mentoring",
     "empty": "No mentoring sessions yet. Create your first mentoring.",
-    "connectCalFirst": "Connect Cal.com first",
-    "needsCal": "To create mentoring sessions, connect Cal.com on the integrations page.",
+    "connectCalFirst": "Connect Google Calendar first",
+    "needsCal": "To create mentoring sessions, connect Google Calendar on the integrations page.",
     "published": "Published",
     "draft": "Draft",
     "edit": "Edit →"

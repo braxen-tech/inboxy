@@ -1,3 +1,4 @@
+import { getCalendarConnection } from "@/application/services/scheduling";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -54,7 +55,7 @@ export default async function MentoringPage({ params }: Props) {
     }
   }
 
-  const calConnected = !!org.cal_event_type_id;
+  const calConnected = !!(await getCalendarConnection(getAdminClient(), org.id));
 
   return (
     <div className="space-y-8">

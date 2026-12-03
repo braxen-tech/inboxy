@@ -93,7 +93,7 @@ Diferença principal: em vez de um webhook vindo da Meta ou do Telegram, o widge
 - **Leads:** visitante do site entra na tela de Leads com canal "Site". Se der o e-mail, ele já entra nas campanhas (com consentimento).
 
 ## O que funciona igual aos outros canais (sem código novo)
-IA com as mesmas instruções e base de conhecimento, agendamento pelo Cal.com, cobrança pelo chat, transferência
+IA com as mesmas instruções e base de conhecimento, agendamento pelo Google Agenda, cobrança pelo chat, transferência
 para humano, follow-up e limite de mensagens do plano.
 
 ## Fora desta versão

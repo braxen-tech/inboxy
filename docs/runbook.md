@@ -47,7 +47,7 @@ Três níveis:
 
 - Cadastro público fica desligado (`PUBLIC_SIGNUP_ENABLED` ausente/false): empresa só entra por convite.
 - Convites: link `/invite/<token>` (vale 7 dias, guardado só como hash), enviado via Resend (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`). A tela também mostra o link para copiar caso o e-mail não chegue.
-- **Módulos por empresa** (`organizations.modules`): `atendimento` (Inbox, Agente de IA, Base de conhecimento, WhatsApp/Telegram/chat do site, Cal.com, cobrança pelo chat, Leads) e `criador` (loja, produtos, cursos, mentorias, e-mails, financeiro). Definidos no convite (Empresa / Influencer / Completo) e editáveis no `/admin`.
+- **Módulos por empresa** (`organizations.modules`): `atendimento` (Inbox, Agente de IA, Base de conhecimento, WhatsApp/Telegram/chat do site, Google Agenda, cobrança pelo chat, Leads) e `criador` (loja, produtos, cursos, mentorias, e-mails, financeiro). Definidos no convite (Empresa / Influencer / Completo) e editáveis no `/admin`.
 - **Suspender** uma empresa bloqueia o dashboard e a IA para de responder. **Remover** é suave (`deleted_at`) e pode ser restaurado.
 
 ### Canais (WhatsApp Cloud API e Telegram)
@@ -79,15 +79,33 @@ Cada conexão tem URL própria: `POST /api/webhooks/channel/<connectionId>`.
 
 O histórico enviado ao modelo é limitado por tamanho (`src/application/services/agent-history.ts`): mensagens mais recentes até ~60 mil caracteres, mensagens gigantes cortadas (começo + fim), notas internas excluídas. O prompt + base de conhecimento ficam em cache (Anthropic) e a data/hora vai num bloco separado para não invalidar o cache.
 
-### Cal.com (agendamento pela IA)
+### Google Agenda (agendamento pela IA e mentorias)
 
-1. Crie uma API key em [Cal.com Settings → Developer → API Keys](https://app.cal.com/settings/developer/api-keys).
-2. Identifique o **Event Type ID** — é o número na URL ao editar o tipo de evento (ex.: `cal.com/event-types/123` → ID = 123).
-3. No dashboard, abra **Integrações** → card Cal.com → cole API key, Event Type ID e fuso horário.
-4. (Opcional) Cole o link público de agendamento (ex.: `https://cal.com/sua-clinica/consulta`) — a IA oferece como alternativa para pacientes que prefiram agendar sozinhos.
-5. Ao salvar, o sistema valida a credencial consultando slots. As tools `check_calendar_availability` e `book_calendar_appointment` são habilitadas automaticamente quando o plano inclui agenda (Professional, Business ou piloto) e a conexão está completa (`resolveEnabledToolsForOrg`, `src/lib/plans.ts`).
+**Configuração da plataforma (uma vez, no Google Cloud — projeto do login com Google):**
+1. *APIs e serviços → Biblioteca*: ative a **Google Calendar API**.
+2. *Google Auth Platform → Acesso a dados*: adicione o escopo `https://www.googleapis.com/auth/calendar.events`.
+3. *Google Auth Platform → Clientes* (cliente "Aplicativo da Web" do login): em **URIs de redirecionamento**, adicione
+   `https://inboxy.braxentech.com/api/integrations/google-calendar/callback` (e `http://localhost:3000/...` para dev).
+4. Vercel: `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` (os mesmos do provider Google no Supabase).
+5. *Branding*: página inicial, `/privacidade` e `/termos`; domínio `braxentech.com` verificado.
+6. *Público*: em **Teste**, o acesso expira em 7 dias e só vale para usuários de teste. Em **Produção** sem verificação
+   funciona com aviso de "app não verificado" (até 100 usuários). Para tirar o aviso, envie para verificação
+   (escopo sensível: vídeo de demonstração + justificativa).
 
-A API key é criptografada com `ENCRYPTION_KEY` e guardada em `organizations.cal_access_token_enc` (com `cal_event_type_id`, `cal_timezone` e `cal_managed_user_id`).
+**Por empresa:** Integrações → card **Google Agenda** → *Conectar Google Agenda* (admin). Depois, defina dias e horário
+de atendimento, duração, vagas por horário, intervalo, antecedência e fuso. Serviços (Agente de IA → Conhecimento) podem
+ter duração própria.
+
+**Como as vagas são contadas:** a agenda do Google é a fonte de verdade. Cada evento da agenda ocupa uma vaga no
+horário (conta o máximo de eventos simultâneos). Eventos "Fora do escritório" fecham o período inteiro. Eventos marcados
+como "Disponível", recusados, de local de trabalho ou aniversário são ignorados. Antes de criar o evento, o Inboxy
+confere a agenda de novo com uma trava curta por empresa (`calendar_connections.booking_lock_until`), então duas
+pessoas não pegam a última vaga juntas. O evento tem id derivado da conversa + horário: um retry não duplica.
+
+O refresh token fica criptografado com `ENCRYPTION_KEY` em `calendar_connections.refresh_token_enc`. As tools
+`check_calendar_availability` e `book_calendar_appointment` ligam quando o plano inclui agenda (Professional, Business
+ou piloto) e a conexão está ativa (`resolveEnabledToolsForOrg`, `src/lib/plans.ts`). Cada agendamento feito pelo Inboxy
+fica em `appointments`.
 
 ### Cobrança pelo chat (Asaas)
 
@@ -226,11 +244,11 @@ npm run inngest:dev    # terminal 2 — dev server :8288
 ### Channel disconnected
 Integrações → reconecte o canal (WhatsApp: confira token e app secret; Telegram: token do bot). Conversas desse canal param de receber respostas da IA enquanto ele estiver inativo.
 
-### Cal.com not booking
-1. Verify the org has `cal_access_token_enc`, `cal_event_type_id` and `cal_managed_user_id` filled, and a plan that includes agenda (Professional, Business or pilot)
-2. Check that `cal_access_token_enc` can be decrypted (same `ENCRYPTION_KEY` as used when connecting)
-3. If "AUTH_EXPIRED" in logs → the Cal.com API key was revoked or expired; reconnect via dashboard
-4. If "BOOKING_FAILED: Slot not available" → the time slot was taken between availability check and booking attempt; patient should retry
+### Google Agenda not booking
+1. `calendar_connections` has a row for the org with `status = 'active'`, and the plan includes agenda (Professional, Business or pilot)
+2. `status = 'error'` → Google refused the refresh token (revoked, password change, or app still in "Testing" with 7-day tokens); the admin reconnects in Integrações
+3. No slots offered → check `working_hours`, `min_notice_minutes`, `capacity`, and "Fora do escritório" events on the calendar
+4. "Esse horário acabou de ser ocupado" → the calendar filled between offer and booking; the AI offers other times
 
 ### High token usage
 - Check `usage_counters` table for per-org daily totals
@@ -244,7 +262,7 @@ Falhas de processamento ficam em `webhook_failures` (payload + erro). A Meta e o
 
 ### Token/secret rotation
 1. Generate new `ENCRYPTION_KEY`
-2. Write a migration script to re-encrypt channel credentials (`channel_connections.config`) and `cal_access_token_enc`
+2. Write a migration script to re-encrypt channel credentials (`channel_connections.config`) and `calendar_connections.refresh_token_enc`
 3. Deploy with new key
 
 ### Conversation lock stuck

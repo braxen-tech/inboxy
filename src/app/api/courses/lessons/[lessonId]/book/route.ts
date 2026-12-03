@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { getServerClientFromCookies, getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { CalComAdapter } from "@/infrastructure/adapters/cal-com/adapter";
+import { GoogleCalendarAdapter } from "@/infrastructure/adapters/google-calendar/adapter";
+import { bookSlot, calendarContextFromRow, getCalendarConnection } from "@/application/services/scheduling";
 import { AesSecretStore } from "@/infrastructure/crypto/aes-secret-store";
 
 const bookingSchema = z.object({
@@ -29,17 +30,17 @@ export async function POST(
     return NextResponse.json({ error: "Invalid input" }, { status: 400 });
   }
 
-  const { start, attendeeName, attendeeEmail, timeZone } = parsed.data;
+  const { start, attendeeName, attendeeEmail } = parsed.data;
   const db = getAdminClient();
 
   const { data: lesson } = await db
     .from("course_lessons")
-    .select("id, lesson_type, cal_event_type_id, booking_quota, module_id")
+    .select("id, title, lesson_type, booking_quota, module_id")
     .eq("id", lessonId)
     .eq("lesson_type", "mentoring")
     .maybeSingle();
 
-  if (!lesson || !lesson.cal_event_type_id) {
+  if (!lesson) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
@@ -87,37 +88,39 @@ export async function POST(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const { data: org } = await db
-    .from("organizations")
-    .select("cal_access_token_enc, cal_timezone")
-    .eq("id", course.organization_id)
-    .single();
-
-  if (!org?.cal_access_token_enc) {
-    return NextResponse.json({ error: "Calendar not configured" }, { status: 500 });
+  const key = process.env.ENCRYPTION_KEY?.trim();
+  const calendar = key
+    ? calendarContextFromRow(await getCalendarConnection(db, course.organization_id), new AesSecretStore(key))
+    : null;
+  if (!calendar) {
+    return NextResponse.json({ error: "Calendar not configured" }, { status: 503 });
   }
 
-  const secretStore = new AesSecretStore(process.env.ENCRYPTION_KEY!);
-  const apiToken = secretStore.decrypt(org.cal_access_token_enc);
+  const startAt = new Date(start);
+  if (Number.isNaN(startAt.getTime()) || startAt.getTime() <= Date.now()) {
+    return NextResponse.json({ error: "Invalid start" }, { status: 400 });
+  }
 
-  const calendar = new CalComAdapter();
-  const idempotencyKey = `mentoring:${enrollment.id}:${lessonId}:${start}`;
-
-  const result = await calendar.createBooking({
-    eventTypeId: lesson.cal_event_type_id,
-    start,
-    attendeeName,
-    attendeeEmail,
-    timeZone,
-    apiToken,
-    idempotencyKey,
-  });
+  const result = await bookSlot(
+    { db, provider: new GoogleCalendarAdapter() },
+    {
+      orgId: course.organization_id,
+      calendar,
+      start: startAt,
+      summary: `Mentoria · ${lesson.title ?? "Sessão"} · ${attendeeName}`,
+      description: `Agendado pelo Inboxy (mentoria).\nAluno: ${attendeeName}\nE-mail: ${attendeeEmail}`,
+      attendee: { name: attendeeName, email: attendeeEmail },
+      idempotencyKey: `mentoring:${enrollment.id}:${lessonId}:${startAt.toISOString()}`,
+      log: { createdBy: "mentoring" },
+    },
+  );
 
   if (!result.ok) {
-    return NextResponse.json({ error: result.error.message }, { status: 500 });
+    const status = result.error.code === "SLOT_TAKEN" || result.error.code === "BUSY" ? 409 : 502;
+    return NextResponse.json({ error: result.error.message }, { status });
   }
 
-  const booking = result.value;
+  const booking = { id: result.value.id, start: result.value.start, attendeeName, attendeeEmail };
 
   const { error: insertErr } = await db
     .from("mentoring_bookings")

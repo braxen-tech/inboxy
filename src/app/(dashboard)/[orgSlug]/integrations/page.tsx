@@ -4,7 +4,8 @@ import { getTranslations } from "next-intl/server";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { IntegrationCard } from "./integration-card";
-import { CalComCredentialsForm } from "./cal-com-credentials-form";
+import { GoogleCalendarForm } from "./google-calendar-form";
+import { getCalendarConnection, rulesFromRow } from "@/application/services/scheduling";
 import { StripeOnboarding } from "./stripe-onboarding";
 import { AsaasPaymentsForm } from "./asaas-payments-form";
 import { WebChatForm } from "./web-chat-form";
@@ -54,9 +55,10 @@ function TelegramIcon() {
 
 interface Props {
   params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<{ google?: string | string[] }>;
 }
 
-function CalComIcon() {
+function CalendarIcon() {
   return (
     <svg viewBox="0 0 24 24" className="size-5" fill="none">
       <rect x="3" y="4" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="2" />
@@ -105,8 +107,9 @@ function PaymentsIcon() {
   );
 }
 
-export default async function IntegrationsPage({ params }: Props) {
+export default async function IntegrationsPage({ params, searchParams }: Props) {
   const { orgSlug } = await params;
+  const { google } = await searchParams;
   const auth = await requireOrgAdmin(orgSlug);
   if (!auth.ok) notFound();
   const [org, t] = await Promise.all([
@@ -136,7 +139,7 @@ export default async function IntegrationsPage({ params }: Props) {
   const isPayActive = payConn?.status === "active";
 
   const aiProvider: AiProvider | null = isAiProvider(org.ai_provider) && org.ai_api_key_enc ? org.ai_provider : null;
-  const isCalActive = !!org.cal_managed_user_id && !!org.cal_access_token_enc;
+  const calendar = await getCalendarConnection(getAdminClient(), org.id);
   const isStripeActive = org.stripe_account_status === "active";
 
   return (
@@ -232,25 +235,6 @@ export default async function IntegrationsPage({ params }: Props) {
         </IntegrationCard>
 
         <IntegrationCard
-          name="Cal.com"
-          description={t("calDescription")}
-          summary={
-            isCalActive
-              ? `Event Type: ${org.cal_event_type_id} · ${org.cal_timezone ?? "America/Sao_Paulo"}`
-              : t("pending")
-          }
-          icon={<CalComIcon />}
-          status={isCalActive ? "active" : "pending"}
-        >
-          <CalComCredentialsForm
-            orgSlug={orgSlug}
-            isConnected={isCalActive}
-            savedEventTypeId={org.cal_event_type_id ?? ""}
-            savedTimezone={org.cal_timezone ?? "America/Sao_Paulo"}
-          />
-        </IntegrationCard>
-
-        <IntegrationCard
           name="Pagamentos (Asaas)"
           description="Cobre seus clientes pelo WhatsApp e Telegram com Pix, boleto ou cartão"
           summary={isPayActive ? "Ativo" : t("pending")}
@@ -261,6 +245,35 @@ export default async function IntegrationsPage({ params }: Props) {
         </IntegrationCard>
         </>
         )}
+
+        <IntegrationCard
+          name="Google Agenda"
+          description="Agendamentos pela IA direto na agenda do Google da empresa, com vagas por horário"
+          summary={
+            calendar
+              ? calendar.status === "error"
+                ? "Reconectar"
+                : (calendar.account_email ?? "Conectado")
+              : t("pending")
+          }
+          icon={<CalendarIcon />}
+          status={calendar?.status === "active" ? "active" : "pending"}
+        >
+          <GoogleCalendarForm
+            orgSlug={orgSlug}
+            flash={typeof google === "string" ? google : null}
+            connection={
+              calendar
+                ? {
+                    status: calendar.status,
+                    accountEmail: calendar.account_email,
+                    lastError: calendar.last_error,
+                    rules: rulesFromRow(calendar),
+                  }
+                : null
+            }
+          />
+        </IntegrationCard>
 
         {criador && (
 

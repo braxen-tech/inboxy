@@ -22,9 +22,7 @@ describe("plans", () => {
   it("resolveEnabledToolsForOrg gates by plan and connection", () => {
     const starterOnly = resolveEnabledToolsForOrg({
       subscription_plan: "starter",
-      cal_managed_user_id: 1,
-      cal_access_token_enc: "x",
-      cal_event_type_id: "1",
+      calendarReady: true,
       stripe_account_status: "active",
       stripe_account_id: "acct_test",
     });
@@ -32,14 +30,15 @@ describe("plans", () => {
 
     const proConnected = resolveEnabledToolsForOrg({
       subscription_plan: "professional",
-      cal_managed_user_id: 1,
-      cal_access_token_enc: "x",
-      cal_event_type_id: "1",
+      calendarReady: true,
       stripe_account_status: "active",
       stripe_account_id: "acct_test",
     });
     expect(proConnected).toContain("create_checkout");
     expect(proConnected).toContain("book_calendar_appointment");
+
+    const proNoCalendar = resolveEnabledToolsForOrg({ subscription_plan: "professional", calendarReady: false });
+    expect(proNoCalendar).not.toContain("check_calendar_availability");
   });
 
   it("always includes transfer_to_human and drops legacy Chatwoot tools", () => {

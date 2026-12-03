@@ -35,7 +35,7 @@ export default async function AgentPage({ params, searchParams }: Props) {
   const db = getAdminClient();
   // Both return nothing until migration 00051 is applied.
   const [{ data: services }, { data: payConn }] = await Promise.all([
-    db.from("services").select("id, name, description, price_cents").eq("organization_id", org.id).eq("active", true).order("sort").order("created_at"),
+    db.from("services").select("id, name, description, price_cents, duration_minutes").eq("organization_id", org.id).eq("active", true).order("sort").order("created_at"),
     db.from("payment_connections").select("status").eq("organization_id", org.id).eq("is_default", true).maybeSingle(),
   ]);
   const initialTab: AgentTab = (AGENT_TABS as readonly string[]).includes(tab ?? "") ? (tab as AgentTab) : "comportamento";

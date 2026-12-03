@@ -32,11 +32,12 @@ export type { SecretStore } from "./secret-store";
 
 export type {
   CalendarProvider,
-  Slot,
-  Booking,
+  CalendarAccess,
+  CalendarBusyEvent,
   CalendarError,
-  ListSlotsParams,
-  CreateBookingParams,
+  CreateCalendarEventParams,
+  CreatedCalendarEvent,
+  ScheduleRules,
 } from "./calendar-provider";
 
 export type {

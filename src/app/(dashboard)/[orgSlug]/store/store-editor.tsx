@@ -103,7 +103,7 @@ function externalUrlLabel(blockType: StoreBlock["type"]): string {
 function externalUrlHelp(blockType: StoreBlock["type"]): string {
   if (blockType === "link") return "Para onde o cliente vai ao clicar neste link.";
   if (blockType === "booking") {
-    return "Só preencha se NÃO usar a integração Cal.com (em Integrações). Com o Cal.com conectado, o agendamento acontece direto pelo chat.";
+    return "Só preencha se NÃO usar o Google Agenda (em Integrações). Com a agenda conectada, o agendamento acontece direto pelo chat.";
   }
   return "Deixe em branco: com um preço definido acima, o Inboxy já gera o link de pagamento (Asaas) automaticamente ao clicar em \"Comprar\". Preencha só se quiser usar um checkout de outro lugar.";
 }

@@ -47,7 +47,6 @@ export function LessonEditor({ orgSlug, courseId, lesson }: Props) {
   const [description, setDescription] = useState(lesson.description ?? "");
   const [isPreview, setIsPreview] = useState(lesson.is_preview);
   const [published, setPublished] = useState(lesson.published);
-  const [calEventTypeId, setCalEventTypeId] = useState(lesson.cal_event_type_id ?? "");
   const [bookingQuota, setBookingQuota] = useState(lesson.booking_quota ?? 1);
   const [saved, setSaved] = useState(false);
 
@@ -59,7 +58,7 @@ export function LessonEditor({ orgSlug, courseId, lesson }: Props) {
         description,
         isPreview,
         published,
-        ...(lesson.lesson_type === "mentoring" ? { calEventTypeId: calEventTypeId, bookingQuota } : {}),
+        ...(lesson.lesson_type === "mentoring" ? { bookingQuota } : {}),
       });
       setSaved(true);
       router.refresh();
@@ -106,22 +105,10 @@ export function LessonEditor({ orgSlug, courseId, lesson }: Props) {
         <div className="rounded-lg border p-6 space-y-5">
           <h2 className="font-semibold">Configuração da mentoria</h2>
           <p className="text-sm text-muted-foreground">
-            Configure o Event Type ID do Cal.com para esta sessão de mentoria.
+            Os horários vêm do Google Agenda conectado em Integrações.
             O aluno só poderá agendar após efetuar o pagamento.
           </p>
 
-          <div className="space-y-2">
-            <Label htmlFor="calEventTypeId">Cal.com Event Type ID</Label>
-            <Input
-              id="calEventTypeId"
-              value={calEventTypeId}
-              onChange={(e) => setCalEventTypeId(e.target.value)}
-              placeholder="Ex: 123456"
-            />
-            <p className="text-xs text-muted-foreground">
-              Encontre o ID do evento nas configurações do Cal.com
-            </p>
-          </div>
 
           <div className="space-y-2">
             <Label htmlFor="bookingQuota">Sessões por compra</Label>

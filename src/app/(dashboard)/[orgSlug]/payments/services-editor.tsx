@@ -23,6 +23,7 @@ export interface ServiceRow {
   name: string;
   description: string | null;
   price_cents: number;
+  duration_minutes?: number | null;
 }
 
 function toCents(v: string): number {
@@ -43,16 +44,25 @@ export function ServicesEditor({
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
+  const [duration, setDuration] = useState("");
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [pending, start] = useTransition();
 
   function add() {
     start(async () => {
-      const r = await saveServiceAction({ orgSlug, name, description, priceCents: toCents(price), active: true });
+      const r = await saveServiceAction({
+        orgSlug,
+        name,
+        description,
+        priceCents: toCents(price),
+        durationMinutes: duration ? Number(duration) : null,
+        active: true,
+      });
       if ("error" in r && r.error) return setMessage({ type: "error", text: r.error });
       setName("");
       setPrice("");
       setDescription("");
+      setDuration("");
       setMessage(null);
       router.refresh();
     });
@@ -71,7 +81,8 @@ export function ServicesEditor({
       <Box>
         <Typography variant="h6">Serviços cobráveis</Typography>
         <Typography variant="body2" color="text.secondary">
-          A IA e a equipe só cobram valores desta tabela. Ex.: Banho R$ 60, Tosa R$ 80.
+          A IA e a equipe só cobram valores desta tabela. Ex.: Banho R$ 60, Tosa R$ 80. A duração (opcional) define o
+          tamanho do horário no Google Agenda.
         </Typography>
       </Box>
       {!paymentsActive && (
@@ -96,7 +107,7 @@ export function ServicesEditor({
                   </IconButton>
                 }
               >
-                <ListItemText primary={`${s.name} · ${formatBRL(s.price_cents)}`} secondary={s.description} />
+                <ListItemText primary={`${s.name} · ${formatBRL(s.price_cents)}${s.duration_minutes ? ` · ${s.duration_minutes} min` : ""}`} secondary={s.description} />
               </ListItem>
             ))}
           </List>
@@ -110,6 +121,13 @@ export function ServicesEditor({
           value={price}
           onChange={(e) => setPrice(e.target.value.replace(/[^\d.,]/g, ""))}
           slotProps={{ input: { startAdornment: <InputAdornment position="start">R$</InputAdornment> } }}
+          sx={{ flex: 1 }}
+        />
+        <TextField
+          size="small"
+          label="Duração (min)"
+          value={duration}
+          onChange={(e) => setDuration(e.target.value.replace(/\D/g, ""))}
           sx={{ flex: 1 }}
         />
         <TextField size="small" label="Descrição (opcional)" value={description} onChange={(e) => setDescription(e.target.value)} sx={{ flex: 2 }} />

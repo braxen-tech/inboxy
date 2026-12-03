@@ -67,17 +67,18 @@ const serviceSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome.").max(120),
   description: z.string().trim().max(500).optional(),
   priceCents: z.number().int().min(100, "Preço mínimo R$ 1,00.").max(10_000_000),
+  durationMinutes: z.number().int().min(5, "Duração mínima: 5 minutos.").max(720).nullable().optional(),
   active: z.boolean().default(true),
 });
 
 export async function saveServiceAction(raw: z.input<typeof serviceSchema>) {
   const parsed = serviceSchema.safeParse(raw);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
-  const { orgSlug, id, name, description, priceCents, active } = parsed.data;
+  const { orgSlug, id, name, description, priceCents, durationMinutes, active } = parsed.data;
   const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
   if (!auth.ok) return { error: auth.error };
   const db = getAdminClient();
-  const row = { name, description: description || null, price_cents: priceCents, active };
+  const row = { name, description: description || null, price_cents: priceCents, duration_minutes: durationMinutes ?? null, active };
   const { error } = id
     ? await db.from("services").update(row).eq("id", id).eq("organization_id", auth.org.id)
     : await db.from("services").insert({ ...row, organization_id: auth.org.id });

@@ -4,7 +4,7 @@ import {
 } from "@/application/use-cases/process-incoming-message";
 import { createMessagingChannel } from "@/infrastructure/adapters/messaging-channel-factory";
 import { ClaudeAdapter } from "@/infrastructure/adapters/claude/adapter";
-import { CalComAdapter } from "@/infrastructure/adapters/cal-com/adapter";
+import { GoogleCalendarAdapter } from "@/infrastructure/adapters/google-calendar/adapter";
 import { StripeCatalogAdapter } from "@/infrastructure/adapters/stripe/catalog-adapter";
 import { StripePaymentAdapter } from "@/infrastructure/adapters/stripe";
 import { createVoyageEmbeddingAdapter } from "@/infrastructure/adapters/voyage/embedding-adapter";
@@ -42,7 +42,7 @@ export async function runProcessIncomingMessageJob(
   const knowledgeRetriever = voyage ? new PgVectorKnowledgeRetriever(db, voyage) : undefined;
   const secretStore = new AesSecretStore(encryptionKey);
   const toolRegistry = createToolRegistry({
-    calendarProvider: new CalComAdapter(),
+    calendarProvider: new GoogleCalendarAdapter(),
     productCatalog: new StripeCatalogAdapter(db),
     paymentGateway: new StripePaymentAdapter(),
     knowledgeRetriever,

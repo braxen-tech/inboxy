@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { CheckCalendarAvailabilityTool } from "@/infrastructure/tools/check-calendar-availability";
 import { BookCalendarAppointmentTool } from "@/infrastructure/tools/book-calendar-appointment";
 import { Ok, Err } from "@/domain/errors";
-import type { CalendarProvider, ToolContext } from "@/domain/ports";
+import type { CalendarProvider, CalendarContext, ToolContext } from "@/domain/ports";
 import type { OrgId } from "@/domain/value-objects";
 
 // "Now" = Wed 2026-12-02 09:00 in São Paulo (UTC-3).
@@ -16,211 +17,206 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** Supabase stand-in: every chain resolves to a row, so the booking lock is always acquired. */
+function fakeDb() {
+  const calls: { table: string; method: string; args: unknown[] }[] = [];
+  const make = (table: string): unknown =>
+    new Proxy(
+      {},
+      {
+        get(_t, prop) {
+          if (prop === "then") return (resolve: (v: unknown) => void) => resolve({ data: { id: "row" }, error: null });
+          return (...args: unknown[]) => {
+            calls.push({ table, method: String(prop), args });
+            return make(table);
+          };
+        },
+      },
+    );
+  return { db: { from: (table: string) => make(table) } as unknown as SupabaseClient, calls };
+}
+
+function makeCalendar(overrides?: Partial<CalendarContext["rules"]>, services?: CalendarContext["services"]): CalendarContext {
+  return {
+    access: { refreshToken: "rt", calendarId: "primary" },
+    rules: {
+      timezone: "America/Sao_Paulo",
+      workingHours: { "4": [{ start: "09:00", end: "12:00" }] }, // Thursday 2026-12-03
+      durationMinutes: 60,
+      bufferMinutes: 0,
+      capacity: 1,
+      minNoticeMinutes: 0,
+      ...overrides,
+    },
+    services,
+  };
+}
+
 function makeCtx(overrides?: Partial<ToolContext>): ToolContext {
   return {
     orgId: "org-1" as OrgId,
     contactPhone: "+5511999999999",
     conversationId: "conv-1",
-    calendar: {
-      eventTypeId: "123",
-      apiToken: "cal_test",
-      timezone: "America/Sao_Paulo",
-      bookingUrl: "https://cal.com/clinica/consulta",
-    },
+    calendar: makeCalendar(),
     ...overrides,
   };
 }
 
-function makeMockProvider(): CalendarProvider {
+function makeProvider(events: { start: string; end: string; blocksAll?: boolean }[] = []): CalendarProvider {
   return {
-    listSlots: vi.fn(),
-    createBooking: vi.fn(),
+    listEvents: vi.fn().mockResolvedValue(Ok(events.map((e) => ({ blocksAll: false, ...e })))),
+    createEvent: vi.fn().mockImplementation(async (_a, p) => Ok({ id: "evt-1", start: p.start, end: p.end, url: null })),
+    deleteEvent: vi.fn().mockResolvedValue(Ok(undefined)),
   };
 }
 
 describe("CheckCalendarAvailabilityTool", () => {
   it("returns error when calendar context is missing", async () => {
-    const tool = new CheckCalendarAvailabilityTool(makeMockProvider());
+    const tool = new CheckCalendarAvailabilityTool(makeProvider());
     const result = await tool.execute(makeCtx({ calendar: undefined }), { startDate: "2026-12-03", endDate: "2026-12-05" });
-
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe("EXECUTION_FAILED");
   });
 
   it("validates date range exceeding 14 days and bad formats", async () => {
-    const tool = new CheckCalendarAvailabilityTool(makeMockProvider());
-
+    const tool = new CheckCalendarAvailabilityTool(makeProvider());
     const tooLong = await tool.execute(makeCtx(), { startDate: "2026-12-03", endDate: "2026-12-25" });
     expect(tooLong.ok).toBe(false);
     if (!tooLong.ok) expect(tooLong.error.code).toBe("VALIDATION_FAILED");
-
     const badFormat = await tool.execute(makeCtx(), { startDate: "03/12/2026", endDate: "2026-12-05" });
     expect(badFormat.ok).toBe(false);
   });
 
-  it("shows slots in the org's local time, whatever format Cal.com returns", async () => {
-    const provider = makeMockProvider();
-    vi.mocked(provider.listSlots).mockResolvedValue(
-      Ok([
-        { start: "2026-12-03T09:00:00.000-03:00", end: "" }, // with offset
-        { start: "2026-12-03T13:30:00.000Z", end: "" }, // UTC → 10:30 local
-        { start: "2026-12-04T11:00:00.000Z", end: "" }, // → 08:00 local
-      ]),
-    );
+  it("lists slots with room in local time, hiding full ones", async () => {
+    // 10:00–11:00 local is taken by one event; capacity 1 → that hour disappears.
+    const provider = makeProvider([{ start: "2026-12-03T13:00:00Z", end: "2026-12-03T14:00:00Z" }]);
     const tool = new CheckCalendarAvailabilityTool(provider);
-
-    const result = await tool.execute(makeCtx(), { startDate: "2026-12-03", endDate: "2026-12-05" });
-
+    const result = await tool.execute(makeCtx(), { startDate: "2026-12-03", endDate: "2026-12-03" });
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.value).toContain("quinta-feira, 03/12/2026 [2026-12-03]: 09:00, 10:30");
-      expect(result.value).toContain("sexta-feira, 04/12/2026 [2026-12-04]: 08:00");
-      expect(result.value).not.toContain("13:30");
-      expect(result.value).toContain("YYYY-MM-DDTHH:mm");
+      expect(result.value).toContain("[2026-12-03]: 09:00, 11:00");
+      expect(result.value).not.toContain("10:00");
     }
   });
 
-  it("drops slots that are already in the past", async () => {
-    const provider = makeMockProvider();
-    vi.mocked(provider.listSlots).mockResolvedValue(
-      Ok([
-        { start: "2026-12-02T08:00:00.000-03:00", end: "" }, // before now
-        { start: "2026-12-02T15:00:00.000-03:00", end: "" },
-      ]),
-    );
+  it("keeps a slot while there is still capacity", async () => {
+    const provider = makeProvider([
+      { start: "2026-12-03T13:00:00Z", end: "2026-12-03T14:00:00Z" },
+      { start: "2026-12-03T13:00:00Z", end: "2026-12-03T14:00:00Z" },
+    ]);
     const tool = new CheckCalendarAvailabilityTool(provider);
+    const ctx = makeCtx({ calendar: makeCalendar({ capacity: 3 }) });
+    const result = await tool.execute(ctx, { startDate: "2026-12-03", endDate: "2026-12-03" });
+    if (result.ok) expect(result.value).toContain("09:00, 10:00, 11:00");
+  });
 
-    const result = await tool.execute(makeCtx(), { startDate: "2026-12-02", endDate: "2026-12-02" });
-
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.value).not.toContain("08:00");
-      expect(result.value).toContain("15:00");
+  it("uses the service duration and rejects unknown services", async () => {
+    const tool = new CheckCalendarAvailabilityTool(makeProvider());
+    const ctx = makeCtx({
+      calendar: makeCalendar({}, [{ id: "svc-1", name: "Banho e tosa", durationMinutes: 90 }]),
+    });
+    const ok = await tool.execute(ctx, { startDate: "2026-12-03", endDate: "2026-12-03", service: "banho" });
+    expect(ok.ok).toBe(true);
+    if (ok.ok) {
+      expect(ok.value).toContain("Banho e tosa (90 min");
+      expect(ok.value).toContain("[2026-12-03]: 09:00, 10:30"); // 90-min steps inside 09:00–12:00
     }
+    const unknown = await tool.execute(ctx, { startDate: "2026-12-03", endDate: "2026-12-03", service: "consulta" });
+    expect(unknown.ok).toBe(false);
   });
 
   it("returns message when no slots", async () => {
-    const provider = makeMockProvider();
-    vi.mocked(provider.listSlots).mockResolvedValue(Ok([]));
-    const tool = new CheckCalendarAvailabilityTool(provider);
+    const tool = new CheckCalendarAvailabilityTool(
+      makeProvider([{ start: "2026-12-03T00:00:00Z", end: "2026-12-04T00:00:00Z", blocksAll: true }]),
+    );
+    const result = await tool.execute(makeCtx(), { startDate: "2026-12-03", endDate: "2026-12-03" });
+    if (result.ok) expect(result.value).toContain("Nenhum horário disponível");
+  });
 
-    const result = await tool.execute(makeCtx(), { startDate: "2026-12-03", endDate: "2026-12-05" });
-
-    expect(result.ok).toBe(true);
-    if (result.ok) expect(result.value).toContain("Nenhum horário");
+  it("asks for a human when Google access expired", async () => {
+    const provider = makeProvider();
+    vi.mocked(provider.listEvents).mockResolvedValue(Err({ code: "AUTH_EXPIRED", message: "x" }));
+    const { db, calls } = fakeDb();
+    const tool = new CheckCalendarAvailabilityTool(provider, db);
+    const result = await tool.execute(makeCtx(), { startDate: "2026-12-03", endDate: "2026-12-03" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.message).toContain("atendente humano");
+    expect(calls.some((c) => c.table === "calendar_connections" && c.method === "update")).toBe(true);
   });
 });
 
 describe("BookCalendarAppointmentTool", () => {
-  const booked = Ok({
-    id: "456",
-    eventTypeId: "123",
-    start: "2026-12-03T12:00:00.000Z",
-    attendeeName: "João Silva",
-    attendeeEmail: "joao@test.com",
-  });
-
   it("returns error when calendar context is missing", async () => {
-    const tool = new BookCalendarAppointmentTool(makeMockProvider());
-    const result = await tool.execute(makeCtx({ calendar: undefined }), {
-      start: "2026-12-03T09:00",
-      attendeeName: "João",
-      attendeeEmail: "joao@test.com",
-    });
-
+    const { db } = fakeDb();
+    const tool = new BookCalendarAppointmentTool(makeProvider(), db);
+    const result = await tool.execute(makeCtx({ calendar: undefined }), { start: "2026-12-03T09:00", attendeeName: "Ana" });
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.code).toBe("EXECUTION_FAILED");
   });
 
-  it("validates input schema", async () => {
-    const tool = new BookCalendarAppointmentTool(makeMockProvider());
-    const result = await tool.execute(makeCtx(), { start: "2026-12-03T09:00", attendeeName: "J" });
-
+  it("validates input", async () => {
+    const { db } = fakeDb();
+    const tool = new BookCalendarAppointmentTool(makeProvider(), db);
+    const result = await tool.execute(makeCtx(), { start: "2026-12-03T09:00", attendeeName: "Ana", attendeeEmail: "nope" });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe("VALIDATION_FAILED");
   });
 
-  it("converts the local wall-clock time to UTC before booking", async () => {
-    const provider = makeMockProvider();
-    vi.mocked(provider.createBooking).mockResolvedValue(booked);
-    const tool = new BookCalendarAppointmentTool(provider);
-
+  it("books the local wall-clock time on the calendar and logs it", async () => {
+    const provider = makeProvider();
+    const { db, calls } = fakeDb();
+    const tool = new BookCalendarAppointmentTool(provider, db);
     const result = await tool.execute(makeCtx(), {
-      start: "2026-12-03T09:00",
-      attendeeName: "João Silva",
-      attendeeEmail: "joao@test.com",
+      start: "2026-12-03T10:00",
+      attendeeName: "Ana Souza",
+      attendeeEmail: "ana@example.com",
     });
-
     expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.value).toContain("Agendamento confirmado");
-      expect(result.value).toContain("03/12/2026 às 09:00");
-      expect(result.value).toContain("João Silva");
-    }
-    expect(provider.createBooking).toHaveBeenCalledWith(
-      expect.objectContaining({
-        start: "2026-12-03T12:00:00.000Z",
-        attendeePhone: "+5511999999999",
-        idempotencyKey: "conv-1:2026-12-03T12:00:00.000Z",
-      }),
-    );
+    const params = vi.mocked(provider.createEvent).mock.calls[0]![1];
+    expect(params.start).toBe("2026-12-03T13:00:00.000Z");
+    expect(params.end).toBe("2026-12-03T14:00:00.000Z");
+    expect(params.attendee).toEqual({ name: "Ana Souza", email: "ana@example.com" });
+    expect(params.description).toContain("+5511999999999");
+    expect(calls.some((c) => c.table === "appointments" && c.method === "upsert")).toBe(true);
+    if (result.ok) expect(result.value).toContain("quinta-feira, 03/12/2026 às 10:00");
   });
 
-  it("accepts an explicit ISO time with offset", async () => {
-    const provider = makeMockProvider();
-    vi.mocked(provider.createBooking).mockResolvedValue(booked);
-    const tool = new BookCalendarAppointmentTool(provider);
-
-    await tool.execute(makeCtx(), { start: "2026-12-03T12:00:00Z", attendeeName: "João Silva", attendeeEmail: "joao@test.com" });
-
-    expect(provider.createBooking).toHaveBeenCalledWith(expect.objectContaining({ start: "2026-12-03T12:00:00.000Z" }));
+  it("books without e-mail (no invite sent)", async () => {
+    const provider = makeProvider();
+    const { db } = fakeDb();
+    const tool = new BookCalendarAppointmentTool(provider, db);
+    const result = await tool.execute(makeCtx(), { start: "2026-12-03T09:00", attendeeName: "Ana" });
+    expect(result.ok).toBe(true);
+    expect(vi.mocked(provider.createEvent).mock.calls[0]![1].attendee).toBeUndefined();
   });
 
-  it("omits non-E.164 contact identifiers as phone", async () => {
-    const provider = makeMockProvider();
-    vi.mocked(provider.createBooking).mockResolvedValue(booked);
-    const tool = new BookCalendarAppointmentTool(provider);
-
-    await tool.execute(makeCtx({ contactPhone: "cw-contact:42" }), {
-      start: "2026-12-03T09:00",
-      attendeeName: "João Silva",
-      attendeeEmail: "joao@test.com",
-    });
-
-    expect(provider.createBooking).toHaveBeenCalledWith(expect.objectContaining({ attendeePhone: undefined }));
-  });
-
-  it("rejects past or invalid times without calling Cal.com", async () => {
-    const provider = makeMockProvider();
-    const tool = new BookCalendarAppointmentTool(provider);
-
-    const past = await tool.execute(makeCtx(), { start: "2026-12-01T09:00", attendeeName: "João Silva", attendeeEmail: "joao@test.com" });
-    const invalid = await tool.execute(makeCtx(), { start: "amanhã às 9h", attendeeName: "João Silva", attendeeEmail: "joao@test.com" });
-    const impossible = await tool.execute(makeCtx(), { start: "2027-02-30T09:00", attendeeName: "João Silva", attendeeEmail: "joao@test.com" });
-
-    for (const r of [past, invalid, impossible]) {
-      expect(r.ok).toBe(false);
-      if (!r.ok) expect(r.error.code).toBe("VALIDATION_FAILED");
-    }
-    expect(provider.createBooking).not.toHaveBeenCalled();
-  });
-
-  it("returns friendly error on booking failure", async () => {
-    const provider = makeMockProvider();
-    vi.mocked(provider.createBooking).mockResolvedValue(Err({ code: "BOOKING_FAILED", message: "Slot not available" }));
-    const tool = new BookCalendarAppointmentTool(provider);
-
-    const result = await tool.execute(makeCtx(), {
-      start: "2026-12-03T09:00",
-      attendeeName: "João Silva",
-      attendeeEmail: "joao@test.com",
-    });
-
+  it("refuses a slot that filled up since it was offered", async () => {
+    const provider = makeProvider([{ start: "2026-12-03T13:00:00Z", end: "2026-12-03T14:00:00Z" }]);
+    const { db } = fakeDb();
+    const tool = new BookCalendarAppointmentTool(provider, db);
+    const result = await tool.execute(makeCtx(), { start: "2026-12-03T10:00", attendeeName: "Ana" });
     expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.code).toBe("EXECUTION_FAILED");
-      expect(result.error.message).toContain("Slot not available");
-      expect(result.error.message).toContain("consulte a disponibilidade");
-    }
+    if (!result.ok) expect(result.error.message).toContain("acabou de ser ocupado");
+    expect(provider.createEvent).not.toHaveBeenCalled();
+  });
+
+  it("rejects past or invalid times without touching the calendar", async () => {
+    const provider = makeProvider();
+    const { db } = fakeDb();
+    const tool = new BookCalendarAppointmentTool(provider, db);
+    const past = await tool.execute(makeCtx(), { start: "2026-12-01T10:00", attendeeName: "Ana" });
+    expect(past.ok).toBe(false);
+    const invalid = await tool.execute(makeCtx(), { start: "2026-02-30T10:00", attendeeName: "Ana" });
+    expect(invalid.ok).toBe(false);
+    expect(provider.listEvents).not.toHaveBeenCalled();
+  });
+
+  it("uses one idempotency key per conversation and time", async () => {
+    const provider = makeProvider();
+    const { db } = fakeDb();
+    const tool = new BookCalendarAppointmentTool(provider, db);
+    await tool.execute(makeCtx(), { start: "2026-12-03T09:00", attendeeName: "Ana" });
+    expect(vi.mocked(provider.createEvent).mock.calls[0]![1].idempotencyKey).toBe(
+      "conversation:conv-1:2026-12-03T12:00:00.000Z",
+    );
   });
 });

@@ -7,88 +7,85 @@ import {
   AesSecretStore,
   isValidEncryptionKeyHex,
 } from "@/infrastructure/crypto/aes-secret-store";
-import { connectCalCom, disconnectCalCom } from "@/application/use-cases/connect-cal-com";
-import { CalComAdapter } from "@/infrastructure/adapters/cal-com/adapter";
-import { CalComClient } from "@/infrastructure/adapters/cal-com/client";
-import { findEventTypeIdBySlug, parseCalEventRef } from "@/lib/cal-event-ref";
+import { revokeGoogleToken } from "@/infrastructure/adapters/google-calendar/oauth";
+import { normalizeWorkingHours } from "@/lib/calendar-slots";
 import { provisionStripeConnectedAccount, disconnectStripe, refreshStripeAccountStatus } from "@/application/use-cases/connect-stripe";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdmin, requireOrgAdminWithModule } from "@/lib/authz-server";
 import { isValidTimeZone } from "@/lib/timezone";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
-// --- Cal.com (módulo atendimento) ---
+// --- Google Agenda (agendamento: IA e mentorias) ---
 
-const calSchema = z.object({
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use o formato HH:mm.");
+const calendarRulesSchema = z.object({
   orgSlug: z.string().min(1),
-  apiKey: z.string().min(5).max(512),
-  eventTypeId: z.string().trim().min(1, "Informe o link ou o ID do tipo de evento.").max(300),
   timezone: z.string().trim().min(1).max(64),
+  workingHours: z.record(
+    z.string().regex(/^[0-6]$/),
+    z.array(z.object({ start: hhmm, end: hhmm })).max(4),
+  ),
+  durationMinutes: z.number().int().min(5, "Duração mínima: 5 minutos.").max(720),
+  bufferMinutes: z.number().int().min(0).max(240),
+  capacity: z.number().int().min(1, "Pelo menos 1 vaga por horário.").max(100),
+  minNoticeMinutes: z.number().int().min(0).max(43_200),
 });
 
-export async function saveCalComCredentials(raw: z.infer<typeof calSchema>) {
+export async function saveCalendarRulesAction(raw: z.input<typeof calendarRulesSchema>) {
   scheduleTelemetryFlush();
-  const parsed = calSchema.safeParse(raw);
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Dados inválidos. Verifique os campos." };
-  }
-  const { orgSlug, apiKey, timezone } = parsed.data;
+  const parsed = calendarRulesSchema.safeParse(raw);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos. Verifique os campos." };
+  const { orgSlug, timezone, workingHours, durationMinutes, bufferMinutes, capacity, minNoticeMinutes } = parsed.data;
   if (!isValidTimeZone(timezone)) {
     return { error: `Fuso horário inválido: "${timezone}". Use o formato IANA, ex.: America/Sao_Paulo.` };
   }
+  for (const windows of Object.values(workingHours)) {
+    if (windows.some((w) => w.start >= w.end)) return { error: "Em cada dia, o horário de início deve ser antes do fim." };
+  }
 
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgAdmin(orgSlug);
   if (!auth.ok) return { error: auth.error };
 
-  const ref = parseCalEventRef(parsed.data.eventTypeId);
-  if (!ref) return { error: "Cole o link do evento (ex.: cal.com/seu-usuario/consulta) ou o ID numérico." };
-  let eventTypeId: string;
-  if (ref.kind === "id") {
-    eventTypeId = ref.id;
-  } else {
-    const res = await new CalComClient({ apiToken: apiKey.trim() }).request<unknown>({
-      method: "GET",
-      path: "/v2/event-types",
-      apiVersion: "2024-06-14",
-    });
-    if (!res.ok) {
-      return {
-        error:
-          res.status === 401 || res.status === 403
-            ? "A API key do Cal.com foi recusada. Gere uma nova em Settings → Developer → API Keys."
-            : "Não foi possível consultar seus tipos de evento no Cal.com. Tente de novo.",
-      };
-    }
-    const found = findEventTypeIdBySlug(res.data, ref.slug);
-    if (!found) {
-      return { error: `Não achamos o evento "${ref.slug}" na sua conta do Cal.com. Confira o link do evento.` };
-    }
-    eventTypeId = found;
-  }
-
-  const key = process.env.ENCRYPTION_KEY?.trim() ?? "";
-  if (!isValidEncryptionKeyHex(key)) {
-    return { error: "ENCRYPTION_KEY inválida no servidor." };
-  }
-
-  const result = await connectCalCom(getAdminClient(), new AesSecretStore(key), new CalComAdapter(), {
-    orgId: auth.org.id,
-    apiKey,
-    eventTypeId,
-    timezone,
-  });
-  if (!result.ok) return { error: result.error.message };
+  const { data, error } = await getAdminClient()
+    .from("calendar_connections")
+    .update({
+      timezone,
+      working_hours: normalizeWorkingHours(workingHours),
+      duration_minutes: durationMinutes,
+      buffer_minutes: bufferMinutes,
+      capacity,
+      min_notice_minutes: minNoticeMinutes,
+    })
+    .eq("organization_id", auth.org.id)
+    .select("id")
+    .maybeSingle();
+  if (error) return { error: "Não foi possível salvar as regras da agenda." };
+  if (!data) return { error: "Conecte o Google Agenda antes de salvar as regras." };
 
   revalidatePath(`/${orgSlug}/integrations`);
   return { success: true as const };
 }
 
-export async function disconnectCalComAction(orgSlug: string) {
+export async function disconnectGoogleCalendarAction(orgSlug: string) {
   scheduleTelemetryFlush();
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgAdmin(orgSlug);
   if (!auth.ok) return { error: auth.error };
 
-  const result = await disconnectCalCom(getAdminClient(), auth.org.id);
-  if (!result.ok) return { error: result.error.message };
+  const db = getAdminClient();
+  const { data: row } = await db
+    .from("calendar_connections")
+    .select("refresh_token_enc")
+    .eq("organization_id", auth.org.id)
+    .maybeSingle();
+  const key = process.env.ENCRYPTION_KEY?.trim() ?? "";
+  if (row?.refresh_token_enc && isValidEncryptionKeyHex(key)) {
+    try {
+      await revokeGoogleToken(new AesSecretStore(key).decrypt(row.refresh_token_enc));
+    } catch {
+      // Unreadable credential: removing the row is enough.
+    }
+  }
+  const { error } = await db.from("calendar_connections").delete().eq("organization_id", auth.org.id);
+  if (error) return { error: "Não foi possível desconectar o Google Agenda." };
 
   revalidatePath(`/${orgSlug}/integrations`);
   return { success: true as const };

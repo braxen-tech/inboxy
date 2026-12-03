@@ -13,7 +13,7 @@ Situação em dez/2026 na última coluna.
 | Version | Feature | Integration Point | Situação |
 |---------|---------|-------------------|----------|
 | **MVP** | Contextual conversation | Core `ProcessMessageUseCase` + `ClaudeAdapter` | Entregue |
-| **v1.1** | Cal.com scheduling | `CalendarProvider` port + `ScheduleAppointmentTool` | Entregue (`book_calendar_appointment`) |
+| **v1.1** | Agendamento (Cal.com, trocado pelo Google Agenda em dez/2026) | `CalendarProvider` port + `ScheduleAppointmentTool` | Entregue (`book_calendar_appointment`) |
 | **v1.2** | Inbox + human handoff | `conversations.status` + pause agent when `status=human` | Entregue (`pending`/`open`/`closed`) |
 | **v1.3** | Stripe billing | `BillingProvider` port + plan gating in use case | Entregue |
 | **v1.4** | RAG (large KB) | `KnowledgeRetriever` port + `LookupKnowledgeTool` | Entregue |

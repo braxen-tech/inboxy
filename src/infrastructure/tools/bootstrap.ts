@@ -30,7 +30,7 @@ interface ToolRegistryDeps {
 export function createToolRegistry(deps: ToolRegistryDeps): InMemoryToolRegistry {
   const registry = new InMemoryToolRegistry();
 
-  registry.register(new CheckCalendarAvailabilityTool(deps.calendarProvider));
+  registry.register(new CheckCalendarAvailabilityTool(deps.calendarProvider, deps.db));
   registry.register(new BookCalendarAppointmentTool(deps.calendarProvider, deps.db));
 
   registry.register(new SearchProductsTool(deps.productCatalog));

@@ -1,7 +1,7 @@
 # AGENTS.md — como trabalhar neste repositório
 
 Inboxy é um SaaS multi-empresa: agente de IA que atende no WhatsApp, no Telegram e no chat do site, com Inbox
-humano, agenda (Cal.com), cobrança pelo chat (Asaas), Leads e um módulo Criador (loja, cursos). Visão geral das
+humano, agenda (Google Agenda), cobrança pelo chat (Asaas), Leads e um módulo Criador (loja, cursos). Visão geral das
 funcionalidades e do que precisa rodar em produção: [README.md](README.md). Operação: [docs/runbook.md](docs/runbook.md).
 
 ## Stack
@@ -33,7 +33,7 @@ Antes de commitar: `npx tsc --noEmit`, `npm run lint` e `npm test` verdes.
 |-------|--------------|
 | `src/domain/` | Entidades e portas (interfaces). Sem dependências externas. |
 | `src/application/` | Casos de uso (`use-cases/`) e serviços (`services/`). Depende só do domínio. |
-| `src/infrastructure/` | Adaptadores (Meta, Telegram, web, Claude/OpenAI, Cal.com, Asaas, Stripe, Voyage, pgvector), ferramentas da IA (`tools/`) e repositórios |
+| `src/infrastructure/` | Adaptadores (Meta, Telegram, web, Claude/OpenAI, Google Agenda, Asaas, Stripe, Voyage, pgvector), ferramentas da IA (`tools/`) e repositórios |
 | `src/inngest/functions/` | Jobs assíncronos, registrados em `src/app/api/inngest/route.ts` |
 | `src/app/` | Rotas e telas do Next.js. Camada fina: chama serviços e casos de uso. |
 | `src/lib/` | Regras puras e utilitários (planos, autorização, modelos de IA, leads, CSV) |
@@ -52,7 +52,7 @@ Decisões de arquitetura: [docs/adr/](docs/adr/).
 - **Validação:** entradas de server actions com `zod/v4`.
 - **Migrações:** arquivos novos em `supabase/migrations/` com o próximo número (`000NN_nome.sql`), aditivas e
   com RLS. Nunca edite uma migração já aplicada. Aplicar em produção só com o OK do responsável.
-- **Segredos:** nunca no código nem em commits. Credenciais das empresas (tokens de canal, chaves de API, Cal.com,
+- **Segredos:** nunca no código nem em commits. Credenciais das empresas (tokens de canal, chaves de API, Google Agenda,
   Asaas) ficam criptografadas com `ENCRYPTION_KEY` (`AesSecretStore`).
 - **IA:** ferramentas novas em `src/infrastructure/tools/`, registradas em `bootstrap.ts` e habilitadas em
   `resolveEnabledToolsForOrg` (`src/lib/plans.ts`). Preço e valores são sempre calculados no servidor, nunca pela IA.

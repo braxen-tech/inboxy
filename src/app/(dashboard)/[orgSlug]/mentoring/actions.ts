@@ -83,7 +83,7 @@ export async function createMentoring(formData: FormData) {
 
   if (modErr || !mod) return { error: `Erro ao criar módulo: ${modErr?.message}` };
 
-  // Create mentoring lesson using org's cal_event_type_id
+  // Mentoring sessions are booked on the company's Google Agenda.
   const { error: lessonErr } = await db
     .from("course_lessons")
     .insert({
@@ -91,7 +91,6 @@ export async function createMentoring(formData: FormData) {
       title,
       position: 0,
       lesson_type: "mentoring",
-      cal_event_type_id: org.cal_event_type_id ?? null,
       booking_quota: bookingQuota,
       published: true,
     });

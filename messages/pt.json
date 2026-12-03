@@ -232,8 +232,8 @@
     "description": "Sessões 1:1 pagas — o aluno agenda após o pagamento",
     "new": "Nova mentoria",
     "empty": "Nenhuma mentoria ainda. Crie sua primeira mentoria.",
-    "connectCalFirst": "Conectar Cal.com primeiro",
-    "needsCal": "Para criar mentorias, conecte o Cal.com na página de integrações.",
+    "connectCalFirst": "Conectar Google Agenda primeiro",
+    "needsCal": "Para criar mentorias, conecte o Google Agenda na página de integrações.",
     "published": "Publicada",
     "draft": "Rascunho",
     "edit": "Editar →"

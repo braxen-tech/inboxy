@@ -1,12 +1,13 @@
 import type { z } from "zod/v4";
 import type { Result } from "../errors";
 import type { OrgId } from "../value-objects";
+import type { CalendarAccess, ScheduleRules } from "./calendar-provider";
 
 export interface CalendarContext {
-  eventTypeId: string;
-  apiToken: string;
-  timezone: string;
-  bookingUrl: string | null;
+  access: CalendarAccess;
+  rules: ScheduleRules;
+  /** Active services; a service with its own duration books that long instead of the default. */
+  services?: { id: string; name: string; durationMinutes: number | null }[];
 }
 
 /** @deprecated Use PaymentContext instead */

@@ -45,9 +45,13 @@ Os três seguem a mesma porta, `MessagingChannel`. Um canal novo é só um adapt
 - **Cobrar:** o atendente gera um link de pagamento a partir da tabela de serviços.
 - **Janela de 24h do WhatsApp** respeitada no envio.
 
-### 4. Agendamento (Cal.com)
-A empresa conecta a própria conta do Cal.com. A IA consulta horários livres, pede nome e e-mail e agenda.
-*Por quê:* o Cal.com já resolve agenda, lembretes e remarcação, e não reinventamos calendário.
+### 4. Agendamento (Google Agenda)
+A empresa conecta o Google Agenda em Integrações e define as regras: dias e horário de atendimento, duração, intervalo,
+antecedência mínima e **vagas por horário** (ex.: 3 clientes no mesmo horário). Serviços podem ter duração própria.
+A IA consulta os horários com vaga, pede o nome (e o e-mail, opcional, para o convite) e cria o evento na agenda.
+*Por quê:* o Google Agenda é a **fonte de verdade**: cada evento na agenda ocupa uma vaga, um evento "Fora do
+escritório" fecha o período, e o que a empresa marca ou apaga direto no Google já vale para a IA. O Inboxy guarda só as
+regras (`calendar_connections`) e um registro dos agendamentos que fez (`appointments`).
 
 ### 5. Cobrança pelo chat (provedores plugáveis, Asaas primeiro)
 - **Conexão:** a empresa ativa pagamentos em Integrações, o que cria uma subconta Asaas com webhook próprio.
@@ -93,7 +97,7 @@ Cron Inngest a cada 15 min. Ele retoma conversas paradas com uma mensagem gerada
   embeddings e segredos. Trocar fornecedor = trocar adaptador ([ADR-001](docs/adr/001-ports-and-adapters.md)).
 - **Inngest** para tudo que é assíncrono ([ADR-003](docs/adr/003-inngest-over-sync.md)): `process-incoming-message`,
   `ingest-kb-document`, `followup-dispatch` e `classify-lead`.
-- **Segredos de terceiros** (tokens da Meta, Cal.com, Asaas, chave de IA da empresa) ficam criptografados com AES-GCM
+- **Segredos de terceiros** (tokens da Meta, Google Agenda, Asaas, chave de IA da empresa) ficam criptografados com AES-GCM
   (`ENCRYPTION_KEY`) e nunca voltam para o navegador.
 
 ```
@@ -102,7 +106,7 @@ WhatsApp / Telegram / Site ──► webhook / API pública ──► grava mens
                                   ┌──────────────────────────────────────┘
                                   ▼
                        IA (Claude ou chave da empresa) + ferramentas
-                       (KB/Voyage · Cal.com · Asaas · handoff · follow-up · leads)
+                       (KB/Voyage · Google Agenda · Asaas · handoff · follow-up · leads)
                                   │
                                   ▼
                        resposta pelo mesmo canal ──► Inbox / Leads
@@ -122,7 +126,7 @@ WhatsApp / Telegram / Site ──► webhook / API pública ──► grava mens
 | **Voyage AI** | Embeddings dos documentos da base de conhecimento (upload e busca) | Upload de documentos trava em *processing* e o `lookup_knowledge` não acha nada. O texto livre continua funcionando. |
 | **Meta (WhatsApp Cloud API)** | Receber e enviar WhatsApp | Canal WhatsApp para. App Meta e webhook verificados ([ADR-005](docs/adr/005-meta-developer-app-setup.md)). |
 | **Telegram Bot API** | Canal Telegram | Canal Telegram para. |
-| **Cal.com** | Agenda da empresa | A IA não agenda e oferece o link de agendamento ou o humano. |
+| **Google Agenda** | Agenda da empresa | A IA não agenda e passa para um humano. Se o Google recusar o acesso, o card pede para reconectar. |
 | **Asaas** | Subcontas, links de pagamento, split e webhooks | Cobrança pelo chat para. Hoje aponta para o **sandbox** (`ASAAS_API_BASE_URL`) até a homologação. |
 | **Stripe** | Assinatura do Inboxy (planos) e loja do módulo Criador | Sem checkout de plano novo. |
 | **Resend** | E-mails: convites, redefinição de senha, avisos de cota e broadcasts | Convites e avisos não saem. O código só registra um aviso no log. Domínio de envio já verificado. |
@@ -151,7 +155,7 @@ Por funcionalidade:
 | `PLATFORM_FEE_PERCENT` | % da plataforma em cada cobrança. **Ainda não definida em produção**: hoje o split sai 0%. |
 | `ASAAS_BILLING_WEBHOOK_SECRET` | Webhook de cobrança da assinatura via Asaas |
 | `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_*`, `STRIPE_PLATFORM_FEE_PERCENT` | Planos do Inboxy e loja do Criador |
-| `CAL_COM_API_BASE_URL` | Opcional (padrão `https://api.cal.com`) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Cliente OAuth do Google Cloud (o mesmo do login com Google) para conectar o Google Agenda |
 | `INBOXY_PILOT_MODE` | Piloto gratuito |
 | `PUBLIC_SIGNUP_ENABLED` | Cadastro aberto no `/login`. Desligado: empresa só entra por convite. |
 | `CREATOR_MARKETING_ENABLED` | Página pública `/criadores` |
@@ -197,7 +201,7 @@ Ambiente de staging: Supabase separado (`cwlgroaygsiaumnfaqrn`, hoje pausado) e 
 | `src/app/widget/`, `public/widget.js` | Chat no site |
 | `src/application/` | Casos de uso e serviços (processar mensagem, cobrança, leads, inbox…) |
 | `src/domain/` | Entidades e portas (interfaces) |
-| `src/infrastructure/` | Adaptadores (Meta, Telegram, web, Claude/OpenAI, Cal.com, Asaas, Voyage), ferramentas da IA e repositórios |
+| `src/infrastructure/` | Adaptadores (Meta, Telegram, web, Claude/OpenAI, Google Agenda, Asaas, Voyage), ferramentas da IA e repositórios |
 | `src/inngest/functions/` | Jobs assíncronos |
 | `src/lib/` | Regras puras e utilitários (planos, modelos de IA, leads, CSV…) |
 | `supabase/migrations/` | Esquema do banco |
