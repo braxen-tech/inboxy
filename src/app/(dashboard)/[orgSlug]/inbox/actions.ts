@@ -10,10 +10,13 @@ import {
   canViewConversation,
   getConversationThread,
   listInboxConversations,
+  listThreadMessages,
   normalizeTab,
   type ConversationThread,
-  type InboxListItem,
+  type InboxPage,
+  type MessagePage,
 } from "@/application/services/inbox";
+import { parseCursor } from "@/lib/inbox-pagination";
 import { sendToConversation } from "@/application/services/conversation-sender";
 import { cancelPendingFollowups } from "@/application/services/cancel-pending-followups";
 import { listTeamMembers } from "@/application/services/team";
@@ -24,22 +27,46 @@ function requireInbox(orgSlug: string) {
   return requireOrgMemberWithModule(orgSlug, "atendimento");
 }
 
+/** One page of a tab. Without `cursor`: the newest page (also used by the 5s poll). */
 export async function listConversationsAction(
   orgSlug: string,
   tab: string,
   search?: string,
-): Promise<{ error: string } | { items: InboxListItem[]; tab: string }> {
+  cursor?: unknown,
+): Promise<{ error: string } | (InboxPage & { tab: string })> {
   const auth = await requireInbox(orgSlug);
   if (!auth.ok) return { error: auth.error };
   const normalized = normalizeTab(tab, auth.role);
-  const items = await listInboxConversations(getAdminClient(), {
+  const page = await listInboxConversations(getAdminClient(), {
     orgId: auth.org.id,
     userId: auth.user.id,
     role: auth.role,
     tab: normalized,
-    search,
+    search: typeof search === "string" ? search.slice(0, 120) : undefined,
+    cursor: parseCursor(cursor),
   });
-  return { items, tab: normalized };
+  return { ...page, tab: normalized };
+}
+
+/** Older messages of a conversation (scrolling up in the thread). */
+export async function loadOlderMessagesAction(
+  orgSlug: string,
+  conversationId: string,
+  before: unknown,
+): Promise<{ error: string } | MessagePage> {
+  const auth = await requireInbox(orgSlug);
+  if (!auth.ok) return { error: auth.error };
+  const cursor = parseCursor(before);
+  if (!cursor || !z.uuid().safeParse(conversationId).success) return { error: "Pedido inválido." };
+  const db = getAdminClient();
+  const { data: conv } = await db
+    .from("conversations")
+    .select("status, assigned_to")
+    .eq("id", conversationId)
+    .eq("organization_id", auth.org.id)
+    .maybeSingle();
+  if (!conv || !canViewConversation(conv, auth.role, auth.user.id)) return { error: "Conversa não encontrada." };
+  return listThreadMessages(db, conversationId, cursor);
 }
 
 export async function getThreadAction(

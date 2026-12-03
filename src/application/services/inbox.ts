@@ -1,6 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import type { MemberRole } from "@/lib/authz";
+import {
+  CONVERSATIONS_PAGE,
+  MESSAGES_PAGE,
+  olderThanFilter,
+  searchPattern,
+  type Cursor,
+} from "@/lib/inbox-pagination";
 
 /**
  * Inbox rules:
@@ -54,15 +61,26 @@ export interface InboxListItem {
   previewFromCustomer: boolean;
 }
 
-const LIST_LIMIT = 60;
+export interface InboxPage {
+  items: InboxListItem[];
+  /** Pass back to get the next (older) page; null when there is none. */
+  nextCursor: Cursor | null;
+}
 
+/** One page of the tab, newest first. Search runs in the database (name, profile name, phone). */
 export async function listInboxConversations(
   db: SupabaseClient,
-  p: { orgId: string; userId: string; role: MemberRole; tab: InboxTab; search?: string },
-): Promise<InboxListItem[]> {
+  p: { orgId: string; userId: string; role: MemberRole; tab: InboxTab; search?: string; cursor?: Cursor | null },
+): Promise<InboxPage> {
+  // Agents never get admin-only tabs, even if the client asks.
+  if (p.role !== "admin" && !AGENT_TABS.includes(p.tab)) return { items: [], nextCursor: null };
+
+  const pattern = p.search ? searchPattern(p.search) : null;
   let q = db
     .from("conversations")
-    .select("id, status, assigned_to, channel, last_message_at, last_inbound_at, contacts(name, profile_name, phone)")
+    .select(
+      `id, status, assigned_to, channel, last_message_at, last_inbound_at, ${pattern ? "contacts!inner" : "contacts"}(name, profile_name, phone)`,
+    )
     .eq("organization_id", p.orgId)
     .not("channel_connection_id", "is", null);
 
@@ -82,19 +100,23 @@ export async function listInboxConversations(
     case "all":
       break;
   }
-  // Agents never get admin-only tabs, even if the client asks.
-  if (p.role !== "admin" && !AGENT_TABS.includes(p.tab)) return [];
 
-  const { data } = await q.order("last_message_at", { ascending: false, nullsFirst: false }).limit(LIST_LIMIT);
-  let rows = data ?? [];
-
-  const term = p.search?.trim().toLowerCase();
-  if (term) {
-    rows = rows.filter((r) => {
-      const c = (Array.isArray(r.contacts) ? r.contacts[0] : r.contacts) as Record<string, string | null> | null;
-      return [c?.name, c?.profile_name, c?.phone].some((v) => v?.toLowerCase().includes(term));
-    });
+  if (pattern) {
+    q = q.or(`name.ilike.${pattern},profile_name.ilike.${pattern},phone.ilike.${pattern}`, { referencedTable: "contacts" });
   }
+  if (p.cursor) q = q.or(olderThanFilter("last_message_at", p.cursor));
+
+  const { data } = await q
+    .order("last_message_at", { ascending: false, nullsFirst: false })
+    .order("id", { ascending: false })
+    .limit(CONVERSATIONS_PAGE + 1);
+  const all = data ?? [];
+  const rows = all.slice(0, CONVERSATIONS_PAGE);
+  const last = rows[rows.length - 1];
+  const nextCursor =
+    all.length > CONVERSATIONS_PAGE && last
+      ? { at: (last.last_message_at as string | null) ?? null, id: last.id as string }
+      : null;
 
   const ids = rows.map((r) => r.id as string);
   const previews = new Map<string, { content: string; inbound: boolean }>();
@@ -112,7 +134,7 @@ export async function listInboxConversations(
     }
   }
 
-  return rows.map((r) => {
+  const items = rows.map((r) => {
     const c = (Array.isArray(r.contacts) ? r.contacts[0] : r.contacts) as Record<string, string | null> | null;
     const preview = previews.get(r.id as string);
     return {
@@ -128,6 +150,7 @@ export async function listInboxConversations(
       previewFromCustomer: preview?.inbound ?? false,
     };
   });
+  return { items, nextCursor };
 }
 
 export interface ThreadMessage {
@@ -152,10 +175,51 @@ export interface ConversationThread {
   contactName: string;
   contactPhone: string | null;
   contactEmail: string | null;
+  /** The latest page of messages, oldest first. */
   messages: ThreadMessage[];
+  /** Cursor for the page before `messages[0]`; null when the start of the conversation is loaded. */
+  olderCursor: Cursor | null;
 }
 
-const THREAD_LIMIT = 200;
+export interface MessagePage {
+  messages: ThreadMessage[];
+  olderCursor: Cursor | null;
+}
+
+const MESSAGE_COLUMNS = "id, content, created_at, direction, sender_type, sender_user_id, is_internal_note, status";
+
+/** A page of messages, oldest first: the latest ones, or the ones before `before`. */
+export async function listThreadMessages(
+  db: SupabaseClient,
+  conversationId: string,
+  before?: Cursor | null,
+): Promise<MessagePage> {
+  let q = db.from("messages").select(MESSAGE_COLUMNS).eq("conversation_id", conversationId);
+  if (before) q = q.or(olderThanFilter("created_at", before));
+  const { data } = await q
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(MESSAGES_PAGE + 1);
+  const all = data ?? [];
+  const page = all.slice(0, MESSAGES_PAGE);
+  const oldest = page[page.length - 1];
+  return {
+    messages: [...page].reverse().map(toThreadMessage),
+    olderCursor: all.length > MESSAGES_PAGE && oldest ? { at: oldest.created_at as string, id: oldest.id as string } : null,
+  };
+}
+
+function toThreadMessage(m: Record<string, unknown>): ThreadMessage {
+  return {
+    id: m.id as string,
+    content: (m.content as string) ?? "",
+    createdAt: m.created_at as string,
+    sender: (m.sender_type as ThreadMessage["sender"] | null) ?? (m.direction === "inbound" ? "contact" : "ai"),
+    senderUserId: (m.sender_user_id as string | null) ?? null,
+    isInternalNote: Boolean(m.is_internal_note),
+    status: m.status as string,
+  };
+}
 
 export async function getConversationThread(
   db: SupabaseClient,
@@ -172,12 +236,7 @@ export async function getConversationThread(
     .maybeSingle();
   if (!c) return null;
 
-  const { data: msgs } = await db
-    .from("messages")
-    .select("id, content, created_at, direction, sender_type, sender_user_id, is_internal_note, status")
-    .eq("conversation_id", conversationId)
-    .order("created_at", { ascending: false })
-    .limit(THREAD_LIMIT);
+  const page = await listThreadMessages(db, conversationId);
 
   const contact = (Array.isArray(c.contacts) ? c.contacts[0] : c.contacts) as Record<string, unknown> | null;
   const phone = (contact?.phone as string | null) ?? null;
@@ -194,16 +253,8 @@ export async function getConversationThread(
     contactName: (contact?.name as string) || (contact?.profile_name as string) || identifierLabel(phone),
     contactPhone: isRealPhone(phone) ? phone : null,
     contactEmail: ((contact?.metadata as Record<string, unknown> | null)?.email as string | undefined) ?? null,
-    messages: [...(msgs ?? [])].reverse().map((m) => ({
-      id: m.id as string,
-      content: (m.content as string) ?? "",
-      createdAt: m.created_at as string,
-      sender:
-        (m.sender_type as ThreadMessage["sender"] | null) ?? (m.direction === "inbound" ? "contact" : "ai"),
-      senderUserId: (m.sender_user_id as string | null) ?? null,
-      isInternalNote: Boolean(m.is_internal_note),
-      status: m.status as string,
-    })),
+    messages: page.messages,
+    olderCursor: page.olderCursor,
   };
 }
 

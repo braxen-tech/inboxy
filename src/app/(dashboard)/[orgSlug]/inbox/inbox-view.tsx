@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Alert from "@mui/material/Alert";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
+import CircularProgress from "@mui/material/CircularProgress";
 import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
@@ -31,10 +32,38 @@ import {
   conversationAction,
   getThreadAction,
   listConversationsAction,
+  loadOlderMessagesAction,
   sendReplyAction,
 } from "./actions";
+import { mergeFirstPage, mergeMessages, type Cursor } from "@/lib/inbox-pagination";
 
 const POLL_MS = 5000;
+const SEARCH_DEBOUNCE_MS = 300;
+
+const listKey = (i: InboxListItem): Cursor => ({ at: i.lastMessageAt, id: i.id });
+
+/** Calls `onVisible` when `target` scrolls into view inside `root` (infinite scroll). */
+function useOnVisible(
+  root: React.RefObject<HTMLElement | null>,
+  target: React.RefObject<HTMLElement | null>,
+  /** Observing restarts whenever this changes (e.g. the cursor), so a sentinel still on screen fires again. */
+  watch: string | null,
+  onVisible: () => void,
+) {
+  const cb = useRef(onVisible);
+  useEffect(() => {
+    cb.current = onVisible;
+  }, [onVisible]);
+  useEffect(() => {
+    if (watch === null || !target.current) return;
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && cb.current(), {
+      root: root.current,
+      rootMargin: "200px",
+    });
+    io.observe(target.current);
+    return () => io.disconnect();
+  }, [root, target, watch]);
+}
 const WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const TAB_LABEL: Record<InboxTab, string> = {
@@ -80,6 +109,7 @@ export function InboxView(props: {
   tabs: InboxTab[];
   initialTab: InboxTab;
   initialItems: InboxListItem[];
+  initialCursor: Cursor | null;
   initialConversationId: string | null;
   members: Member[];
 }) {
@@ -88,22 +118,61 @@ export function InboxView(props: {
   const isDesktop = useMediaQuery((t) => t.breakpoints.up("md"));
   const [tab, setTab] = useState<InboxTab>(props.initialTab);
   const [items, setItems] = useState(props.initialItems);
+  const [cursor, setCursor] = useState<Cursor | null>(props.initialCursor);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [search, setSearch] = useState("");
+  const [query, setQuery] = useState(""); // debounced search sent to the server
   const [selectedId, setSelectedId] = useState<string | null>(props.initialConversationId);
-
-  const refreshList = useCallback(async () => {
-    const res = await listConversationsAction(orgSlug, tab, search);
-    if ("items" in res) setItems(res.items);
-  }, [orgSlug, tab, search]);
+  const listRef = useRef<HTMLUListElement>(null);
+  const listEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const first = setTimeout(() => void refreshList(), 0);
+    const id = setTimeout(() => setQuery(search.trim()), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [search]);
+
+  /** Newest page. `reset` (tab/search changed) drops older pages; the poll merges instead. */
+  const refreshList = useCallback(
+    async (reset = false) => {
+      const res = await listConversationsAction(orgSlug, tab, query);
+      if (!("items" in res)) return;
+      if (reset) {
+        setItems(res.items);
+        setCursor(res.nextCursor);
+        return;
+      }
+      setItems((cur) => mergeFirstPage(cur, res.items, res.nextCursor !== null, listKey));
+      setCursor((cur) => (res.nextCursor === null ? null : cur ?? res.nextCursor));
+    },
+    [orgSlug, tab, query],
+  );
+
+  useEffect(() => {
+    const first = setTimeout(() => void refreshList(true), 0);
     const id = setInterval(() => void refreshList(), POLL_MS);
     return () => {
       clearTimeout(first);
       clearInterval(id);
     };
   }, [refreshList]);
+
+  const loadMore = useCallback(async () => {
+    if (!cursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await listConversationsAction(orgSlug, tab, query, cursor);
+      if (!("items" in res)) return;
+      setItems((cur) => {
+        const seen = new Set(cur.map((i) => i.id));
+        return [...cur, ...res.items.filter((i) => !seen.has(i.id))];
+      });
+      setCursor(res.nextCursor);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [cursor, loadingMore, orgSlug, tab, query]);
+
+  useOnVisible(listRef, listEndRef, loadingMore || !cursor ? null : cursor.id, () => void loadMore());
 
   // Keep tab / open conversation in the URL (shareable, survives refresh) without a navigation.
   useEffect(() => {
@@ -165,14 +234,18 @@ export function InboxView(props: {
             ))}
           </Tabs>
           <Divider />
-          <List disablePadding sx={{ flex: 1, overflowY: "auto" }}>
+          <List ref={listRef} disablePadding sx={{ flex: 1, overflowY: "auto" }}>
             {items.length === 0 && (
               <Typography color="text.secondary" sx={{ p: 3, textAlign: "center", fontSize: 14 }}>
                 {tab === "unassigned"
-                  ? "Nenhuma conversa esperando atendimento humano."
-                  : tab === "mine"
-                    ? "Você não tem conversas atribuídas."
-                    : "Nenhuma conversa aqui."}
+                  ? query
+                    ? "Nenhuma conversa encontrada."
+                    : "Nenhuma conversa esperando atendimento humano."
+                  : query
+                    ? "Nenhuma conversa encontrada."
+                    : tab === "mine"
+                      ? "Você não tem conversas atribuídas."
+                      : "Nenhuma conversa aqui."}
               </Typography>
             )}
             {items.map((it) => (
@@ -207,6 +280,11 @@ export function InboxView(props: {
                 </Box>
               </ListItemButton>
             ))}
+            {cursor && (
+              <Box ref={listEndRef} sx={{ display: "grid", placeItems: "center", py: 2 }}>
+                {loadingMore && <CircularProgress size={18} aria-label="Carregando mais conversas" />}
+              </Box>
+            )}
           </List>
         </Paper>
       )}
@@ -259,7 +337,13 @@ function ThreadPane(props: {
   const [pending, start] = useTransition();
   const [chargeOpen, setChargeOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const lastCount = useRef(0);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  const lastMessageId = useRef<string | null>(null);
+  const [olderCursor, setOlderCursor] = useState<Cursor | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  // Scroll height before prepending older messages, to keep the reader on the same message.
+  const prependFrom = useRef<number | null>(null);
   // Parent callbacks change identity every render; keep the latest without restarting the poll.
   const onGoneRef = useRef(onGone);
   useEffect(() => {
@@ -272,9 +356,30 @@ function ThreadPane(props: {
   const load = useCallback(async () => {
     const res = await getThreadAction(orgSlug, conversationId);
     setNow(Date.now());
-    if ("thread" in res) setThread(res.thread);
-    else onGoneRef.current();
+    if (!("thread" in res)) {
+      onGoneRef.current();
+      return;
+    }
+    // The poll brings the latest page: merge it (new messages, status changes) into what is loaded.
+    setThread((cur) => (cur ? { ...res.thread, messages: mergeMessages(cur.messages, res.thread.messages) } : res.thread));
+    setOlderCursor((cur) => (lastMessageId.current === null ? res.thread.olderCursor : cur));
   }, [orgSlug, conversationId]);
+
+  const loadOlder = useCallback(async () => {
+    if (!olderCursor || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const res = await loadOlderMessagesAction(orgSlug, conversationId, olderCursor);
+      if (!("messages" in res)) return;
+      prependFrom.current = scrollRef.current?.scrollHeight ?? null;
+      setThread((cur) => (cur ? { ...cur, messages: mergeMessages(cur.messages, res.messages) } : cur));
+      setOlderCursor(res.olderCursor);
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [olderCursor, loadingOlder, orgSlug, conversationId]);
+
+  useOnVisible(scrollRef, topRef, loadingOlder || !olderCursor ? null : olderCursor.id, () => void loadOlder());
 
   useEffect(() => {
     const first = setTimeout(() => void load(), 0);
@@ -285,13 +390,24 @@ function ThreadPane(props: {
     };
   }, [load]);
 
-  useEffect(() => {
-    const count = thread?.messages.length ?? 0;
-    if (count !== lastCount.current) {
-      lastCount.current = count;
-      bottomRef.current?.scrollIntoView({ block: "end" });
+  const newestId = thread?.messages[thread.messages.length - 1]?.id ?? null;
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    // Older page prepended: keep the same message under the reader's eyes.
+    if (prependFrom.current !== null && el) {
+      el.scrollTop += el.scrollHeight - prependFrom.current;
+      prependFrom.current = null;
+      return;
     }
-  }, [thread?.messages.length]);
+    // New message at the end: follow it on first load or when the reader is already near the bottom.
+    if (newestId && newestId !== lastMessageId.current) {
+      const first = lastMessageId.current === null;
+      const nearBottom = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 160;
+      lastMessageId.current = newestId;
+      if (first || nearBottom) bottomRef.current?.scrollIntoView({ block: "end" });
+    }
+  }, [newestId, thread?.messages.length]);
 
   if (!thread) {
     return <Box sx={{ p: 4, color: "text.secondary" }}>Carregando…</Box>;
@@ -400,8 +516,19 @@ function ThreadPane(props: {
         />
       </Paper>
 
-      <Box sx={{ flex: 1, overflowY: "auto", px: { xs: 1.5, sm: 3 }, py: 2 }}>
+      <Box ref={scrollRef} sx={{ flex: 1, overflowY: "auto", px: { xs: 1.5, sm: 3 }, py: 2 }}>
         <Stack spacing={1}>
+          {olderCursor ? (
+            <Box ref={topRef} sx={{ display: "grid", placeItems: "center", py: 1 }}>
+              {loadingOlder && <CircularProgress size={18} aria-label="Carregando mensagens anteriores" />}
+            </Box>
+          ) : (
+            thread.messages.length > 0 && (
+              <Typography variant="caption" color="text.secondary" sx={{ textAlign: "center", py: 1 }}>
+                Início da conversa
+              </Typography>
+            )
+          )}
           {thread.messages.map((m) => (
             <MessageBubble key={m.id} m={m} memberName={memberName} />
           ))}

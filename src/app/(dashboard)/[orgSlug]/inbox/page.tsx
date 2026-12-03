@@ -20,7 +20,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
 
   const db = getAdminClient();
   const tab = normalizeTab(rawTab, auth.role);
-  const [items, members] = await Promise.all([
+  const [firstPage, members] = await Promise.all([
     listInboxConversations(db, { orgId: auth.org.id, userId: auth.user.id, role: auth.role, tab }),
     listTeamMembers(db, auth.org.id, auth.org.owner_user_id),
   ]);
@@ -32,7 +32,8 @@ export default async function InboxPage({ params, searchParams }: Props) {
       currentUserId={auth.user.id}
       tabs={[...tabsFor(auth.role)]}
       initialTab={tab}
-      initialItems={items}
+      initialItems={firstPage.items}
+      initialCursor={firstPage.nextCursor}
       initialConversationId={c ?? null}
       members={members.map((m) => ({ id: m.userId, name: m.displayName }))}
     />
