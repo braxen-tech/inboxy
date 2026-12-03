@@ -17,5 +17,5 @@ Adopt a ports & adapters (hexagonal) architecture with four layers:
 - Adding a new channel = new adapter implementing `MessagingChannel`. Hoje existem três: WhatsApp Cloud API, Telegram e chat do site (`web`).
 - Adding a new AI provider = new adapter implementing `AgentRunner`.
 - Adding a new tool = new file in `infrastructure/tools/` implementing `AgentTool`.
-- Async side effects (message processing, KB ingest) = emit on `EventBus` port; `InngestEventBus` enqueues to Inngest.
+- Async side effects (message processing, KB ingest) = emit on `EventBus` port; `WorkflowEventBus` starts Vercel Workflow runs (ADR-008).
 - Slightly more boilerplate than a flat structure, but dramatically reduces coupling.

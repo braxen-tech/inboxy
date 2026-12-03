@@ -1,5 +1,7 @@
 # ADR-003: Inngest for Async Message Processing
 
+> **Substituída** pelo [ADR-008](008-vercel-workflow.md) (dez/2026).
+
 ## Status
 Accepted
 

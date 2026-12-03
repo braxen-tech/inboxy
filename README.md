@@ -33,8 +33,8 @@ Os três seguem a mesma porta, `MessagingChannel`. Um canal novo é só um adapt
   - salvar e-mail e consentimento (`save_contact_email`, `record_marketing_consent`).
 - **Contexto longo:** janela de histórico e cache de prompt da Anthropic, para baixar custo e latência.
 - **IA própria (BYOK):** a empresa pode colar a chave da OpenAI ou da Anthropic (Integrações) e escolher o modelo.
-  O consumo vai para a conta dela. Sem chave, usamos a nossa (Anthropic). Ver `src/lib/ai-models.ts`.
-- **Processamento assíncrono (Inngest):** o webhook só grava a mensagem e emite `message.received`, e um job roda a IA.
+  O consumo vai para a conta dela. Sem chave, usamos a nossa (Anthropic, via Vercel AI Gateway com troca automática de provedor). Ver `src/lib/ai-models.ts`.
+- **Processamento assíncrono (Vercel Workflow):** o webhook só grava a mensagem e emite `message.received`, e um job roda a IA.
   *Por quê:* o WhatsApp exige resposta rápida ao webhook, e o job tenta de novo em caso de falha, com trava por conversa
   (sem respostas duplicadas). Se tudo falhar, a conversa vai para a fila humana com uma nota. O cliente nunca fica sem resposta.
 
@@ -74,7 +74,7 @@ regras (`calendar_connections`) e um registro dos agendamentos que fez (`appoint
 - *Por quê:* é a base das campanhas por e-mail (próxima etapa, em [`docs/plans/leads-e-campanhas.md`](docs/plans/leads-e-campanhas.md)).
 
 ### 7. Follow-up automático
-Cron Inngest a cada 15 min. Ele retoma conversas paradas com uma mensagem gerada pela IA, dentro da janela de 24h do WhatsApp.
+Um workflow em loop (`followupTickerWorkflow`) roda a cada 15 min; o Vercel Cron diário garante que ele esteja ativo. Ele retoma conversas paradas com uma mensagem gerada pela IA, dentro da janela de 24h do WhatsApp.
 
 ### 8. Empresas, equipe e acesso
 - **Acesso por convite** (sem cadastro aberto), com papéis *admin* e *agente*.
@@ -95,13 +95,13 @@ Cron Inngest a cada 15 min. Ele retoma conversas paradas com uma mensagem gerada
 - **Supabase** (Postgres + Auth + Storage). Migrações em `supabase/migrations/`, numeradas e só aditivas.
 - **Portas e adaptadores** (`src/domain/ports` → `src/infrastructure/adapters`): canal, IA, calendário, pagamentos,
   embeddings e segredos. Trocar fornecedor = trocar adaptador ([ADR-001](docs/adr/001-ports-and-adapters.md)).
-- **Inngest** para tudo que é assíncrono ([ADR-003](docs/adr/003-inngest-over-sync.md)): `process-incoming-message`,
-  `ingest-kb-document`, `followup-dispatch` e `classify-lead`.
+- **Vercel Workflow** para tudo que é assíncrono ([ADR-008](docs/adr/008-vercel-workflow.md)): `processMessageWorkflow`,
+  `ingestKbDocumentWorkflow`, `followupTickerWorkflow` e `classifyLeadWorkflow` (`src/workflows/`).
 - **Segredos de terceiros** (tokens da Meta, Google Agenda, Asaas, chave de IA da empresa) ficam criptografados com AES-GCM
   (`ENCRYPTION_KEY`) e nunca voltam para o navegador.
 
 ```
-WhatsApp / Telegram / Site ──► webhook / API pública ──► grava mensagem ──► Inngest
+WhatsApp / Telegram / Site ──► webhook / API pública ──► grava mensagem ──► Workflow
                                                                          │
                                   ┌──────────────────────────────────────┘
                                   ▼
@@ -120,10 +120,8 @@ WhatsApp / Telegram / Site ──► webhook / API pública ──► grava mens
 | Serviço | Para quê | Se cair ou faltar |
 |---|---|---|
 | **Supabase** | Banco, login, arquivos da base de conhecimento | Tudo para. |
-| **Vercel** | Hospeda o app, os webhooks e a API do widget | Tudo para. |
-| **Inngest** | Roda a IA, a ingestão de documentos, o follow-up e a classificação de leads | Mensagens chegam e ficam sem resposta. **Crítico.** O app precisa estar sincronizado no painel do Inngest a cada deploy (a integração da Vercel faz isso). |
-| **Anthropic** | Modelo da IA (quando a empresa não usa chave própria) | A IA falha e as conversas vão para a fila humana. |
-| **Vercel AI Gateway** | Embeddings dos documentos da base de conhecimento (upload e busca). Autentica sozinho na Vercel (OIDC) | Upload de documentos trava em *processing* e o `lookup_knowledge` não acha nada. O texto livre continua funcionando. |
+| **Vercel** | Hospeda o app, os webhooks e a API do widget; Workflow roda a IA, a ingestão de documentos, o follow-up e a classificação de leads; Cron diário | Tudo para. |
+| **Vercel AI Gateway** | Modelo da IA da plataforma (Claude, com troca automática para outro provedor) e embeddings da base de conhecimento. Autentica sozinho na Vercel (OIDC) | Upload de documentos trava em *processing* e o `lookup_knowledge` não acha nada. O texto livre continua funcionando. |
 | **Meta (WhatsApp Cloud API)** | Receber e enviar WhatsApp | Canal WhatsApp para. App Meta e webhook verificados ([ADR-005](docs/adr/005-meta-developer-app-setup.md)). |
 | **Telegram Bot API** | Canal Telegram | Canal Telegram para. |
 | **Google Agenda** | Agenda da empresa | A IA não agenda e passa para um humano. Se o Google recusar o acesso, o card pede para reconectar. |
@@ -141,9 +139,9 @@ Modelo completo em [`.env.example`](.env.example). Obrigatórias para o atendime
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase |
 | `NEXT_PUBLIC_APP_URL` | Links de e-mail, webhooks e o script do widget (`https://inboxy.braxentech.com`) |
 | `ENCRYPTION_KEY` | 64 caracteres hex. Criptografa credenciais. **Nunca trocar sem migrar os dados.** |
-| `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | Fila de jobs |
-| `ANTHROPIC_API_KEY` | IA da plataforma |
-| `AI_GATEWAY_API_KEY` | RAG dos documentos, só em desenvolvimento local (na Vercel usa OIDC) |
+| `CRON_SECRET` | Autentica o Vercel Cron em `/api/cron/workflows` |
+| `ANTHROPIC_API_KEY` | IA da plataforma só sem o AI Gateway (desenvolvimento local) |
+| `AI_GATEWAY_API_KEY` | AI Gateway em desenvolvimento local (na Vercel usa OIDC) |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | E-mails (`RESEND_DOMAIN` é opcional) |
 | `PLATFORM_ADMIN_EMAILS` | Quem acessa `/admin` |
 
@@ -169,7 +167,7 @@ Por funcionalidade:
 ### Checklist depois de cada deploy
 1. Migrações novas aplicadas no Supabase de produção **antes** do push.
 2. `GET /api/health` devolve `healthy`.
-3. Inngest: o app aparece sincronizado com todas as funções (incluindo `classify-lead`).
+3. Vercel → Workflows: `followupTickerWorkflow` rodando (se não, chame `/api/cron/workflows` com o `CRON_SECRET`).
 4. Mandar uma mensagem de teste (Telegram ou chat do site) e ver a resposta da IA e a conversa no Inbox.
 
 ---
@@ -179,8 +177,8 @@ Por funcionalidade:
 ```bash
 cp .env.example .env.local   # preencha as chaves
 npm install
-npm run dev:inngest          # Next.js com Inngest em modo dev (terminal 1)
-npm run inngest:dev          # painel local do Inngest (terminal 2)
+npm run dev                  # Next.js; os workflows rodam localmente
+npx workflow web             # painel local dos workflows
 ```
 
 Testes e checagens:
@@ -197,12 +195,12 @@ Ambiente de staging: Supabase separado (`cwlgroaygsiaumnfaqrn`, hoje pausado) e 
 | Pasta | Conteúdo |
 |---|---|
 | `src/app/(dashboard)/[orgSlug]/` | Telas do painel: inbox, leads, agent, integrations, team, billing, payments… |
-| `src/app/api/` | Webhooks (canais, Asaas, Stripe), API pública do widget, Inngest, health |
+| `src/app/api/` | Webhooks (canais, Asaas, Stripe), API pública do widget, cron, health |
 | `src/app/widget/`, `public/widget.js` | Chat no site |
 | `src/application/` | Casos de uso e serviços (processar mensagem, cobrança, leads, inbox…) |
 | `src/domain/` | Entidades e portas (interfaces) |
 | `src/infrastructure/` | Adaptadores (Meta, Telegram, web, Claude/OpenAI, Google Agenda, Asaas, AI Gateway), ferramentas da IA e repositórios |
-| `src/inngest/functions/` | Jobs assíncronos |
+| `src/workflows/` | Jobs assíncronos (Vercel Workflow) |
 | `src/lib/` | Regras puras e utilitários (planos, modelos de IA, leads, CSV…) |
 | `supabase/migrations/` | Esquema do banco |
 | `docs/` | Runbook, ADRs e planos de funcionalidades |

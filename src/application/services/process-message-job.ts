@@ -27,7 +27,7 @@ export interface ProcessMessageJobInput {
   isFinalAttempt?: boolean;
 }
 
-/** Runs the AI reply pipeline (Inngest worker). */
+/** Runs the AI reply pipeline (process-message workflow). */
 export async function runProcessIncomingMessageJob(
   input: ProcessMessageJobInput,
 ): Promise<void> {

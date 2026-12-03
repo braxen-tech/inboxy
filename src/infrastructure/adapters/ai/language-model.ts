@@ -1,5 +1,6 @@
 import { anthropic, createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAI } from "@ai-sdk/openai";
+import { defaultSettingsMiddleware, gateway, wrapLanguageModel } from "ai";
 import type { AiCredentials } from "@/domain/ports";
 import { AesSecretStore, isValidEncryptionKeyHex } from "@/infrastructure/crypto/aes-secret-store";
 import { isAiProvider, providerOfModel, recommendedModel, type AiProvider, type LiveModel } from "@/lib/ai-models";
@@ -16,15 +17,38 @@ export function effectiveModelId(model: string, ai?: AiCredentials | null): stri
   return provider === "anthropic" ? resolveAgentModel(model) : model;
 }
 
+/** Tried in order when the primary model fails on every provider the gateway routes it to. */
+export const GATEWAY_FALLBACK_MODELS = ["openai/gpt-5-mini"];
+
+/** Anthropic API id ("claude-haiku-4-5-20251001") -> AI Gateway id ("anthropic/claude-haiku-4.5"). */
+export function toGatewayModelId(anthropicId: string): string {
+  const base = anthropicId.replace(/-\d{8}$/, "");
+  return `anthropic/${base.replace(/-(\d+)-(\d+)$/, "-$1.$2")}`;
+}
+
+/** Vercel OIDC on Vercel deployments, AI_GATEWAY_API_KEY elsewhere. */
+export function isAiGatewayEnabled(): boolean {
+  if (process.env.AI_GATEWAY_DISABLED === "1") return false;
+  return Boolean(process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim() || process.env.VERCEL);
+}
+
 /**
- * The model the agent runs on: the company's own key when it plugged one,
- * otherwise the platform's Anthropic key (ANTHROPIC_API_KEY).
+ * The model the agent runs on: the company's own key when it plugged one (BYOK goes straight to
+ * the provider). Otherwise the platform model through the Vercel AI Gateway, which fails over
+ * across providers (Anthropic, Bedrock, Vertex) and then to GATEWAY_FALLBACK_MODELS. Without the
+ * gateway (local dev), the platform's ANTHROPIC_API_KEY.
  */
 export function createLanguageModel(model: string, ai?: AiCredentials | null): ReturnType<typeof anthropic> {
   const id = effectiveModelId(model, ai);
   if (ai?.provider === "openai") return createOpenAI({ apiKey: ai.apiKey })(id);
   if (ai?.provider === "anthropic") return createAnthropic({ apiKey: ai.apiKey })(id);
-  return anthropic(id);
+  if (!isAiGatewayEnabled()) return anthropic(id);
+  return wrapLanguageModel({
+    model: gateway(toGatewayModelId(id)),
+    middleware: defaultSettingsMiddleware({
+      settings: { providerOptions: { gateway: { models: GATEWAY_FALLBACK_MODELS } } },
+    }),
+  });
 }
 
 interface OrgAiColumns {

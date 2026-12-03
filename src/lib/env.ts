@@ -10,8 +10,6 @@ const envSchema = z.object({
 
   ANTHROPIC_API_KEY: z.string().min(1),
 
-  INNGEST_EVENT_KEY: z.string().optional().default(""),
-  INNGEST_SIGNING_KEY: z.string().optional().default(""),
 
   ENCRYPTION_KEY: z.string().refine(isValidEncryptionKeyHex, {
     message:

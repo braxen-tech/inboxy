@@ -4,7 +4,7 @@
 
 ### Prerequisites
 1. Supabase project created and migrations applied
-2. Inngest account configured
+2. Vercel Workflow (automatic on Vercel) and `CRON_SECRET` set
 3. `PLATFORM_ADMIN_EMAILS` and Resend configured (invites)
 4. Environment variables set in Vercel
 
@@ -119,14 +119,14 @@ fica em `appointments`.
 
 - Integrações → **Chat no site**: título, boas-vindas, cor, posição e **sites permitidos** (um domínio por linha). O card mostra o `<script>` para colar no site (`public/widget.js` com `data-key="pk_..."`).
 - O widget fala com `/api/widget/config`, `/api/widget/session` e `/api/widget/messages` (polling, com limite de taxa: responde 429 em excesso).
-- Cada visitante vira um contato `web:<sessão>` e a conversa aparece no Inbox com o chip "Site". Segue o mesmo pipeline do Inngest dos outros canais.
+- Cada visitante vira um contato `web:<sessão>` e a conversa aparece no Inbox com o chip "Site". Segue o mesmo pipeline (workflow) dos outros canais.
 - Não aparece no site? Confira se o domínio está na lista de sites permitidos e se `NEXT_PUBLIC_APP_URL` aponta para o domínio de produção.
 
 ### Leads
 
 - Tela **Leads** (`/{orgSlug}/leads`): status, interesses, último contato, total pago e e-mail, com filtros. Exportação CSV só para admin (`/{orgSlug}/leads/export`).
-- O status vem de fatos (cobrança, pagamento, agendamento) e da IA. O job Inngest `classify-lead` roda 30 min depois da última mensagem da conversa (debounce por conversa) e preenche status, interesses e resumo. Usa a chave própria da empresa quando ela tem uma, e o modelo padrão da plataforma quando não tem.
-- Lead sem classificação: confira no Inngest se `classify-lead` aparece sincronizado e se rodou para a conversa.
+- O status vem de fatos (cobrança, pagamento, agendamento) e da IA. O workflow `classifyLeadWorkflow` roda 30 min depois da última mensagem da conversa (debounce por conversa) e preenche status, interesses e resumo. Usa a chave própria da empresa quando ela tem uma, e o modelo padrão da plataforma quando não tem.
+- Lead sem classificação: confira em Vercel → Workflows se `classifyLeadWorkflow` rodou para a conversa.
 
 ```bash
 # First deploy (Vercel)
@@ -184,28 +184,23 @@ The owner will receive a magic link email to access the dashboard.
 ### Health Check
 ```bash
 curl https://your-domain.vercel.app/api/health
-# Production also checks inngest_event_key and inngest_signing_key
+# Production also checks cron_secret
 # Returns: { "status": "healthy", "checks": { "supabase": "ok", "env": "ok", ... } }
 ```
 
-### Message processing (Inngest)
-All inbound channel messages (WhatsApp/Telegram) and KB uploads are enqueued via `EventBus` → `InngestEventBus`:
-1. Webhook persists message → `message.received` event
-2. Inngest function `process-incoming-message` runs the agent (concurrency 1 per conversation, 2 retries)
+### Message processing (Vercel Workflow)
+Inbound messages and KB uploads go through `EventBus` → `WorkflowEventBus` (`src/workflows/`), which starts durable runs:
+1. Webhook persists message → `message.received` → `processMessageWorkflow`
+2. One run at a time per conversation (`conversations.agent_lock_until`, waits up to ~5 min), agent step with 2 retries
 3. Failures after retries land in `webhook_failures` (DLQ)
 
-Funções registradas em `/api/inngest`: `process-incoming-message`, `ingest-kb-document`, `followup-dispatch` (cron a cada 15 min) e `classify-lead` (debounce de 30 min por conversa).
+Workflows: `processMessageWorkflow`, `ingestKbDocumentWorkflow`, `classifyLeadWorkflow` (debounce of 30 min per conversation via a hook, max 6h) and `followupTickerWorkflow` (singleton loop: dispatch follow-ups, sleep 15 min).
+Vercel Cron (`vercel.json`, daily 09:00 UTC) calls `/api/cron/workflows` with `CRON_SECRET` to make sure the follow-up loop is running. To start it right away after a deploy: `curl -H "Authorization: Bearer $CRON_SECRET" https://inboxy.braxentech.com/api/cron/workflows`.
 
-Production requires `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`, and app sync at `/api/inngest`.
+Local dev: `npm run dev` runs workflows in-process (local world). Inspect runs with `npx workflow web`.
 
-Local dev (two terminals):
-```bash
-npm run dev:inngest    # terminal 1 — INNGEST_DEV=1
-npm run inngest:dev    # terminal 2 — dev server :8288
-```
-
-### Inngest Dashboard
-- View function runs, failures, and retry status at https://app.inngest.com
+### Workflows dashboard
+- Vercel → project → Observability → Workflows: runs, steps, retries and failures
 - Failed messages go to `webhook_failures` table for manual replay
 
 ### Stripe Billing (staging)
@@ -229,7 +224,7 @@ npm run inngest:dev    # terminal 2 — dev server :8288
 
 ### Bot not responding
 1. Check `/api/health` — is Supabase reachable?
-2. Check Inngest dashboard (`process-incoming-message`) — is the function running? Retries are expected on transient AI errors.
+2. Vercel → Observability → Workflows (`processMessageWorkflow`) — did the run start/fail? Retries are expected on transient AI errors.
 3. Check `webhook_failures` table for DLQ entries
 4. Integrações → the channel (WhatsApp/Telegram) must be **Conectado**
 5. Empresa suspensa no `/admin`? A IA não responde para empresas suspensas ou removidas.
@@ -238,8 +233,8 @@ npm run inngest:dev    # terminal 2 — dev server :8288
 8. Stale lock: `conversations.processing_lock_until` expires after 60s; the job retries instead of dropping the message
 
 ### Duplicate messages
-- System has triple idempotency: `external_message_id` UNIQUE, `processed_webhook_events`, Inngest event key
-- If duplicates still appear, check Inngest for duplicate event delivery
+- System has triple idempotency: `external_message_id` UNIQUE, `processed_webhook_events`, and a workflow start token per message (`message.received:<id>`, kept 1 day)
+- If duplicates still appear, check Vercel → Workflows for two runs of the same message
 
 ### Channel disconnected
 Integrações → reconecte o canal (WhatsApp: confira token e app secret; Telegram: token do bot). Conversas desse canal param de receber respostas da IA enquanto ele estiver inativo.
@@ -275,13 +270,13 @@ Falhas de processamento ficam em `webhook_failures` (payload + erro). A Meta e o
 1. Migration `00013_kb_rag.sql` applied (`supabase db push`)
 2. AI Gateway enabled for the Vercel team (embeddings via `openai/text-embedding-3-small`, 1024 dims; OIDC auth on Vercel, `AI_GATEWAY_API_KEY` locally)
 3. Storage bucket `kb-documents` created by migration (private, 10 MB limit)
-4. Inngest function `ingest-kb-document` registered (`/api/inngest`)
+4. Workflow `ingestKbDocumentWorkflow` deployed (automatic)
 
 ### Supported file types
 PDF, DOCX, TXT, MD, CSV — no images.
 
 ### Ingest stuck in `processing`
-1. Check Inngest dashboard for `ingest-kb-document` failures
+1. Check Vercel → Workflows for `ingestKbDocumentWorkflow` failures
 2. Check AI Gateway usage/errors in the Vercel dashboard and that Supabase service role can read Storage
 3. User can click **Retry** on failed documents in `/[orgSlug]/kb`
 
@@ -307,12 +302,10 @@ Fonte: `src/lib/kb-limits.ts`.
 | GitHub | `braxen-tech/inboxy` → `main` | `braxen-tech/inboxy` → `staging` |
 | Vercel | `inboxy.braxentech.com` | `https://whatsapp-ai-agent-git-staging-tiago-rochas-projects-16ddf7f9.vercel.app` |
 | Supabase | `zazrslirxeogfdwlbzwz` (ai-agent) | `cwlgroaygsiaumnfaqrn` (inboxy-staging) |
-| Inngest | Production env | Branch env `staging` (after sync) |
+| Workflows | Production deployment | Preview deployment (automatic) |
 
 ### Vercel env vars (Preview → branch `staging` only)
 - Supabase staging keys, separate `ENCRYPTION_KEY`, `NEXT_PUBLIC_APP_URL` (git-staging URL)
-- `INNGEST_EVENT_KEY` / `INNGEST_SIGNING_KEY` (same as prod — branch envs share keys)
-- `INNGEST_ENV=staging`
 
 ### Supabase staging auth
 Redirect URLs configured on `inboxy-staging`: staging git URL, Vercel preview wildcard, `localhost:3000`.
@@ -334,24 +327,6 @@ O template em português fica versionado em `supabase/templates/recovery.html`. 
 **Vercel (produção):** `NEXT_PUBLIC_APP_URL=https://inboxy.braxentech.com` — obrigatório para links de auth, webhooks e reset de senha. Redeploy após alterar.
 
 Localmente, `supabase/config.toml` já aponta `[auth.email.template.recovery]` para esse arquivo; emails de teste aparecem no Inbucket (`supabase start`).
-
-### Inngest staging sync (required once)
-Preview deploys use Vercel Deployment Protection. Inngest cannot sync until bypass is configured:
-
-1. **Vercel** → `whatsapp-ai-agent` → Settings → Deployment Protection → copy **Protection Bypass for Automation** secret
-2. **Inngest** → Settings → Vercel Integration → paste secret in **Deployment protection key**
-3. Redeploy `staging` or Inngest → Apps → **Sync a branch** with URL:
-   `https://whatsapp-ai-agent-git-staging-tiago-rochas-projects-16ddf7f9.vercel.app/api/inngest`
-
-After sync, branch environment **`staging`** appears under Branch Environments in Inngest.
-
-### Local dev with Inngest MCP
-```bash
-npm run dev:inngest    # terminal 1 — INNGEST_DEV=1
-npm run inngest:dev    # terminal 2 — dev server :8288, MCP at /mcp
-```
-
-Do not use production `INNGEST_SIGNING_KEY` locally without `INNGEST_DEV=1` (sync/auth will fail).
 
 ### Health check (staging)
 ```bash

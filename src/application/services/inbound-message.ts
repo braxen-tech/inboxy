@@ -218,5 +218,5 @@ export async function ingestInboundMessage(
     },
   });
 
-  logger.info("Inbound message enqueued (Inngest)", { ...ctx, conversationId: conversation.id });
+  logger.info("Inbound message enqueued (workflow)", { ...ctx, conversationId: conversation.id });
 }

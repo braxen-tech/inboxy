@@ -57,11 +57,11 @@ interface Input {
   conversationId: string;
   messageId: string;
   correlationId: string;
-  /** Last Inngest attempt: escalate to a human instead of throwing for another retry. */
+  /** Last workflow attempt: escalate to a human instead of throwing for another retry. */
   isFinalAttempt?: boolean;
 }
 
-/** Thrown so Inngest retries the job (transient failure before the final attempt). */
+/** Thrown so the workflow step retries (transient failure before the final attempt). */
 export class RetryableProcessingError extends Error {
   constructor(message: string) {
     super(message);
@@ -80,7 +80,7 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
 
   const locked = await acquireConversationLock(db, conversationId, correlationId);
   if (!locked) {
-    // Inngest already serializes per conversation; a held lock is usually stale (crashed run).
+    // The workflow already serializes per conversation (agent-run-lock); a held lock is usually stale.
     // Retry instead of dropping the customer's message; on the last attempt, proceed anyway.
     if (!input.isFinalAttempt) {
       throw new RetryableProcessingError("Conversation locked by another run");
@@ -255,7 +255,7 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
         keyRejected = true;
       }
       if (!input.isFinalAttempt && !keyRejected) {
-        // Transient (rate limit, timeout, provider error): let Inngest retry with backoff.
+        // Transient (rate limit, timeout, provider error): let the workflow step retry.
         throw new RetryableProcessingError(`Agent run failed: ${agentResult.error.code}`);
       }
       await db.from("messages").update({ status: "failed" }).eq("id", messageId);

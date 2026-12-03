@@ -1,11 +1,11 @@
 import type { EventBus } from "@/domain/ports";
-import { InngestEventBus } from "./inngest-event-bus";
+import { WorkflowEventBus } from "./workflow-event-bus";
 
 let _bus: EventBus | null = null;
 
 export function getEventBus(): EventBus {
   if (!_bus) {
-    _bus = new InngestEventBus();
+    _bus = new WorkflowEventBus();
   }
   return _bus;
 }

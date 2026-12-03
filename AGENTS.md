@@ -8,7 +8,8 @@ funcionalidades e do que precisa rodar em produção: [README.md](README.md). Op
 
 - Next.js 16 (App Router), React 19, MUI 9, TypeScript
 - Supabase (Postgres + Auth + Storage), pgvector para a base de conhecimento
-- Inngest 4 para jobs assíncronos (processar mensagem, ingestão de documentos, follow-up, classificação de leads)
+- Vercel Workflow (`workflow`) para jobs assíncronos (processar mensagem, ingestão de documentos, follow-up, classificação de leads) e Vercel Cron diário
+- Vercel AI Gateway para o modelo da plataforma (com troca automática de provedor); BYOK vai direto ao provedor
 - AI SDK 6 (`ai`, `@ai-sdk/anthropic`, `@ai-sdk/openai`); modelo padrão em `src/lib/agent-models.ts`
 - Vercel AI Gateway para embeddings (`src/infrastructure/adapters/embeddings/`); Resend para e-mail; Stripe e Asaas para pagamentos
 - Vitest para testes
@@ -17,8 +18,7 @@ funcionalidades e do que precisa rodar em produção: [README.md](README.md). Op
 
 ```bash
 npm run dev            # app em localhost:3000
-npm run dev:inngest    # app com INNGEST_DEV=1 (use com o próximo)
-npm run inngest:dev    # dev server do Inngest em :8288
+npx workflow web       # painel local dos workflows
 npm run lint
 npm test               # vitest run
 npx tsc --noEmit       # typecheck
@@ -34,7 +34,7 @@ Antes de commitar: `npx tsc --noEmit`, `npm run lint` e `npm test` verdes.
 | `src/domain/` | Entidades e portas (interfaces). Sem dependências externas. |
 | `src/application/` | Casos de uso (`use-cases/`) e serviços (`services/`). Depende só do domínio. |
 | `src/infrastructure/` | Adaptadores (Meta, Telegram, web, Claude/OpenAI, Google Agenda, Asaas, Stripe, embeddings, pgvector), ferramentas da IA (`tools/`) e repositórios |
-| `src/inngest/functions/` | Jobs assíncronos, registrados em `src/app/api/inngest/route.ts` |
+| `src/workflows/` | Jobs assíncronos (Vercel Workflow), iniciados por `WorkflowEventBus` e `src/workflows/start.ts` |
 | `src/app/` | Rotas e telas do Next.js. Camada fina: chama serviços e casos de uso. |
 | `src/lib/` | Regras puras e utilitários (planos, autorização, modelos de IA, leads, CSV) |
 | `supabase/migrations/` | Esquema do banco |
@@ -56,7 +56,7 @@ Decisões de arquitetura: [docs/adr/](docs/adr/).
   Asaas) ficam criptografadas com `ENCRYPTION_KEY` (`AesSecretStore`).
 - **IA:** ferramentas novas em `src/infrastructure/tools/`, registradas em `bootstrap.ts` e habilitadas em
   `resolveEnabledToolsForOrg` (`src/lib/plans.ts`). Preço e valores são sempre calculados no servidor, nunca pela IA.
-- **Jobs:** efeitos demorados (IA, ingestão, e-mails em massa) vão para o Inngest, não para o request.
+- **Jobs:** efeitos demorados (IA, ingestão, e-mails em massa) vão para um workflow em `src/workflows/`, não para o request.
 - **UI:** componentes MUI e ícones `lucide-react`. Siga [docs/design-system/](docs/design-system/).
 - **Testes:** regra nova em `src/lib/` ou em serviço ganha teste unitário em `tests/unit/`.
 

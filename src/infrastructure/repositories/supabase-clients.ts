@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 let _adminClient: SupabaseClient | null = null;
 
 /**
- * Admin client with service role key — server-only (webhooks, Inngest workers, admin endpoints).
+ * Admin client with service role key — server-only (webhooks, workflow steps, admin endpoints).
  * Bypasses RLS.
  */
 export function getAdminClient(): SupabaseClient {
