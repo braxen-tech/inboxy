@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
+import { isAgentContextMessage } from "@/lib/agent-context-message";
 import type { MemberRole } from "@/lib/authz";
 import {
   CONVERSATIONS_PAGE,
@@ -123,13 +124,14 @@ export async function listInboxConversations(
   if (ids.length) {
     const { data: msgs } = await db
       .from("messages")
-      .select("conversation_id, content, direction, created_at")
+      .select("conversation_id, content, direction, sender_type, created_at")
       .in("conversation_id", ids)
       .eq("is_internal_note", false)
       .order("created_at", { ascending: false })
       .limit(ids.length * 8);
     for (const m of msgs ?? []) {
       const key = m.conversation_id as string;
+      if (isAgentContextMessage(m)) continue;
       if (!previews.has(key)) previews.set(key, { content: m.content as string, inbound: m.direction === "inbound" });
     }
   }
@@ -214,7 +216,9 @@ function toThreadMessage(m: Record<string, unknown>): ThreadMessage {
     id: m.id as string,
     content: (m.content as string) ?? "",
     createdAt: m.created_at as string,
-    sender: (m.sender_type as ThreadMessage["sender"] | null) ?? (m.direction === "inbound" ? "contact" : "ai"),
+    sender: isAgentContextMessage(m as { direction?: string; sender_type?: string; content?: string })
+      ? "system"
+      : ((m.sender_type as ThreadMessage["sender"] | null) ?? (m.direction === "inbound" ? "contact" : "ai")),
     senderUserId: (m.sender_user_id as string | null) ?? null,
     isInternalNote: Boolean(m.is_internal_note),
     status: m.status as string,

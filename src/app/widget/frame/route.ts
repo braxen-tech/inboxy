@@ -58,7 +58,9 @@ function renderHtml(title: string, color: string, boot: string): string {
   header .s { font-size: 12px; opacity: .85; }
   header button { background: transparent; border: 0; color: #fff; font-size: 22px; line-height: 1; cursor: pointer; padding: 4px 6px; border-radius: 8px; }
   header button:hover { background: rgba(255,255,255,.15); }
-  main { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  main { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  main > * { flex-shrink: 0; }
   .m { max-width: 82%; padding: 9px 12px; border-radius: 16px; white-space: pre-wrap; word-wrap: break-word; }
   .m.in { align-self: flex-start; background: var(--bubble); border-bottom-left-radius: 4px; }
   .m.out { align-self: flex-end; background: var(--brand); color: #fff; border-bottom-right-radius: 4px; }
@@ -119,18 +121,24 @@ function renderHtml(title: string, color: string, boot: string): string {
       return '<a href="' + clean + '" target="_blank" rel="noopener">' + clean + "</a>" + tail;
     });
   }
+  // Only follow new messages when the visitor is already at the bottom: reading older ones must not jump.
+  function nearBottom() { return list.scrollHeight - list.scrollTop - list.clientHeight < 80; }
+  function toBottom() { list.scrollTop = list.scrollHeight; }
   function add(from, text, id) {
     if (id) { if (seen[id]) return; seen[id] = 1; }
+    var stick = nearBottom() || from === "visitor";
     var el = document.createElement("div");
     el.className = "m " + (from === "visitor" ? "out" : from === "system" ? "sys" : "in");
     el.innerHTML = render(text);
     list.insertBefore(el, typingEl);
-    list.scrollTop = list.scrollHeight;
+    if (stick) toBottom();
   }
   function setTyping(on) {
-    if (on && !typingEl) { typingEl = document.createElement("div"); typingEl.className = "typing"; typingEl.textContent = "digitando…"; list.appendChild(typingEl); }
-    if (!on && typingEl) { typingEl.remove(); typingEl = null; }
-    list.scrollTop = list.scrollHeight;
+    if (on === !!typingEl) return;
+    var stick = nearBottom();
+    if (on) { typingEl = document.createElement("div"); typingEl.className = "typing"; typingEl.textContent = "digitando…"; list.appendChild(typingEl); }
+    else { typingEl.remove(); typingEl = null; }
+    if (stick) toBottom();
   }
   function setAgent(name) { sub.textContent = name ? "Você está falando com " + name : "Responde em instantes"; }
 
@@ -187,7 +195,7 @@ function renderHtml(title: string, color: string, boot: string): string {
     var clientId = uuid();
     sendBtn.disabled = true; showError("");
     api("POST", "/api/widget/messages", { sessionId: session.sessionId, clientId: clientId, text: text }).then(function (r) {
-      if (r.ok) { input.value = ""; input.style.height = ""; setTyping(true); poll(); }
+      if (r.ok) { input.value = ""; input.style.height = ""; setTyping(true); toBottom(); poll(); }
       else showError(r.status === 429 ? "Você está enviando rápido demais. Aguarde um instante." : "Não foi possível enviar. Tente de novo.");
     }).catch(function () { showError("Sem conexão. Tente de novo."); }).then(function () { sendBtn.disabled = false; input.focus(); });
   });

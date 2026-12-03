@@ -464,6 +464,8 @@ async function triggerAgentAfterPayment(
         direction: "inbound",
         content: syntheticContent,
         status: "received",
+        // Context for the AI only: hidden from the customer (see isAgentContextMessage).
+        sender_type: "system",
         correlation_id: correlationId,
       })
       .select("id")

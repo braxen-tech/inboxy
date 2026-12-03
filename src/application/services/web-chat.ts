@@ -1,3 +1,4 @@
+import { isAgentContextMessage } from "@/lib/agent-context-message";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { WebChatConfig } from "@/application/services/channel-connections";
@@ -206,7 +207,7 @@ export async function getWidgetThread(
   const { data: rows } = await query;
 
   const messages: WidgetMessage[] = (rows ?? [])
-    .filter((m) => typeof m.content === "string" && m.content.trim())
+    .filter((m) => typeof m.content === "string" && m.content.trim() && !isAgentContextMessage(m))
     .map((m) => ({
       id: m.id as string,
       from:

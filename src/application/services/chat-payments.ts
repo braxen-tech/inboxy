@@ -334,6 +334,8 @@ async function notifyConversationOfPayment(
         "Agradeça e siga com os próximos passos conforme as regras de pagamento e as instruções da empresa.",
       ].join("\n"),
       status: "received",
+      // Context for the AI only: hidden from the customer (see isAgentContextMessage).
+      sender_type: "system",
       correlation_id: correlationId,
     })
     .select("id")
