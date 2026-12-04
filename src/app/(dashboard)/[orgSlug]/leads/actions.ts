@@ -3,7 +3,9 @@
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getLeadDetail, type LeadDetail } from "@/application/services/leads";
-import { requireOrgMemberWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithModule, requireOrgMemberWithModule } from "@/lib/authz-server";
+import { moveLeadToStage, saveLeadStages } from "@/application/services/lead-stages";
+import { MAX_STAGES } from "@/lib/lead-stages";
 
 const schema = z.object({ orgSlug: z.string().min(1), contactId: z.uuid() });
 
@@ -17,4 +19,34 @@ export async function getLeadDetailAction(
   const lead = await getLeadDetail(getAdminClient(), auth.org.id, parsed.data.contactId);
   if (!lead) return { error: "Lead não encontrado." };
   return { lead };
+}
+
+const moveSchema = z.object({ orgSlug: z.string().min(1), contactId: z.uuid(), stageId: z.uuid() });
+
+/** Any team member can move leads between columns. */
+export async function moveLeadAction(raw: z.input<typeof moveSchema>): Promise<{ success: true } | { error: string }> {
+  const parsed = moveSchema.safeParse(raw);
+  if (!parsed.success) return { error: "Dados inválidos." };
+  const auth = await requireOrgMemberWithModule(parsed.data.orgSlug, "atendimento");
+  if (!auth.ok) return { error: auth.error };
+  const r = await moveLeadToStage(getAdminClient(), auth.org.id, parsed.data.contactId, parsed.data.stageId);
+  return r.ok ? { success: true } : { error: r.error };
+}
+
+const stagesSchema = z.object({
+  orgSlug: z.string().min(1),
+  stages: z
+    .array(z.object({ id: z.uuid().optional(), name: z.string().trim().min(1, "Toda etapa precisa de um nome.").max(40) }))
+    .min(1)
+    .max(MAX_STAGES),
+});
+
+/** Admins name and order the funnel columns. */
+export async function saveLeadStagesAction(raw: z.input<typeof stagesSchema>): Promise<{ success: true } | { error: string }> {
+  const parsed = stagesSchema.safeParse(raw);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  const auth = await requireOrgAdminWithModule(parsed.data.orgSlug, "atendimento");
+  if (!auth.ok) return { error: auth.error };
+  const r = await saveLeadStages(getAdminClient(), auth.org.id, parsed.data.stages);
+  return r.ok ? { success: true } : { error: r.error };
 }

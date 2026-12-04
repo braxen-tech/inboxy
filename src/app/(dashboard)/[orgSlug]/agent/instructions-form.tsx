@@ -23,6 +23,9 @@ import { CircleCheck, Circle, FileText, MessageCircle, Plus, Store, Tag, Trash2,
 import { KNOWLEDGE_FIELDS, type KnowledgeFieldKey, type KnowledgeProfile } from "@/lib/knowledge-profile";
 import { FOLLOWUP_IDLE_OPTIONS, normalizeFollowupIdleMinutes } from "@/lib/followup-idle-options";
 import { saveAgentInstructions, type AgentServiceInput } from "./actions";
+import { AiCapabilitiesGuide } from "./ai-capabilities-guide";
+import Checkbox from "@mui/material/Checkbox";
+import type { LeadCaptureConfig } from "@/lib/lead-capture";
 
 const PROMPT_PLACEHOLDER = `Ex.:
 - Fale de forma simpática e direta, como a recepção da loja.
@@ -66,6 +69,7 @@ interface FormState {
   paymentRules: string;
   followupEnabled: boolean;
   followupIdleMinutes: number;
+  leadCapture: LeadCaptureConfig;
 }
 
 interface Props {
@@ -79,6 +83,7 @@ interface Props {
     paymentRules: string;
     followupEnabled: boolean;
     followupIdleMinutes: number;
+    leadCapture: LeadCaptureConfig;
   };
   /** File uploads save on their own; rendered inside "Mais informações". */
   documentsSlot: React.ReactNode;
@@ -120,6 +125,7 @@ function toState(initial: Props["initial"]): FormState {
     paymentRules: initial.paymentRules,
     followupEnabled: initial.followupEnabled,
     followupIdleMinutes: normalizeFollowupIdleMinutes(initial.followupIdleMinutes),
+    leadCapture: initial.leadCapture,
   };
 }
 
@@ -257,6 +263,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
         paymentRules: snapshot.paymentRules,
         followupEnabled: snapshot.followupEnabled,
         followupIdleMinutes: snapshot.followupIdleMinutes,
+        leadCapture: snapshot.leadCapture,
       });
       if ("error" in result && result.error) {
         setError(result.error);
@@ -451,6 +458,12 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
           title="Como a IA atende"
           description="Tom de voz, o que ela nunca deve fazer e quando passar a conversa para alguém da equipe. Quando o cliente pede para falar com uma pessoa, a IA já transfere sozinha."
         >
+          <AiCapabilitiesGuide
+            paymentsActive={paymentsActive}
+            onInsert={(text) =>
+              setForm((f) => ({ ...f, systemPrompt: f.systemPrompt.trim() ? `${f.systemPrompt.trimEnd()}\n- ${text}` : `- ${text}` }))
+            }
+          />
           <TextField
             label="Jeito de atender e regras"
             placeholder={PROMPT_PLACEHOLDER}
@@ -462,6 +475,44 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
             onChange={(e) => setForm((f) => ({ ...f, systemPrompt: e.target.value }))}
             slotProps={{ inputLabel: { shrink: true } }}
           />
+          <Divider />
+          <Box>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={form.leadCapture.enabled}
+                  onChange={(e) => setForm((f) => ({ ...f, leadCapture: { ...f.leadCapture, enabled: e.target.checked } }))}
+                />
+              }
+              label="Cadastrar o lead no começo da conversa"
+            />
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              Logo depois de cumprimentar, a IA pede o nome do cliente (e os dados que você marcar) e cadastra na tela Leads.
+              Se o cliente não quiser informar, ela segue o atendimento normalmente.
+            </Typography>
+            {form.leadCapture.enabled && (
+              <Stack direction="row" spacing={2} sx={{ mt: 1 }}>
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      checked={form.leadCapture.askEmail}
+                      onChange={(e) => setForm((f) => ({ ...f, leadCapture: { ...f.leadCapture, askEmail: e.target.checked } }))}
+                    />
+                  }
+                  label="Pedir e-mail"
+                />
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      checked={form.leadCapture.askPhone}
+                      onChange={(e) => setForm((f) => ({ ...f, leadCapture: { ...f.leadCapture, askPhone: e.target.checked } }))}
+                    />
+                  }
+                  label="Pedir telefone (útil no chat do site)"
+                />
+              </Stack>
+            )}
+          </Box>
           <Divider />
           <Box>
             <FormControlLabel

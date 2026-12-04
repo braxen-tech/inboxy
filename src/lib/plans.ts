@@ -2,7 +2,7 @@
  * Internal plan ids stay as they were stored (starter/professional/business) so existing rows keep working;
  * only names, prices and limits changed. "byok" is "Conecte sua IA": the company's own AI key.
  */
-export type PlanId = "starter" | "professional" | "business" | "byok";
+export type PlanId = "agenda" | "starter" | "professional" | "business" | "byok";
 import {
   FEATURE_KEYS,
   FEATURE_SECTIONS,
@@ -15,7 +15,7 @@ import {
 export type PlanIntegration = "cal" | "store";
 export type BillingInterval = "monthly" | "annual";
 
-export const PLAN_IDS: PlanId[] = ["starter", "professional", "business", "byok"];
+export const PLAN_IDS: PlanId[] = ["agenda", "starter", "professional", "business", "byok"];
 
 /** Free trial on every plan; the card is collected up front by Stripe Checkout. */
 export const TRIAL_DAYS = 14;
@@ -56,6 +56,22 @@ const CORE: FeatureKey[] = [
 ];
 
 export const PLANS: Record<PlanId, PlanDefinition> = {
+  agenda: {
+    name: "Agenda",
+    price: 97,
+    messageQuota: 500,
+    maxMembers: 1,
+    aiIncluded: true,
+    includes: ["whatsapp", "telegram", "web_chat", "inbox", "handoff", "calendar", "knowledge_base"],
+    tagline: "Para quem só precisa que a IA marque horários",
+    highlights: [
+      "500 respostas de IA por mês",
+      "1 usuário",
+      "WhatsApp, Telegram e chat do site",
+      "Agendamento no Google Agenda",
+      "Base de conhecimento e Inbox",
+    ],
+  },
   starter: {
     name: "Essencial",
     price: 197,
@@ -142,6 +158,7 @@ export const PLAN_COMPARISON: { section: string; rows: PlanComparisonRow[] }[] =
       {
         label: "Respostas de IA por mês",
         values: {
+          agenda: fmt(PLANS.agenda.messageQuota),
           starter: fmt(PLANS.starter.messageQuota),
           professional: fmt(PLANS.professional.messageQuota),
           business: fmt(PLANS.business.messageQuota),
@@ -152,6 +169,7 @@ export const PLAN_COMPARISON: { section: string; rows: PlanComparisonRow[] }[] =
         label: "Usuários",
         hint: "Pessoas da equipe, contando o dono.",
         values: {
+          agenda: String(PLANS.agenda.maxMembers),
           starter: String(PLANS.starter.maxMembers),
           professional: String(PLANS.professional.maxMembers),
           business: String(PLANS.business.maxMembers),
@@ -161,7 +179,7 @@ export const PLAN_COMPARISON: { section: string; rows: PlanComparisonRow[] }[] =
       {
         label: "Inteligência artificial",
         hint: "No Conecte sua IA, a IA roda na chave Anthropic ou OpenAI da sua empresa.",
-        values: { starter: "Inclusa", professional: "Inclusa", business: "Inclusa", byok: "Sua chave" },
+        values: { agenda: "Inclusa", starter: "Inclusa", professional: "Inclusa", business: "Inclusa", byok: "Sua chave" },
       },
     ],
   },
@@ -329,7 +347,7 @@ export function resolveAllowedTools(integrations: PlanIntegration[]): string[] {
 /** Enabled when org has follow-up automático ativo. */
 export const SCHEDULE_FOLLOWUP_TOOL = "schedule_followup";
 /** Always on: the AI saves the customer's e-mail and marketing consent (LGPD) on the contact. */
-export const LEAD_TOOL_NAMES = ["save_contact_email", "record_marketing_consent"];
+export const LEAD_TOOL_NAMES = ["save_contact_email", "record_marketing_consent", "register_lead"];
 export const CHAT_PAYMENT_TOOL_NAMES = ["list_billable_services", "create_payment_link", "check_payment_status"];
 
 export function resolveEnabledToolsForOrg(org: {

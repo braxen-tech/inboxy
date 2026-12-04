@@ -1,4 +1,5 @@
 import { orgAiCredentials } from "@/infrastructure/adapters/ai/language-model";
+import { parseLeadCapture } from "@/lib/lead-capture";
 import { isAuthErrorMessage } from "@/lib/ai-models";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AgentRunner, CalendarContext, MessagingChannel, NativeChannelKind, PaymentContext, ToolRegistry } from "@/domain/ports";
@@ -256,6 +257,7 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       language: org.language,
       availableAgents,
       paymentRules: org.payment_rules ?? null,
+      leadCapture: parseLeadCapture(org.lead_capture),
     });
 
     if (!agentResult.ok) {

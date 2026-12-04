@@ -11,7 +11,7 @@
 ## Planos, trial e fim do piloto
 
 ### Stripe (sandbox e produção)
-Cada plano tem 2 preços recorrentes em BRL com lookup key `inboxy_{starter|professional|business|byok}_{monthly|annual}`
+Cada plano tem 2 preços recorrentes em BRL com lookup key `inboxy_{agenda|starter|professional|business|byok}_{monthly|annual}`
 (anual = 10× o mensal). O código acha o preço pela lookup key, então os IDs podem mudar entre sandbox e produção.
 Webhook `https://<domínio>/api/webhooks/stripe` com `customer.subscription.created`, `customer.subscription.updated`,
 `customer.subscription.deleted`, `customer.subscription.trial_will_end`, `invoice.payment_succeeded`,
@@ -392,6 +392,7 @@ PDF, DOCX, TXT, MD, CSV — no images.
 | Plan | Max files | Max storage |
 |------|-----------|-------------|
 | free | 1 | 5 MB |
+| agenda | 3 | 10 MB |
 | starter | 5 | 25 MB |
 | professional | 20 | 100 MB |
 | business | 50 | 500 MB |

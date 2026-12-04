@@ -1,3 +1,4 @@
+import { parseLeadCapture } from "@/lib/lead-capture";
 import { notFound } from "next/navigation";
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
@@ -61,6 +62,7 @@ export default async function AgentPage({ params, searchParams }: Props) {
                 paymentRules: org.payment_rules ?? "",
                 followupEnabled: org.followup_enabled ?? false,
                 followupIdleMinutes: org.followup_idle_minutes ?? 60,
+                leadCapture: parseLeadCapture(org.lead_capture),
               }}
               documentsSlot={<KbDocuments orgSlug={orgSlug} initialDocuments={documents} initialUsage={usage} />}
             />

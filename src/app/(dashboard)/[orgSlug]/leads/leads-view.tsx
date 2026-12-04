@@ -33,6 +33,11 @@ import type { LeadChannel, LeadDetail, LeadFilters, LeadRow } from "@/applicatio
 import { LEAD_STATUSES, LEAD_STATUS_LABEL, type LeadStatus } from "@/lib/leads";
 import { INACTIVE_DAY_OPTIONS, leadFiltersToQuery } from "./filters";
 import { getLeadDetailAction } from "./actions";
+import { LeadsBoard } from "./leads-board";
+import type { LeadStage } from "@/lib/lead-stages";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
+import { Columns3, Table2 } from "lucide-react";
 
 const STATUS_COLOR: Record<LeadStatus, ChipProps["color"]> = {
   novo: "default",
@@ -73,9 +78,12 @@ interface Props {
   total: number;
   pageSize: number;
   interests: string[];
+  stages: LeadStage[];
+  boardLimit: number;
 }
 
-export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, interests }: Props) {
+export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, interests, stages, boardLimit }: Props) {
+  const board = filters.view !== "table";
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [q, setQ] = useState(filters.q ?? "");
@@ -109,6 +117,19 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
             {hasFilters ? " com estes filtros" : ""}.
           </Typography>
         </Box>
+        <ToggleButtonGroup
+          size="small"
+          exclusive
+          value={board ? "board" : "table"}
+          onChange={(_, v) => v && apply({ view: v, page: undefined })}
+        >
+          <ToggleButton value="board">
+            <Columns3 size={16} style={{ marginRight: 6 }} /> Funil
+          </ToggleButton>
+          <ToggleButton value="table">
+            <Table2 size={16} style={{ marginRight: 6 }} /> Tabela
+          </ToggleButton>
+        </ToggleButtonGroup>
         {isAdmin && (
           <Button component="a" href={exportHref} variant="outlined" startIcon={<Download size={16} />} disabled={total === 0}>
             Exportar CSV
@@ -218,6 +239,19 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
         )}
       </Paper>
 
+      {board ? (
+        <>
+          {pending && <LinearProgress />}
+          <LeadsBoard
+            orgSlug={orgSlug}
+            isAdmin={isAdmin}
+            stages={stages}
+            rows={rows}
+            truncated={total > boardLimit}
+            onOpen={setOpenId}
+          />
+        </>
+      ) : (
       <Paper variant="outlined" sx={{ overflow: "hidden" }}>
         {pending && <LinearProgress />}
         {rows.length === 0 ? (
@@ -297,8 +331,9 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
           </TableContainer>
         )}
       </Paper>
+      )}
 
-      {pages > 1 && (
+      {!board && pages > 1 && (
         <Box sx={{ display: "flex", justifyContent: "center", mt: 2 }}>
           <Pagination count={pages} page={(filters.page ?? 0) + 1} onChange={(_, p) => apply({ page: p > 1 ? p - 1 : undefined })} />
         </Box>

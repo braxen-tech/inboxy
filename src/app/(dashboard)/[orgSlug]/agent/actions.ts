@@ -30,6 +30,7 @@ const InstructionsInput = z.object({
   paymentRules: z.string().max(MAX_PAYMENT_RULES_CHARS, "As regras de cobrança estão longas demais."),
   followupEnabled: z.boolean(),
   followupIdleMinutes: z.number().int(),
+  leadCapture: z.object({ enabled: z.boolean(), askEmail: z.boolean(), askPhone: z.boolean() }),
 });
 
 export type AgentInstructionsInput = z.infer<typeof InstructionsInput>;
@@ -98,6 +99,7 @@ export async function saveAgentInstructions(orgId: string, orgSlug: string, inpu
       payment_rules: v.paymentRules.trim() || null,
       followup_enabled: v.followupEnabled,
       followup_idle_minutes: normalizeFollowupIdleMinutes(v.followupIdleMinutes),
+      lead_capture: v.leadCapture,
     })
     .eq("id", orgId);
   if (error) return { error: "Não foi possível salvar. Tente de novo." };

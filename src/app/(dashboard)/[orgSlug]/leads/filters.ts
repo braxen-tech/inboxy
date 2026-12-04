@@ -24,6 +24,7 @@ export function parseLeadFilters(sp: LeadSearchParams): LeadFilters {
     consent: one(sp.consent) === "1" || undefined,
     q: one(sp.q)?.trim().slice(0, 80) || undefined,
     page: Number.isInteger(page) && page > 0 ? page : undefined,
+    view: one(sp.view) === "table" ? "table" : "board",
   };
 }
 
@@ -36,6 +37,7 @@ export function leadFiltersToQuery(f: LeadFilters): string {
   if (f.consent) p.set("consent", "1");
   if (f.q) p.set("q", f.q);
   if (f.page) p.set("page", String(f.page));
+  if (f.view === "table") p.set("view", "table");
   const s = p.toString();
   return s ? `?${s}` : "";
 }

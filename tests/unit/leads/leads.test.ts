@@ -95,7 +95,7 @@ describe("helpers", () => {
 describe("lead filters", () => {
   it("drops unknown values and round-trips", () => {
     const f = parseLeadFilters({ status: "cliente", channel: "fax", inactive: "13", consent: "1", q: " ana ", page: "2" });
-    expect(f).toEqual({ status: "cliente", interest: undefined, channel: undefined, inactiveDays: undefined, consent: true, q: "ana", page: 2 });
+    expect(f).toEqual({ status: "cliente", interest: undefined, channel: undefined, inactiveDays: undefined, consent: true, q: "ana", page: 2, view: "board" });
     expect(parseLeadFilters(Object.fromEntries(new URLSearchParams(leadFiltersToQuery(f).slice(1))))).toEqual(f);
   });
 

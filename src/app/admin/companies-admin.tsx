@@ -8,6 +8,7 @@ import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import Dialog from "@mui/material/Dialog";
+import Switch from "@mui/material/Switch";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
@@ -389,7 +390,8 @@ function InviteCompanyDialog(props: {
   );
 }
 
-type OverrideChoice = "plan" | "on" | "off";
+/** Features the product actually checks; "info" ones (channels, support level) can't be switched per company. */
+const ADJUSTABLE_FEATURES = FEATURE_KEYS.filter((k) => FEATURES[k].enforcement !== "info");
 
 function EditCompanyDialog(props: {
   company: CompanyRow;
@@ -400,22 +402,32 @@ function EditCompanyDialog(props: {
   const [modules, setModules] = useState<OrgModule[]>(props.company.modules);
   const [plan, setPlan] = useState(props.company.plan as PlanId);
   const initial = props.company.overrides;
-  const [choices, setChoices] = useState<Record<FeatureKey, OverrideChoice>>(
-    () =>
-      Object.fromEntries(
-        FEATURE_KEYS.map((k) => [k, initial.features?.[k] === undefined ? "plan" : initial.features[k] ? "on" : "off"]),
-      ) as Record<FeatureKey, OverrideChoice>,
-  );
+  // undefined = same as the plan; true/false = this company is different from its plan.
+  const [custom, setCustom] = useState<Partial<Record<FeatureKey, boolean>>>(() => ({ ...(initial.features ?? {}) }));
   const [maxMembers, setMaxMembers] = useState(initial.limits?.maxMembers?.toString() ?? "");
   const [messageQuota, setMessageQuota] = useState(initial.limits?.messageQuota?.toString() ?? "");
   const [note, setNote] = useState(initial.note ?? "");
   const toggle = (m: OrgModule) => setModules((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m]));
   const planDef = PLANS[plan] ?? PLANS.starter;
-  const exceptions = FEATURE_KEYS.filter((k) => choices[k] !== "plan").length + (maxMembers ? 1 : 0) + (messageQuota ? 1 : 0);
+  const planName = PLAN_LABEL[plan] ?? plan;
+  const inPlan = (k: FeatureKey) => planDef.includes.includes(k);
+  const isOn = (k: FeatureKey) => custom[k] ?? inPlan(k);
+  // An exception equal to the (possibly new) plan is no exception.
+  const differs = (k: FeatureKey) => custom[k] !== undefined && custom[k] !== inPlan(k);
+  const exceptions = ADJUSTABLE_FEATURES.filter(differs).length + (maxMembers ? 1 : 0) + (messageQuota ? 1 : 0);
+
+  function switchFeature(k: FeatureKey) {
+    const next = !isOn(k);
+    setCustom((c) => {
+      const rest = { ...c };
+      delete rest[k];
+      return next === inPlan(k) ? rest : { ...rest, [k]: next };
+    });
+  }
 
   function save() {
     const features: Partial<Record<FeatureKey, boolean>> = {};
-    for (const k of FEATURE_KEYS) if (choices[k] !== "plan") features[k] = choices[k] === "on";
+    for (const k of ADJUSTABLE_FEATURES) if (differs(k)) features[k] = custom[k]!;
     const limits: NonNullable<FeatureOverrides["limits"]> = {};
     if (maxMembers) limits.maxMembers = Number(maxMembers);
     if (messageQuota) limits.messageQuota = Number(messageQuota);
@@ -439,12 +451,31 @@ function EditCompanyDialog(props: {
           ))}
         </TextField>
 
-        <Typography variant="subtitle2" sx={{ mt: 3 }}>
-          Exceções ao plano {exceptions > 0 && <Chip size="small" color="warning" label={exceptions} sx={{ ml: 1 }} />}
-        </Typography>
+        <Stack direction="row" spacing={1} sx={{ mt: 3, alignItems: "center" }}>
+          <Typography variant="subtitle2" sx={{ flex: 1 }}>
+            O que esta empresa tem
+          </Typography>
+          {exceptions > 0 && (
+            <>
+              <Chip size="small" color="warning" label={`${exceptions} diferente${exceptions > 1 ? "s" : ""} do plano`} />
+              <Button
+                size="small"
+                onClick={() => {
+                  setCustom({});
+                  setMaxMembers("");
+                  setMessageQuota("");
+                }}
+              >
+                Voltar tudo ao plano
+              </Button>
+            </>
+          )}
+        </Stack>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-          Só para esta empresa. &quot;Do plano&quot; segue o plano escolhido acima, inclusive se ele mudar.
+          Começa igual ao plano {planName}. Ligue ou desligue um recurso para dar uma condição especial só a esta empresa
+          (ex.: liberar a cobrança pelo chat num piloto).
         </Typography>
+
         <Stack direction="row" spacing={2} sx={{ mb: 2 }}>
           <MaskedTextField
             mask="integer"
@@ -453,7 +484,8 @@ function EditCompanyDialog(props: {
             label="Usuários"
             value={maxMembers}
             onValueChange={setMaxMembers}
-            placeholder={`Do plano: ${planDef.maxMembers}`}
+            placeholder={String(planDef.maxMembers)}
+            helperText={maxMembers ? `Plano ${planName}: ${planDef.maxMembers}` : `Igual ao plano. Preencha para mudar.`}
             slotProps={{ inputLabel: { shrink: true } }}
           />
           <MaskedTextField
@@ -463,30 +495,32 @@ function EditCompanyDialog(props: {
             label="Respostas de IA por mês"
             value={messageQuota}
             onValueChange={setMessageQuota}
-            placeholder={`Do plano: ${planDef.messageQuota.toLocaleString("pt-BR")}`}
+            placeholder={planDef.messageQuota.toLocaleString("pt-BR")}
+            helperText={
+              messageQuota ? `Plano ${planName}: ${planDef.messageQuota.toLocaleString("pt-BR")}` : `Igual ao plano. Preencha para mudar.`
+            }
             slotProps={{ inputLabel: { shrink: true } }}
           />
         </Stack>
-        <Stack spacing={1}>
-          {FEATURE_KEYS.map((k) => {
-            const inPlan = planDef.includes.includes(k);
-            return (
-              <Stack key={k} direction="row" spacing={2} sx={{ alignItems: "center", justifyContent: "space-between" }}>
-                <Typography variant="body2">{FEATURES[k].label}</Typography>
-                <TextField
-                  select
-                  size="small"
-                  value={choices[k]}
-                  onChange={(e) => setChoices((c) => ({ ...c, [k]: e.target.value as OverrideChoice }))}
-                  sx={{ minWidth: 170 }}
-                >
-                  <MenuItem value="plan">Do plano ({inPlan ? "sim" : "não"})</MenuItem>
-                  <MenuItem value="on">Liberar</MenuItem>
-                  <MenuItem value="off">Bloquear</MenuItem>
-                </TextField>
-              </Stack>
-            );
-          })}
+
+        <Stack divider={<Box sx={{ borderTop: 1, borderColor: "divider" }} />}>
+          {ADJUSTABLE_FEATURES.map((k) => (
+            <Stack key={k} direction="row" spacing={2} sx={{ alignItems: "center", py: 1 }}>
+              <Box sx={{ flex: 1 }}>
+                <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                  {FEATURES[k].label}
+                </Typography>
+                <Typography variant="caption" color={differs(k) ? "warning.main" : "text.secondary"}>
+                  {differs(k)
+                    ? `${isOn(k) ? "Liberado" : "Bloqueado"} só para esta empresa (o plano ${planName} ${inPlan(k) ? "inclui" : "não inclui"})`
+                    : inPlan(k)
+                      ? `Incluído no plano ${planName}`
+                      : `Não incluído no plano ${planName}`}
+                </Typography>
+              </Box>
+              <Switch checked={isOn(k)} onChange={() => switchFeature(k)} slotProps={{ input: { "aria-label": FEATURES[k].label } }} />
+            </Stack>
+          ))}
         </Stack>
         <TextField
           fullWidth

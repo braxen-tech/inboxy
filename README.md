@@ -70,7 +70,9 @@ regras (`calendar_connections`) e um registro dos agendamentos que fez (`appoint
 - **Provedores novos** (Pagar.me, Abacate Pay): é só um adaptador `PaymentProvider` novo.
 
 ### 6. Leads
-- Tela **Leads** com status, interesses, último contato, total pago e e-mail, filtros e exportação CSV (admin).
+- Tela **Leads** em dois modos: **Funil** (kanban, padrão) e **Tabela** (filtros e exportação CSV, admin).
+- **Funil:** cada empresa nomeia e ordena as colunas (`lead_stages`, botão "Editar etapas", admin). As 5 etapas automáticas (`system_status`) podem ser renomeadas, não removidas: a IA e os pagamentos movem os leads entre elas. Etapas criadas pela empresa (ex.: "Proposta enviada") só a equipe move (`contacts.stage_id`); a classificação da IA não tira o lead de lá, mas um pagamento ou agendamento tira.
+- **Cadastro no início (opcional):** em IA → Instruções, "Cadastrar o lead no começo da conversa" (`organizations.lead_capture`). A IA pede nome (e e-mail/telefone, se marcado) e chama `register_lead`.
 - **Status por fatos:** cobrança aberta → *aguardando pagamento*; pagou ou agendou → *cliente*, que nunca é rebaixado;
   cobrança vencida → *perdido*.
 - **Classificação pela IA:** 30 min depois da última mensagem (job `classify-lead`, com debounce), um modelo barato
@@ -147,6 +149,7 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
 
   | Plano | Preço/mês | Respostas de IA | Usuários | Extras |
   |---|---|---|---|---|
+  | Agenda (`agenda`) | R$ 97 | 500 | 1 | Canais, Inbox, Google Agenda e base de conhecimento (sem cobrança, loja, follow-up nem MCP) |
   | Essencial (`starter`) | R$ 197 | 1.000 | 2 | Canais, Inbox com transferência para humano, Google Agenda, base de conhecimento, follow-up, Leads |
   | Profissional (`professional`) | R$ 397 | 2.500 | 5 | + cobrança pelo chat, loja de produtos no chat |
   | Negócio (`business`) | R$ 797 | 5.000 | 15 | + suporte prioritário e onboarding assistido |

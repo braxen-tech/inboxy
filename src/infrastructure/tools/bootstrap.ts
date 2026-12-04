@@ -16,7 +16,7 @@ import { ShowProductImagesTool } from "./stripe/show-product-images";
 import { TransferToHumanTool } from "./transfer-to-human";
 import { LookupKnowledgeTool } from "./lookup-knowledge";
 import { ScheduleFollowupTool } from "./schedule-followup";
-import { RecordMarketingConsentTool, SaveContactEmailTool } from "./leads";
+import { RecordMarketingConsentTool, RegisterLeadTool, SaveContactEmailTool } from "./leads";
 
 interface ToolRegistryDeps {
   calendarProvider: CalendarProvider;
@@ -44,6 +44,7 @@ export function createToolRegistry(deps: ToolRegistryDeps): InMemoryToolRegistry
   registry.register(new TransferToHumanTool(deps.db));
   registry.register(new ScheduleFollowupTool(deps.db));
   registry.register(new SaveContactEmailTool(deps.db));
+  registry.register(new RegisterLeadTool(deps.db));
   registry.register(new RecordMarketingConsentTool(deps.db));
 
   if (deps.secretStore) {

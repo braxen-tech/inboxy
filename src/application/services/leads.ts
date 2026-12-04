@@ -10,6 +10,7 @@ import {
   type LeadStatusSource,
 } from "@/lib/leads";
 import { logger } from "@/lib/logger";
+import { automaticMoveLeavesCustomStage } from "@/lib/lead-stages";
 
 // --- Writes: e-mail, consent, status ---
 
@@ -52,14 +53,49 @@ async function setLeadStatus(
   source: LeadStatusSource,
   extra: Record<string, unknown> = {},
 ): Promise<void> {
-  const { data } = await db.from("contacts").select("lead_status").eq("id", contactId).maybeSingle();
+  const { data } = await db.from("contacts").select("lead_status, stage_id").eq("id", contactId).maybeSingle();
   if (!data) return;
   const current = isLeadStatus(data.lead_status) ? data.lead_status : "novo";
-  const next = mergeLeadStatus(current, proposed, source);
+  // A lead the team put in one of the company's own stages stays there until a payment or booking moves it.
+  const inCustomStage = Boolean(data.stage_id);
+  const next = inCustomStage && !automaticMoveLeavesCustomStage(source) ? current : mergeLeadStatus(current, proposed, source);
   const patch: Record<string, unknown> = { ...extra };
-  if (next !== current) patch.lead_status = next;
+  if (next !== current) {
+    patch.lead_status = next;
+    if (inCustomStage) patch.stage_id = null;
+  }
   if (Object.keys(patch).length === 0) return;
   await db.from("contacts").update(patch).eq("id", contactId);
+}
+
+/** The AI registered the lead: name, and optionally e-mail and a phone other than the chat identifier. */
+export async function registerLead(
+  db: SupabaseClient,
+  p: { orgId: string; contactId: string; name: string; email?: string; phone?: string },
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { data } = await db
+    .from("contacts")
+    .select("metadata")
+    .eq("id", p.contactId)
+    .eq("organization_id", p.orgId)
+    .maybeSingle();
+  if (!data) return { ok: false, error: "Contato não encontrado." };
+  const patch: Record<string, unknown> = { name: p.name.trim().slice(0, 120) };
+  if (p.email?.trim()) {
+    const email = normalizeEmail(p.email);
+    if (!email) return { ok: false, error: "E-mail inválido. Peça ao cliente para conferir." };
+    patch.email = email;
+  }
+  const phone = p.phone?.replace(/[^\d+]/g, "") ?? "";
+  const metadata: Record<string, unknown> = { ...((data.metadata as Record<string, unknown> | null) ?? {}), lead_registered_at: new Date().toISOString() };
+  if (phone.length >= 8) metadata.lead_phone = phone;
+  patch.metadata = metadata;
+  const { error } = await db.from("contacts").update(patch).eq("id", p.contactId).eq("organization_id", p.orgId);
+  if (error) {
+    logger.error("registerLead failed", { orgId: p.orgId, contactId: p.contactId, error: error.message });
+    return { ok: false, error: "Não foi possível cadastrar agora. Siga o atendimento." };
+  }
+  return { ok: true };
 }
 
 export async function markContactBooked(db: SupabaseClient, p: { orgId: string; contactId: string; email?: string }) {
@@ -105,6 +141,8 @@ export interface LeadFilters {
   consent?: boolean;
   q?: string;
   page?: number;
+  /** Screen only: funnel board or table. */
+  view?: "board" | "table";
 }
 
 export interface LeadRow {
@@ -113,6 +151,8 @@ export interface LeadRow {
   phone: string | null;
   channel: LeadChannel;
   status: LeadStatus;
+  /** Company stage the team put the lead in (funnel); null = follows the status. */
+  stageId: string | null;
   interests: string[];
   summary: string | null;
   email: string | null;
@@ -126,7 +166,7 @@ export interface LeadRow {
 export const LEADS_PAGE_SIZE = 50;
 
 const LEAD_COLUMNS: string =
-  "id, name, profile_name, phone, email, email_consent, unsubscribed_at, lead_status, lead_summary, interests, last_contact_at, total_paid_cents, paid_orders_count";
+  "id, name, profile_name, phone, email, email_consent, unsubscribed_at, lead_status, stage_id, lead_summary, interests, last_contact_at, total_paid_cents, paid_orders_count";
 
 function toLeadRow(r: Record<string, unknown>): LeadRow {
   const phone = (r.phone as string | null) ?? null;
@@ -138,6 +178,7 @@ function toLeadRow(r: Record<string, unknown>): LeadRow {
     phone: channel === "whatsapp" ? phone : null,
     channel,
     status: isLeadStatus(r.lead_status) ? r.lead_status : "novo",
+    stageId: (r.stage_id as string | null) ?? null,
     interests: (r.interests as string[] | null) ?? [],
     summary: (r.lead_summary as string | null) ?? null,
     email: (r.email as string | null) ?? null,
@@ -158,7 +199,7 @@ export async function listLeads(
   db: SupabaseClient,
   orgId: string,
   f: LeadFilters,
-  opts: { all?: boolean } = {},
+  opts: { all?: boolean; limit?: number } = {},
 ): Promise<{ rows: LeadRow[]; total: number }> {
   let query = db
     .from("contacts")
@@ -189,7 +230,7 @@ export async function listLeads(
   }
 
   query = query.order("last_contact_at", { ascending: false, nullsFirst: false });
-  if (opts.all) query = query.limit(5000);
+  if (opts.all) query = query.limit(opts.limit ?? 5000);
   else {
     const page = Math.max(0, f.page ?? 0);
     query = query.range(page * LEADS_PAGE_SIZE, page * LEADS_PAGE_SIZE + LEADS_PAGE_SIZE - 1);

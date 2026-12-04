@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AgentTool, ToolContext, ToolError } from "@/domain/ports";
 import type { Result } from "@/domain/errors";
 import { Ok, Err } from "@/domain/errors";
-import { recordMarketingConsent, saveContactEmail } from "@/application/services/leads";
+import { recordMarketingConsent, registerLead, saveContactEmail } from "@/application/services/leads";
 
 const emailSchema = z.object({
   email: z.string().min(3).max(254).describe("E-mail que o cliente informou, exatamente como ele escreveu."),
@@ -52,5 +52,30 @@ export class RecordMarketingConsentTool implements AgentTool {
     });
     if (!ok) return Err({ code: "EXECUTION_FAILED", message: "Não foi possível registrar a resposta." });
     return Ok(parsed.data.accepted ? "Consentimento registrado." : "Recusa registrada. Não pergunte de novo.");
+  }
+}
+
+const registerSchema = z.object({
+  name: z.string().trim().min(1).max(120).describe("Nome do cliente, como ele informou."),
+  email: z.string().max(254).optional().describe("E-mail, se o cliente informou."),
+  phone: z.string().max(30).optional().describe("Telefone/WhatsApp, se o cliente informou."),
+});
+
+export class RegisterLeadTool implements AgentTool {
+  name = "register_lead";
+  description =
+    "Cadastra o cliente como lead com os dados que ele informou (nome e, se houver, e-mail e telefone). " +
+    "Use quando as instruções pedirem o cadastro ou quando o cliente se apresentar com esses dados.";
+  inputSchema = registerSchema;
+
+  constructor(private db: SupabaseClient) {}
+
+  async execute(ctx: ToolContext, input: unknown): Promise<Result<string, ToolError>> {
+    const parsed = registerSchema.safeParse(input);
+    if (!parsed.success) return Err({ code: "VALIDATION_FAILED", message: "Informe pelo menos o nome do cliente." });
+    if (!ctx.localContactId) return Err({ code: "EXECUTION_FAILED", message: "Contato não encontrado." });
+    const r = await registerLead(this.db, { orgId: ctx.orgId, contactId: ctx.localContactId, ...parsed.data });
+    if (!r.ok) return Err({ code: "VALIDATION_FAILED", message: r.error });
+    return Ok("Lead cadastrado. Siga o atendimento sem mencionar o cadastro, a menos que o cliente pergunte.");
   }
 }

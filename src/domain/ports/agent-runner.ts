@@ -22,6 +22,8 @@ export interface AgentRunParams {
   availableAgents?: { name: string; email?: string }[];
   /** The business's own rules for when/how to charge (free text). */
   paymentRules?: string | null;
+  /** Ask for the lead's details at the start of the chat (company setting). */
+  leadCapture?: import("@/lib/lead-capture").LeadCaptureConfig | null;
 }
 
 export interface AgentOutput {
