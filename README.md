@@ -123,19 +123,32 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
   O número de pessoas segue o plano (o dono conta).
 - **Módulos por empresa:** `atendimento` (tudo acima) e `criador` (loja, cursos e mentorias para influenciadores:
   catálogo, produtos digitais, cursos com vídeo Mux, aulas ao vivo LiveKit, clientes e broadcasts por e-mail).
-- **Master admin** (`/admin`, e-mails em `PLATFORM_ADMIN_EMAILS`): cria empresas, liga módulos, suspende e remove.
+- **Master admin** (`/admin`, e-mails em `PLATFORM_ADMIN_EMAILS`): cria empresas, liga módulos, troca o plano,
+  abre exceções ao plano (veja seção 9), suspende e remove.
+- **Formulários:** todos validam na tela e no servidor com o mesmo schema Zod (`src/lib/form-schemas.ts`,
+  `src/lib/validation.ts`). Telefone, CPF/CNPJ (com dígito verificador), CEP e valores em R$ têm máscara
+  (`src/lib/masks.ts`, componentes `MaskedTextField` e `MaskedInput`). Senha nova: mínimo de 8 caracteres.
 
 ### 9. Assinatura do Inboxy (como cobramos os clientes)
-- **Planos** em `src/lib/plans.ts` (o id interno entre parênteses):
+- **Recursos e planos:** cada recurso vendável existe uma vez no catálogo `src/lib/plan-features.ts`. Cada plano, em
+  `src/lib/plans.ts`, lista os recursos que inclui (`includes`) e seus limites. Os cards de preço, a tabela de
+  comparação (home e Assinatura) e os bloqueios do produto (ferramentas da IA, cobrança pelo chat, loja, usuários,
+  cota) leem dali, então o que se vende é o que se libera. Mudar um recurso de plano = editar uma linha e fazer deploy.
+- **Exceções por empresa** (`organizations.feature_overrides`): no `/admin` → editar empresa → "Exceções ao plano",
+  cada recurso fica "Do plano", "Liberar" ou "Bloquear", e usuários e respostas de IA por mês podem ser trocados,
+  com um motivo. Vale na hora, sem deploy, e fica no `audit_log`. No código, use `hasFeature` ou
+  `resolveEntitlements` (já aplicam as exceções), nunca os campos do plano direto.
+- **Planos** (o id interno entre parênteses):
 
   | Plano | Preço/mês | Respostas de IA | Usuários | Extras |
   |---|---|---|---|---|
   | Essencial (`starter`) | R$ 197 | 1.000 | 2 | Canais, Inbox com transferência para humano, Google Agenda, base de conhecimento, follow-up, Leads |
-  | Profissional (`professional`) | R$ 397 | 2.500 | 5 | + cobrança pelo chat, loja do Criador |
-  | Negócio (`business`) | R$ 797 | 5.000 | 15 | + suporte prioritário |
+  | Profissional (`professional`) | R$ 397 | 2.500 | 5 | + cobrança pelo chat, loja de produtos no chat |
+  | Negócio (`business`) | R$ 797 | 5.000 | 15 | + suporte prioritário e onboarding assistido |
   | Conecte sua IA (`byok`) | R$ 147 | uso justo de 20.000 | 5 | Recursos do Profissional; a IA roda só na chave da empresa |
 
-  Anual: paga 10 meses, leva 12. A transferência da IA para humano existe em todos os planos.
+  Anual: paga 10 meses, leva 12. A transferência da IA para humano e os Leads (com exportação) existem em todos os
+  planos. A home mostra os cards e, em "Comparar todos os recursos", a tabela completa.
 - **Trial de 14 dias com cartão**, uma vez por empresa (`trial_started_at`), com 300 respostas de IA durante o
   trial (sem limite no Conecte sua IA). "Assinar agora" encerra o trial e libera o plano completo.
 - **Cadastro:** criar conta → `/onboarding` (nome, segmento e WhatsApp da empresa; o segmento preenche um modelo de
@@ -147,7 +160,8 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
   idem.
 - **Checkout pela Stripe**: o preço é achado pela lookup key `inboxy_{plano}_{monthly|annual}` (ou por
   `STRIPE_PRICE_ID_{PLANO}` / `STRIPE_PRICE_ID_{PLANO}_ANNUAL`, se definidos). Troca de plano, cartão e cancelamento
-  pelo portal do Stripe ("Gerenciar assinatura").
+  pelo portal do Stripe ("Gerenciar assinatura"). Uma página de Assinatura aberta antes de um deploy recarrega
+  sozinha ao escolher um plano (a ação antiga deixa de existir).
 - **E-mails do trial** (Resend): boas-vindas, lembrete no dia 3 se não houver canal, resumo do dia 7 (workflow
   `src/workflows/trial-emails.ts`) e aviso 3 dias antes da cobrança (`customer.subscription.trial_will_end`).
 - **Modo piloto** (`INBOXY_PILOT_MODE=true`): legado; para encerrar o piloto, veja o runbook.

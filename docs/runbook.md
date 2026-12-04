@@ -28,6 +28,22 @@ o botão **Gerenciar assinatura**, que abre o portal do Stripe (faturas, cartão
 quem já assina, "Mudar para este plano" abre o portal direto na confirmação da troca, com o valor proporcional
 (`flow_data: subscription_update_confirm`). Se o Stripe recusar esse fluxo, abre a página inicial do portal.
 
+A tabela de comparação dos planos cabe sem rolar para o lado a partir de ~780px; abaixo disso rola com os nomes dos
+recursos fixos. Se a página foi aberta antes de um deploy, clicar num plano mostra "O Inboxy foi atualizado.
+Recarregando a página…" e recarrega (o log da Vercel mostra `Failed to find Server Action`, que é esperado).
+
+### Recursos por plano e exceções por empresa
+- **Mudar o que um plano inclui:** editar `includes` do plano em `src/lib/plans.ts` (recursos do catálogo
+  `src/lib/plan-features.ts`) e fazer deploy. Cards, tabela de comparação e bloqueios mudam juntos.
+- **Liberar ou bloquear algo só para uma empresa** (piloto, parceiro, negociação): `/admin` → ⋯ → Editar →
+  "Exceções ao plano". "Do plano" segue o plano, mesmo se ele mudar. Usuários e respostas de IA por mês vazios seguem
+  o plano; um limite preenchido também vale durante o trial. Preencha o motivo. Fica em
+  `organizations.feature_overrides` (migração `00061`) e no `audit_log`.
+- **Conferir o que uma empresa tem:**
+  `select subscription_plan, feature_overrides from organizations where slug = '<slug>';`
+- Bloquear agenda, loja, cobrança pelo chat, base de conhecimento ou follow-up tira na hora as ferramentas da IA
+  correspondentes. Os recursos de canais, Inbox, Leads e suporte são informativos (aparecem na comparação).
+
 ### O que acontece
 - Empresa nova nasce com `subscription_status = 'incomplete'` e só usa o painel depois de escolher um plano.
 - Trial de 14 dias (uma vez por empresa), 300 respostas de IA no trial (sem limite no Conecte sua IA).
@@ -74,7 +90,7 @@ Três níveis:
 
 | Quem | Como entra | O que vê |
 |------|-----------|----------|
-| **Master admin (Braxen)** | e-mail listado em `PLATFORM_ADMIN_EMAILS` (Vercel) | `/admin`: tabela de empresas, convidar, módulos/plano, suspender, remover |
+| **Master admin (Braxen)** | e-mail listado em `PLATFORM_ADMIN_EMAILS` (Vercel) | `/admin`: tabela de empresas, convidar, módulos/plano, exceções ao plano, suspender, remover |
 | **Admin da empresa** | convite do master admin (ou dono legado) | tudo que os módulos da empresa permitem + Equipe |
 | **Agente** | convite do admin em **Equipe** | só o **Inbox** |
 
