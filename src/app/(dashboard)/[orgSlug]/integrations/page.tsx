@@ -8,7 +8,9 @@ import { IntegrationCard } from "./integration-card";
 import { GoogleCalendarForm } from "./google-calendar-form";
 import { getCalendarConnection, rulesFromRow } from "@/application/services/scheduling";
 import { StripeOnboarding } from "./stripe-onboarding";
-import { AsaasPaymentsForm } from "./asaas-payments-form";
+import { PaymentProviderForm, type PaymentConnectionState } from "./payment-provider-form";
+import { PAYMENT_PROVIDER_KINDS, type PaymentProviderKind } from "@/domain/ports";
+import { PAYMENT_PROVIDER_LABELS } from "@/infrastructure/adapters/payment-provider-factory";
 import { WebChatForm } from "./web-chat-form";
 import { AiKeyForm } from "./ai-key-form";
 import { AI_PROVIDER_LABEL, isAiProvider, mergeModelOptions, type AiProvider, type LiveModel } from "@/lib/ai-models";
@@ -133,14 +135,21 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
   const isWebActive = web?.status === "active";
   const webCfg = (web?.config ?? {}) as Record<string, unknown>;
 
-  // Returns null until migration 00051 is applied.
-  const { data: payConn } = await getAdminClient()
+  const { data: payRows } = await getAdminClient()
     .from("payment_connections")
-    .select("id, status")
+    .select("id, provider, status, metadata, is_default")
     .eq("organization_id", org.id)
-    .eq("provider", "asaas")
-    .maybeSingle();
-  const isPayActive = payConn?.status === "active";
+    .neq("status", "disabled");
+  const payments = new Map<PaymentProviderKind, PaymentConnectionState>(
+    (payRows ?? []).map((r) => {
+      const meta = (r.metadata ?? {}) as { mode?: "test" | "live"; accountName?: string | null };
+      return [
+        r.provider as PaymentProviderKind,
+        { id: r.id as string, status: r.status as string, mode: meta.mode ?? null, accountName: meta.accountName ?? null, isDefault: !!r.is_default },
+      ];
+    }),
+  );
+  const paymentsAllowed = hasFeature(org, "chat_payments");
 
   const plan = getPlan(org.subscription_plan);
   const aiProvider: AiProvider | null = isAiProvider(org.ai_provider) && org.ai_api_key_enc ? org.ai_provider : null;
@@ -165,9 +174,8 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
 
       {locked && <IntegrationsLocked orgSlug={orgSlug} />}
 
-      <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", lg: "1fr 1fr 1fr" } }}>
-        {atendimento && !locked && (
-        <>
+      {atendimento && !locked && (
+        <IntegrationSection title="Conversas" description="Os canais onde o agente de IA e a sua equipe atendem os clientes.">
         <IntegrationCard
           name="WhatsApp"
           description="API oficial da Meta (WhatsApp Cloud API) com o agente de IA"
@@ -222,56 +230,35 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
             }}
           />
         </IntegrationCard>
+        </IntegrationSection>
+      )}
 
-        <IntegrationCard
-          name="Pagamentos (Asaas)"
-          description="Cobre seus clientes pelo WhatsApp e Telegram com Pix, boleto ou cartão"
-          summary={isPayActive ? "Ativo" : t("pending")}
-          icon={<PaymentsIcon />}
-          status={isPayActive ? "active" : "pending"}
+      {atendimento && !locked && (
+        <IntegrationSection
+          title="Pagamentos pelo chat"
+          description="Conecte a sua própria conta. A IA envia o link de pagamento (Pix, boleto ou cartão) e o dinheiro cai direto na sua conta. Se conectar mais de um, escolha qual a IA usa."
         >
-          {hasFeature(org, "chat_payments") ? (
-            <AsaasPaymentsForm orgSlug={orgSlug} connection={payConn ?? null} />
-          ) : (
-            <Typography variant="body2" color="text.secondary">
-              A cobrança pelo chat faz parte do plano Profissional ou superior. Troque de plano em Assinatura para liberar.
-            </Typography>
-          )}
-        </IntegrationCard>
-        </>
-        )}
+          {PAYMENT_PROVIDER_KINDS.map((kind) => {
+            const conn = payments.get(kind) ?? null;
+            const isActive = conn?.status === "active";
+            return (
+              <IntegrationCard
+                key={kind}
+                name={PAYMENT_PROVIDER_LABELS[kind]}
+                description={PAYMENT_DESCRIPTIONS[kind]}
+                summary={isActive ? `${conn?.isDefault ? "Usado pela IA" : "Conectado"}${conn?.mode === "test" ? " · teste" : ""}` : t("pending")}
+                icon={<PaymentsIcon />}
+                status={isActive ? "active" : "pending"}
+              >
+                <PaymentProviderForm orgSlug={orgSlug} provider={kind} label={PAYMENT_PROVIDER_LABELS[kind]} connection={conn} allowed={paymentsAllowed} />
+              </IntegrationCard>
+            );
+          })}
+        </IntegrationSection>
+      )}
 
-        {/* The own AI key never talks to customers, so it isn't locked: on "Conecte sua IA" it comes first. */}
-        {atendimento && (
-        <IntegrationCard
-          name="IA própria (OpenAI / Anthropic)"
-          description="Use sua chave de API: o consumo de tokens vai para a sua conta"
-          summary={
-            aiProvider
-              ? `${AI_PROVIDER_LABEL[aiProvider]} · ${org.model}${org.ai_key_status === "invalid" ? " · chave recusada" : ""}`
-              : plan.aiIncluded
-                ? "Usando a IA da plataforma"
-                : "Obrigatória no seu plano: conecte sua chave"
-          }
-          icon={<AiIcon />}
-          status={aiProvider && org.ai_key_status !== "invalid" ? "active" : "pending"}
-        >
-          <AiKeyForm
-            orgSlug={orgSlug}
-            state={{
-              provider: aiProvider,
-              hint: org.ai_key_hint ?? null,
-              status: org.ai_key_status === "invalid" ? "invalid" : aiProvider ? "active" : null,
-              error: org.ai_key_error ?? null,
-              model: org.model ?? "",
-              options: aiProvider ? mergeModelOptions(aiProvider, (org.ai_models as LiveModel[] | null) ?? null) : [],
-              fetchedAt: org.ai_models_fetched_at ?? null,
-            }}
-          />
-        </IntegrationCard>
-        )}
-
-        {!locked && (
+      {!locked && (
+        <IntegrationSection title="Agenda" description="Para a IA consultar horários livres e marcar atendimentos.">
         <IntegrationCard
           name="Google Agenda"
           description="Agendamentos pela IA direto na agenda do Google da empresa, com vagas por horário"
@@ -300,10 +287,43 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
             }
           />
         </IntegrationCard>
-        )}
+        </IntegrationSection>
+      )}
 
-        {criador && (
+      {/* The own AI key never talks to customers, so it isn't locked: on "Conecte sua IA" it comes first. */}
+      {atendimento && (
+        <IntegrationSection title="Inteligência artificial" description="Opcional nos planos com IA inclusa. Obrigatória no plano Conecte sua IA.">
+        <IntegrationCard
+          name="IA própria (OpenAI / Anthropic)"
+          description="Use sua chave de API: o consumo de tokens vai para a sua conta"
+          summary={
+            aiProvider
+              ? `${AI_PROVIDER_LABEL[aiProvider]} · ${org.model}${org.ai_key_status === "invalid" ? " · chave recusada" : ""}`
+              : plan.aiIncluded
+                ? "Usando a IA da plataforma"
+                : "Obrigatória no seu plano: conecte sua chave"
+          }
+          icon={<AiIcon />}
+          status={aiProvider && org.ai_key_status !== "invalid" ? "active" : "pending"}
+        >
+          <AiKeyForm
+            orgSlug={orgSlug}
+            state={{
+              provider: aiProvider,
+              hint: org.ai_key_hint ?? null,
+              status: org.ai_key_status === "invalid" ? "invalid" : aiProvider ? "active" : null,
+              error: org.ai_key_error ?? null,
+              model: org.model ?? "",
+              options: aiProvider ? mergeModelOptions(aiProvider, (org.ai_models as LiveModel[] | null) ?? null) : [],
+              fetchedAt: org.ai_models_fetched_at ?? null,
+            }}
+          />
+        </IntegrationCard>
+        </IntegrationSection>
+      )}
 
+      {criador && (
+        <IntegrationSection title="Loja do Criador" description="Recebimentos da loja, dos cursos e das mentorias.">
         <IntegrationCard
           name="Stripe"
           description={t("stripeDescription")}
@@ -325,8 +345,31 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
             payoutsEnabled={org.stripe_payouts_enabled ?? false}
           />
         </IntegrationCard>
-        )}
+        </IntegrationSection>
+      )}
+    </Box>
+  );
+}
+
+const PAYMENT_DESCRIPTIONS: Record<PaymentProviderKind, string> = {
+  asaas: "Pix, boleto e cartão na sua conta Asaas",
+  mercadopago: "Pix, boleto e cartão na sua conta Mercado Pago",
+  stripe: "Cartão, Pix e boleto na sua conta Stripe",
+};
+
+/** A titled group of integration cards (conversations, payments, calendar, AI…). */
+function IntegrationSection({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+  return (
+    <Box component="section" sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+      <Box>
+        <Typography variant="h6" sx={{ fontSize: 17 }}>
+          {title}
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {description}
+        </Typography>
       </Box>
+      <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", lg: "1fr 1fr 1fr" } }}>{children}</Box>
     </Box>
   );
 }

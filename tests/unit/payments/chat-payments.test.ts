@@ -6,7 +6,6 @@ import { describeItems, priceItems } from "@/application/services/chat-payments"
 import {
   chatChargeReference,
   parseChatChargeReference,
-  resolvePlatformFeePercent,
 } from "@/lib/chat-charge-ref";
 import { AsaasChatPaymentProvider } from "@/infrastructure/adapters/asaas/chat-payment-provider";
 import { resolveEnabledToolsForOrg } from "@/lib/plans";
@@ -46,16 +45,6 @@ describe("chat charge reference", () => {
   });
 });
 
-describe("resolvePlatformFeePercent", () => {
-  it("uses org override, then env, clamped", () => {
-    expect(resolvePlatformFeePercent(3, "5")).toBe(3);
-    expect(resolvePlatformFeePercent(null, "5")).toBe(5);
-    expect(resolvePlatformFeePercent(null, undefined)).toBe(0);
-    expect(resolvePlatformFeePercent(80, undefined)).toBe(50);
-    expect(resolvePlatformFeePercent("-1", undefined)).toBe(0);
-  });
-});
-
 describe("Asaas parseWebhook", () => {
   const provider = new AsaasChatPaymentProvider();
   const conn = { connectionId: "c", orgId: "o", apiKey: "k", webhookSecret: "secret", externalAccountId: null };
@@ -65,21 +54,27 @@ describe("Asaas parseWebhook", () => {
     payment: { id: "pay_1", value: 60, externalReference: "chat:x", paymentLink: "lnk_1" },
   };
 
-  it("rejects a wrong token", () => {
-    const r = provider.parseWebhook(conn, new Headers({ "asaas-access-token": "nope" }), body);
+  const req = (token: string, payload: unknown) => ({
+    headers: new Headers({ "asaas-access-token": token }),
+    rawBody: JSON.stringify(payload),
+    url: new URL("https://x/api/webhooks/payments/c"),
+  });
+
+  it("rejects a wrong token", async () => {
+    const r = await provider.parseWebhook(conn, req("nope", body));
     expect(r.ok).toBe(false);
   });
 
-  it("normalizes a paid event", () => {
-    const r = provider.parseWebhook(conn, new Headers({ "asaas-access-token": "secret" }), body);
+  it("normalizes a paid event", async () => {
+    const r = await provider.parseWebhook(conn, req("secret", body));
     expect(r).toMatchObject({
       ok: true,
       value: { eventId: "asaas:evt_1", reference: "chat:x", externalChargeId: "lnk_1", status: "paid", paidAmountCents: 6000 },
     });
   });
 
-  it("ignores unrelated events", () => {
-    const r = provider.parseWebhook(conn, new Headers({ "asaas-access-token": "secret" }), { event: "ACCOUNT_STATUS_UPDATED" });
+  it("ignores unrelated events", async () => {
+    const r = await provider.parseWebhook(conn, req("secret", { event: "ACCOUNT_STATUS_UPDATED" }));
     expect(r).toMatchObject({ ok: true, value: null });
   });
 });

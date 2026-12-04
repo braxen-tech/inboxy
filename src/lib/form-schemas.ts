@@ -4,25 +4,12 @@
  */
 import { z } from "zod/v4";
 import { isBusinessSegment } from "@/lib/business-segments";
-import { zBrl, zCep, zCpfCnpj, zEmail, zPhoneBR } from "@/lib/validation";
+import { zEmail, zPhoneBR } from "@/lib/validation";
 
 export const companyFormSchema = z.object({
   name: z.string().trim().min(2, "Informe o nome da empresa.").max(80),
   segment: z.string().refine(isBusinessSegment, "Escolha o segmento."),
   whatsapp: zPhoneBR("Informe o WhatsApp com DDD, ex.: (11) 91234-5678."),
-});
-
-export const asaasFormSchema = z.object({
-  name: z.string().trim().min(2, "Informe o nome ou razão social.").max(120),
-  email: zEmail(),
-  cpfCnpj: zCpfCnpj(),
-  companyType: z.enum(["MEI", "LIMITED", "INDIVIDUAL", "ASSOCIATION"]),
-  mobilePhone: zPhoneBR("Informe o celular com DDD."),
-  incomeValue: zBrl({ min: 1, max: 100_000_000, message: "Informe o faturamento mensal." }),
-  postalCode: zCep(),
-  address: z.string().trim().min(2, "Informe o endereço.").max(200),
-  addressNumber: z.string().trim().min(1, "Informe o número.").max(20),
-  province: z.string().trim().min(2, "Informe o bairro.").max(100),
 });
 
 export const PASSWORD_MIN_LENGTH = 8;

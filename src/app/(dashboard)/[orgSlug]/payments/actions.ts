@@ -5,14 +5,19 @@ import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { AesSecretStore, isValidEncryptionKeyHex } from "@/infrastructure/crypto/aes-secret-store";
 import { createPaymentProvider } from "@/infrastructure/adapters/payment-provider-factory";
-import { connectAsaasPayments, disconnectPayments } from "@/application/use-cases/connect-payments/asaas";
+import {
+  connectPaymentProvider,
+  disconnectPayments,
+  setDefaultPaymentConnection,
+} from "@/application/use-cases/connect-payments";
+import { PAYMENT_PROVIDER_KINDS, type PaymentProviderKind } from "@/domain/ports";
 import {
   createChatCharge,
   listBillableServices,
   listConversationOrders,
 } from "@/application/services/chat-payments";
 import { canActOnConversation } from "@/application/services/inbox";
-import { asaasFormSchema } from "@/lib/form-schemas";
+import { hasFeature } from "@/lib/plans";
 import { requireOrgAdminWithModule, requireOrgMemberWithModule } from "@/lib/authz-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
@@ -24,25 +29,62 @@ function secretStore() {
 
 // --- Conexão com o provedor (admin) ---
 
-const asaasSchema = asaasFormSchema.extend({ orgSlug: z.string().min(1) });
+const connectSchema = z.object({
+  orgSlug: z.string().min(1),
+  provider: z.enum(PAYMENT_PROVIDER_KINDS as [PaymentProviderKind, ...PaymentProviderKind[]]),
+  apiKey: z
+    .string()
+    .trim()
+    .min(20, "Cole a chave de API inteira.")
+    .max(400, "Chave muito longa.")
+    .refine((v) => !/\s/.test(v), "A chave não pode ter espaços."),
+});
 
-export async function connectAsaasAction(raw: z.input<typeof asaasSchema>) {
+/** The business pastes its own key; we check it, store it encrypted and register the payment webhook. */
+export async function connectPaymentAction(raw: z.input<typeof connectSchema>) {
   scheduleTelemetryFlush();
-  const parsed = asaasSchema.safeParse(raw);
+  const parsed = connectSchema.safeParse(raw);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
-  const { orgSlug, ...data } = parsed.data;
+  const { orgSlug, provider, apiKey } = parsed.data;
   const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
   if (!auth.ok) return { error: auth.error };
-  const r = await connectAsaasPayments(getAdminClient(), secretStore(), { orgId: auth.org.id, ...data });
+
+  const db = getAdminClient();
+  const { data: org } = await db
+    .from("organizations")
+    .select("subscription_plan, feature_overrides")
+    .eq("id", auth.org.id)
+    .maybeSingle();
+  if (!hasFeature(org ?? {}, "chat_payments")) {
+    return { error: "A cobrança pelo chat não faz parte do seu plano. Troque de plano em Assinatura para liberar." };
+  }
+
+  const r = await connectPaymentProvider(db, secretStore(), createPaymentProvider(provider), {
+    orgId: auth.org.id,
+    provider,
+    apiKey,
+    contactEmail: auth.user.email ?? null,
+  });
   if (!r.ok) return { error: r.error.message };
   revalidatePath(`/${orgSlug}/integrations`);
-  return { success: true };
+  return { success: true as const, mode: r.value.mode, accountName: r.value.accountName };
+}
+
+export async function setDefaultPaymentAction(orgSlug: string, connectionId: string) {
+  if (!z.uuid().safeParse(connectionId).success) return { error: "Conexão inválida." };
+  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  if (!auth.ok) return { error: auth.error };
+  const r = await setDefaultPaymentConnection(getAdminClient(), auth.org.id, connectionId);
+  if (!r.ok) return { error: r.error.message };
+  revalidatePath(`/${orgSlug}/integrations`);
+  return { success: true as const };
 }
 
 export async function disconnectPaymentsAction(orgSlug: string, connectionId: string) {
+  if (!z.uuid().safeParse(connectionId).success) return { error: "Conexão inválida." };
   const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
   if (!auth.ok) return { error: auth.error };
-  const r = await disconnectPayments(getAdminClient(), auth.org.id, connectionId);
+  const r = await disconnectPayments(getAdminClient(), secretStore(), createPaymentProvider, auth.org.id, connectionId);
   if (!r.ok) return { error: r.error.message };
   revalidatePath(`/${orgSlug}/integrations`);
   return { success: true };

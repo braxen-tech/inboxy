@@ -1,4 +1,19 @@
-const ASAAS_BASE_URL = process.env.ASAAS_API_BASE_URL ?? "https://api.asaas.com/v3";
+const ASAAS_PRODUCTION_URL = "https://api.asaas.com/v3";
+const ASAAS_SANDBOX_URL = "https://api-sandbox.asaas.com/v3";
+
+/** Sandbox keys carry "_hmlg_", production keys "_prod_". Older keys without a marker use ASAAS_API_BASE_URL. */
+export function asaasKeyMode(apiKey: string): "test" | "live" | null {
+  if (apiKey.includes("_hmlg_")) return "test";
+  if (apiKey.includes("_prod_")) return "live";
+  return null;
+}
+
+export function asaasBaseUrl(apiKey: string): string {
+  const mode = asaasKeyMode(apiKey);
+  if (mode === "test") return ASAAS_SANDBOX_URL;
+  if (mode === "live") return ASAAS_PRODUCTION_URL;
+  return process.env.ASAAS_API_BASE_URL ?? ASAAS_PRODUCTION_URL;
+}
 
 export class AsaasApiError extends Error {
   constructor(
@@ -16,7 +31,7 @@ async function request<T>(
   path: string,
   body?: unknown,
 ): Promise<T> {
-  const res = await fetch(`${ASAAS_BASE_URL}${path}`, {
+  const res = await fetch(`${asaasBaseUrl(apiKey)}${path}`, {
     method,
     headers: {
       "access_token": apiKey,
@@ -127,55 +142,15 @@ export async function cancelSubscription(apiKey: string, subscriptionId: string)
   await request<{ deleted: boolean }>(apiKey, "DELETE", `/subscriptions/${subscriptionId}`);
 }
 
-export interface CreateSubaccountInput {
-  name: string;
-  email: string;
-  cpfCnpj: string;
-  mobilePhone: string;
-  incomeValue: number;
-  address: string;
-  addressNumber: string;
-  province: string;
-  postalCode: string;
-  companyType?: "MEI" | "LIMITED" | "INDIVIDUAL" | "ASSOCIATION";
-}
-
-export interface AsaasSubaccount {
-  id: string;
-  apiKey: string;
-  walletId: string;
-}
-
-/**
- * Creates an Asaas subaccount (white-label) for an org, using the platform's
- * own master API key. The returned apiKey is shown only once — store it
- * (encrypted) immediately.
- */
-export async function createSubaccount(
-  platformApiKey: string,
-  input: CreateSubaccountInput,
-): Promise<AsaasSubaccount> {
-  const result = await request<{ id: string; apiKey: string; walletId: string }>(
-    platformApiKey,
-    "POST",
-    "/accounts",
-    input,
-  );
-  return { id: result.id, apiKey: result.apiKey, walletId: result.walletId };
-}
-
 const WEBHOOK_EVENTS = [
   "PAYMENT_CONFIRMED",
   "PAYMENT_RECEIVED",
   "PAYMENT_OVERDUE",
   "PAYMENT_DELETED",
+  "PAYMENT_REFUNDED",
 ];
 
-/**
- * Registers a webhook on an Asaas account (subconta or master) so payment
- * events are pushed to our endpoint. Each Asaas account manages its own
- * webhooks — this must be called with THAT account's own apiKey.
- */
+/** Registers a webhook on the business's Asaas account (with its own key) pointing at our payments route. */
 export async function createWebhook(
   apiKey: string,
   input: { name: string; url: string; email: string; authToken: string },
@@ -191,4 +166,21 @@ export async function createWebhook(
     sendType: "SEQUENTIALLY",
     events: WEBHOOK_EVENTS,
   });
+}
+
+export async function deleteWebhook(apiKey: string, webhookId: string): Promise<void> {
+  await request<unknown>(apiKey, "DELETE", `/webhooks/${encodeURIComponent(webhookId)}`);
+}
+
+/** Cheapest authenticated call: confirms the key is valid. */
+export async function getBalance(apiKey: string): Promise<{ balance: number }> {
+  return request<{ balance: number }>(apiKey, "GET", "/finance/balance");
+}
+
+export async function getCommercialInfo(apiKey: string): Promise<{ name?: string; companyName?: string } | null> {
+  try {
+    return await request<{ name?: string; companyName?: string }>(apiKey, "GET", "/myAccount/commercialInfo");
+  } catch {
+    return null;
+  }
 }

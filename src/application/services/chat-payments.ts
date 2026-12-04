@@ -14,8 +14,8 @@ import {
   chatChargeReference,
   formatBRL,
   parseChatChargeReference,
-  resolvePlatformFeePercent,
 } from "@/lib/chat-charge-ref";
+import { getAppUrl } from "@/lib/app-url";
 import { isBotQueueStatus } from "@/lib/conversation-status";
 import { logger } from "@/lib/logger";
 import { refreshLeadFromOrders } from "./leads";
@@ -53,6 +53,12 @@ export async function listBillableServices(db: SupabaseClient, orgId: string): P
     .order("sort")
     .order("name");
   return (data ?? []) as BillableService[];
+}
+
+/** Our payments webhook for a connection. Providers that can't send a header get the token in the query string. */
+export function paymentWebhookUrl(connectionId: string, token: string | null): string {
+  const base = `${getAppUrl()}/api/webhooks/payments/${connectionId}`;
+  return token ? `${base}?token=${encodeURIComponent(token)}` : base;
 }
 
 export async function getDefaultPaymentConnection(db: SupabaseClient, orgId: string): Promise<PaymentConnectionRow | null> {
@@ -153,11 +159,10 @@ export async function createChatCharge(
 
   const { data: org } = await db
     .from("organizations")
-    .select("name, platform_fee_percent")
+    .select("name")
     .eq("id", input.orgId)
     .maybeSingle();
   const provider = deps.resolveProvider(connRow.provider);
-  const feePercent = provider.capabilities.split ? resolvePlatformFeePercent(org?.platform_fee_percent) : 0;
   const summary = describeItems(priced.items);
 
   const { data: order, error: orderError } = await db
@@ -175,7 +180,6 @@ export async function createChatCharge(
       description: summary,
       items: priced.items,
       created_by: input.createdBy,
-      platform_fee_cents: Math.round((priced.totalCents * feePercent) / 100),
     })
     .select("id")
     .single();
@@ -196,7 +200,8 @@ export async function createChatCharge(
     reference: chatChargeReference(order.id as string),
     amountCents: priced.totalCents,
     description: `${org?.name ?? "Pedido"}: ${summary}`,
-    splitPercent: feePercent || undefined,
+    notificationUrl: paymentWebhookUrl(connRow.id, creds.webhookSecret),
+    returnUrl: `${getAppUrl()}/checkout/success`,
   });
   if (!charge.ok) {
     await db.from("orders").update({ status: "cancelled" }).eq("id", order.id);

@@ -87,4 +87,8 @@ export type {
   ChargeStatus,
   PaymentWebhookEvent,
   PaymentProviderError,
+  VerifiedAccount,
+  RegisteredWebhook,
+  IncomingWebhook,
 } from "./payment-provider";
+export { PAYMENT_PROVIDER_KINDS } from "./payment-provider";

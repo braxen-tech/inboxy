@@ -163,10 +163,11 @@ O refresh token fica criptografado com `ENCRYPTION_KEY` em `calendar_connections
 ou piloto) e a conexão está ativa (`resolveEnabledToolsForOrg`, `src/lib/plans.ts`). Cada agendamento feito pelo Inboxy
 fica em `appointments`.
 
-### Cobrança pelo chat (Asaas)
+### Cobrança pelo chat (Asaas, Mercado Pago, Stripe)
 
-- **Variáveis:** `ASAAS_API_KEY` (chave mestra da plataforma, cria as subcontas), `ASAAS_API_BASE_URL` (hoje o **sandbox**; voltar para produção depois da homologação), `ASAAS_PLATFORM_WALLET_ID` (carteira da Braxen que recebe o split) e `PLATFORM_FEE_PERCENT` (% da plataforma; **ainda não definida em produção**, então o split sai 0%). A % pode ser sobrescrita por empresa na coluna `organizations.platform_fee_percent` (ainda sem tela; hoje só por SQL).
-- **Ativar:** Integrações → card Pagamentos → dados da empresa. Isso cria a subconta Asaas e uma linha em `payment_connections`, com webhook próprio em `POST /api/webhooks/payments/<connectionId>`.
+- **Sem variáveis de plataforma:** cada empresa cola a própria chave em Integrações → Pagamentos pelo chat. A chave fica criptografada em `payment_connections` (`ENCRYPTION_KEY`) e nunca volta para a tela. Sem subconta, sem split, sem taxa do Inboxy.
+- **Ao conectar:** o Inboxy verifica a chave (modo teste/produção vem dela) e registra o webhook em `POST /api/webhooks/payments/<connectionId>`. Asaas: webhook criado na conta da empresa, verificado pelo header `asaas-access-token`. Mercado Pago: `notification_url` em cada cobrança, com `?token=`, e o pagamento é relido com o token da empresa. Stripe: endpoint criado na conta da empresa, assinatura verificada com o segredo que o Stripe devolve (chave restrita precisa de gravação em Checkout Sessions e Webhook Endpoints).
+- **Vários provedores:** só um é o padrão (`is_default`), usado pela IA; a empresa troca no card. Desconectar apaga a chave e remove o webhook.
 - **Serviços:** a tela **Pagamentos** tem a tabela de serviços com preço. A IA só cobra itens dessa tabela e o servidor calcula o total. As tools `list_billable_services`, `create_payment_link` e `check_payment_status` só aparecem com conexão ativa **e** pelo menos um serviço ativo.
 - **Confirmação:** o webhook marca o pedido em `orders` como pago. Com a conversa na IA, entra a mensagem sintética "[PAGAMENTO CONFIRMADO]" e a IA continua; com um humano, vira nota interna.
 - **Não confundir:** `/api/webhooks/asaas/<orgId>` é a loja do módulo Criador, e `/api/webhooks/asaas-billing` (`ASAAS_BILLING_WEBHOOK_SECRET`) é a assinatura via Asaas.

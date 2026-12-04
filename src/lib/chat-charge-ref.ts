@@ -23,11 +23,3 @@ export const ORDER_STATUS_BY_CHARGE = {
 export function formatBRL(cents: number): string {
   return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
-
-/** Platform share of a charge: org override, else PLATFORM_FEE_PERCENT, clamped to 0–50%. */
-export function resolvePlatformFeePercent(orgPercent: number | string | null | undefined, envPercent = process.env.PLATFORM_FEE_PERCENT): number {
-  const raw = orgPercent ?? envPercent;
-  const n = typeof raw === "number" ? raw : Number.parseFloat(String(raw ?? ""));
-  if (!Number.isFinite(n) || n <= 0) return 0;
-  return Math.min(50, Math.round(n * 100) / 100);
-}

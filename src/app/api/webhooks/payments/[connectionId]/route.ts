@@ -27,18 +27,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ con
     .maybeSingle();
   if (!row || row.status === "disabled") return NextResponse.json({ status: "ignored" }, { status: 404 });
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
-  }
+  // Raw body: Stripe signs the exact bytes; each adapter parses it.
+  const rawBody = await request.text();
 
   const conn = row as PaymentConnectionRow;
   const provider = createPaymentProvider(conn.provider);
   let parsed;
   try {
-    parsed = provider.parseWebhook(decryptConnection(new AesSecretStore(key), conn), request.headers, body);
+    parsed = await provider.parseWebhook(decryptConnection(new AesSecretStore(key), conn), {
+      headers: request.headers,
+      rawBody,
+      url: new URL(request.url),
+    });
   } catch (error) {
     logger.error("Payments webhook: cannot read connection", { connectionId, error: String(error) });
     return NextResponse.json({ error: "connection" }, { status: 500 });

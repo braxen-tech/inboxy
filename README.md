@@ -60,15 +60,14 @@ escritório" ou com "fechado"/"closed" no título fecha o período (feriado, obr
 essas palavras são ignorados, e o que a empresa marca ou apaga direto no Google já vale para a IA. O Inboxy guarda só as
 regras (`calendar_connections`) e um registro dos agendamentos que fez (`appointments`).
 
-### 5. Cobrança pelo chat (provedores plugáveis, Asaas primeiro)
-- **Conexão:** a empresa ativa pagamentos em Integrações, o que cria uma subconta Asaas com webhook próprio.
+### 5. Cobrança pelo chat (Asaas, Mercado Pago ou Stripe, com a chave da própria empresa)
+- **Conexão:** em Integrações → Pagamentos pelo chat, a empresa cola a chave de API da conta dela (Asaas, Access Token do Mercado Pago ou chave restrita do Stripe). O Inboxy verifica a chave, guarda criptografada (AES-256, nunca mais exibida) e registra o webhook. O dinheiro cai direto na conta da empresa; o Inboxy não intermedeia nem cobra taxa. Com mais de um provedor, a empresa escolhe qual a IA usa.
 - **Serviços e preços:** a empresa cadastra a **tabela de serviços** com preço fixo. A IA escolhe o item e o servidor calcula o total, então **a IA nunca inventa valor**.
 - **Regras de pagamento:** texto livre ("cobre antes de agendar") que entra no prompt com prioridade.
 - **Confirmação:** o webhook confirma o pagamento.
   - Se a conversa está com a IA, ela continua ("[PAGAMENTO CONFIRMADO]").
   - Se está com um humano, ele recebe uma nota interna.
-- **Split:** percentual da plataforma (`PLATFORM_FEE_PERCENT` ou `organizations.platform_fee_percent`) é enviado no split do Asaas.
-- **Provedores novos** (Pagar.me, Stripe, Abacate Pay): é só um adaptador `PaymentProvider` novo.
+- **Provedores novos** (Pagar.me, Abacate Pay): é só um adaptador `PaymentProvider` novo.
 
 ### 6. Leads
 - Tela **Leads** com status, interesses, último contato, total pago e e-mail, filtros e exportação CSV (admin).
@@ -203,7 +202,7 @@ WhatsApp / Telegram / Site ──► webhook / API pública ──► grava mens
 | **Meta (WhatsApp Cloud API)** | Receber e enviar WhatsApp | Canal WhatsApp para. App Meta e webhook verificados ([ADR-005](docs/adr/005-meta-developer-app-setup.md)). |
 | **Telegram Bot API** | Canal Telegram | Canal Telegram para. |
 | **Google Agenda** | Agenda da empresa | A IA não agenda e passa para um humano. Se o Google recusar o acesso, o card pede para reconectar. |
-| **Asaas** | Subcontas, links de pagamento, split e webhooks | Cobrança pelo chat para. Hoje aponta para o **sandbox** (`ASAAS_API_BASE_URL`) até a homologação. |
+| **Asaas / Mercado Pago / Stripe** | Cobrança pelo chat, com a chave de cada empresa | Nada a configurar na plataforma: o modo (teste ou produção) vem da chave. |
 | **Stripe** | Assinatura do Inboxy (planos) e loja do módulo Criador | Sem checkout de plano novo. |
 | **Resend** | E-mails: convites, redefinição de senha, avisos de cota e broadcasts | Convites e avisos não saem. O código só registra um aviso no log. Domínio de envio já verificado. |
 | **PostHog** | Analytics e traces da IA | Nada quebra; perde-se visibilidade. |
@@ -227,8 +226,7 @@ Por funcionalidade:
 
 | Variável | Funcionalidade |
 |---|---|
-| `ASAAS_API_KEY`, `ASAAS_API_BASE_URL`, `ASAAS_PLATFORM_WALLET_ID` | Cobrança pelo chat e split |
-| `PLATFORM_FEE_PERCENT` | % da plataforma em cada cobrança. **Ainda não definida em produção**: hoje o split sai 0%. |
+| `ASAAS_API_KEY`, `ASAAS_API_BASE_URL` | Só a assinatura do Inboxy via Asaas (a cobrança pelo chat usa a chave de cada empresa) |
 | `ASAAS_BILLING_WEBHOOK_SECRET` | Webhook de cobrança da assinatura via Asaas |
 | `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_*` (opcional: o preço é achado pela lookup key), `STRIPE_PLATFORM_FEE_PERCENT` | Planos do Inboxy e loja do Criador |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Cliente OAuth do Google Cloud (o mesmo do login com Google) para conectar o Google Agenda |

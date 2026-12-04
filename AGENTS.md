@@ -1,7 +1,7 @@
 # AGENTS.md — como trabalhar neste repositório
 
 Inboxy é um SaaS multi-empresa: agente de IA que atende no WhatsApp, no Telegram e no chat do site, com Inbox
-humano, agenda (Google Agenda), cobrança pelo chat (Asaas), Leads e um módulo Criador (loja, cursos). Visão geral das
+humano, agenda (Google Agenda), cobrança pelo chat (Asaas, Mercado Pago, Stripe), Leads e um módulo Criador (loja, cursos). Visão geral das
 funcionalidades e do que precisa rodar em produção: [README.md](README.md). Operação: [docs/runbook.md](docs/runbook.md).
 
 ## Stack
@@ -56,7 +56,7 @@ Decisões de arquitetura: [docs/adr/](docs/adr/).
 - **Migrações:** arquivos novos em `supabase/migrations/` com o próximo número (`000NN_nome.sql`), aditivas e
   com RLS. Nunca edite uma migração já aplicada. Aplicar em produção só com o OK do responsável.
 - **Segredos:** nunca no código nem em commits. Credenciais das empresas (tokens de canal, chaves de API, Google Agenda,
-  Asaas) ficam criptografadas com `ENCRYPTION_KEY` (`AesSecretStore`).
+  provedores de pagamento) ficam criptografadas com `ENCRYPTION_KEY` (`AesSecretStore`).
 - **IA:** ferramentas novas em `src/infrastructure/tools/`, registradas em `bootstrap.ts` e habilitadas em
   `resolveEnabledToolsForOrg` (`src/lib/plans.ts`). Preço e valores são sempre calculados no servidor, nunca pela IA.
 - **Planos e recursos:** cada recurso vendável existe uma vez em `src/lib/plan-features.ts`; cada plano lista os seus
