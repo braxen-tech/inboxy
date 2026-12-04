@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { parseFeatureOverrides, type FeatureOverrides } from "@/lib/plan-features";
 import { normalizeModules, type OrgModule } from "@/lib/authz";
 import { isReservedAppSlug } from "@/lib/auth-routes";
 import { isPilotMode, pilotSubscriptionFields } from "@/lib/billing-setup";
@@ -21,6 +22,8 @@ export interface CompanyRow {
   adminEmail: string;
   plan: string;
   modules: OrgModule[];
+  /** Platform-admin exceptions to the plan. */
+  overrides: FeatureOverrides;
   status: CompanyStatus;
   members: number;
   channels: number;
@@ -41,7 +44,7 @@ export function companyStatus(o: { suspended_at: string | null; deleted_at: stri
 export async function listCompanies(db: SupabaseClient): Promise<CompanyRow[]> {
   const { data: orgs } = await db
     .from("organizations")
-    .select("id, name, slug, owner_user_id, subscription_plan, modules, suspended_at, deleted_at, created_at")
+    .select("id, name, slug, owner_user_id, subscription_plan, modules, feature_overrides, suspended_at, deleted_at, created_at")
     .order("created_at", { ascending: false });
   if (!orgs?.length) return [];
 
@@ -73,6 +76,7 @@ export async function listCompanies(db: SupabaseClient): Promise<CompanyRow[]> {
       adminEmail: owner?.email ?? "—",
       plan: (o.subscription_plan as string) ?? "starter",
       modules: normalizeModules(o.modules),
+      overrides: parseFeatureOverrides(o.feature_overrides),
       status: companyStatus(o as { suspended_at: string | null; deleted_at: string | null }, ownerPending),
       members: count(members.data, o.id as string),
       channels: count(channels.data, o.id as string),

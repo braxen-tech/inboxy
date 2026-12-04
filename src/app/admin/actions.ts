@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
 import { PLAN_IDS, type PlanId } from "@/lib/plans";
+import { FEATURE_KEYS, type FeatureKey } from "@/lib/plan-features";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requirePlatformAdmin } from "@/lib/authz-server";
 import { ALL_MODULES, MODULE_PRESETS } from "@/lib/authz";
@@ -50,6 +51,18 @@ const updateSchema = z.object({
   orgId: z.uuid(),
   modules: z.array(z.enum(ALL_MODULES as unknown as ["atendimento", "criador"])).min(1, "Deixe pelo menos um módulo.").optional(),
   plan: planSchema.optional(),
+  overrides: z
+    .object({
+      features: z.partialRecord(z.enum(FEATURE_KEYS as [FeatureKey, ...FeatureKey[]]), z.boolean()).optional(),
+      limits: z
+        .object({
+          messageQuota: z.number().int().min(1).max(10_000_000).optional(),
+          maxMembers: z.number().int().min(1).max(1000).optional(),
+        })
+        .optional(),
+      note: z.string().trim().max(500).optional(),
+    })
+    .optional(),
 });
 
 export async function updateCompanyAction(raw: z.infer<typeof updateSchema>) {
@@ -61,6 +74,14 @@ export async function updateCompanyAction(raw: z.infer<typeof updateSchema>) {
   const patch: Record<string, unknown> = {};
   if (parsed.data.modules) patch.modules = [...new Set(parsed.data.modules)];
   if (parsed.data.plan) patch.subscription_plan = parsed.data.plan;
+  if (parsed.data.overrides) {
+    const o = parsed.data.overrides;
+    const clean: Record<string, unknown> = {};
+    if (o.features && Object.keys(o.features).length) clean.features = o.features;
+    if (o.limits && Object.keys(o.limits).length) clean.limits = o.limits;
+    if (o.note) clean.note = o.note;
+    patch.feature_overrides = clean;
+  }
   if (!Object.keys(patch).length) return { success: true as const };
 
   const db = getAdminClient();

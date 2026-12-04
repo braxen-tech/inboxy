@@ -3,6 +3,15 @@
  * only names, prices and limits changed. "byok" is "Conecte sua IA": the company's own AI key.
  */
 export type PlanId = "starter" | "professional" | "business" | "byok";
+import {
+  FEATURE_KEYS,
+  FEATURE_SECTIONS,
+  FEATURES,
+  parseFeatureOverrides,
+  type FeatureKey,
+  type FeatureOverrides,
+} from "@/lib/plan-features";
+
 export type PlanIntegration = "cal" | "store";
 export type BillingInterval = "monthly" | "annual";
 
@@ -25,12 +34,26 @@ export interface PlanDefinition {
   maxMembers: number;
   /** false = the AI runs on the company's own Anthropic/OpenAI key. */
   aiIncluded: boolean;
-  /** "Cobrança pelo chat" (Asaas payment links sent by the AI). */
-  chatPayments: boolean;
-  allowedIntegrations: PlanIntegration[];
+  /** Features from the catalog (src/lib/plan-features.ts). This is what the product checks. */
+  includes: FeatureKey[];
   tagline: string;
-  features: string[];
+  /** Short selling points for the pricing cards (copy only; access comes from `includes`). */
+  highlights: string[];
 }
+
+/** Every plan has these; plans add on top. */
+const CORE: FeatureKey[] = [
+  "whatsapp",
+  "telegram",
+  "web_chat",
+  "inbox",
+  "handoff",
+  "handoff_email",
+  "calendar",
+  "knowledge_base",
+  "followup",
+  "leads",
+];
 
 export const PLANS: Record<PlanId, PlanDefinition> = {
   starter: {
@@ -39,11 +62,9 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     messageQuota: 1000,
     maxMembers: 2,
     aiIncluded: true,
-    chatPayments: false,
-    // The creator store (Stripe Connect) stays a Profissional+ feature, as before.
-    allowedIntegrations: ["cal"],
+    includes: [...CORE],
     tagline: "Para começar a atender com IA",
-    features: [
+    highlights: [
       "1.000 respostas de IA por mês",
       "2 usuários",
       "WhatsApp, Telegram e chat do site",
@@ -58,10 +79,9 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     messageQuota: 2500,
     maxMembers: 5,
     aiIncluded: true,
-    chatPayments: true,
-    allowedIntegrations: ["cal", "store"],
+    includes: [...CORE, "chat_payments", "store"],
     tagline: "Para quem atende e vende pelo chat",
-    features: [
+    highlights: [
       "2.500 respostas de IA por mês",
       "5 usuários",
       "Tudo do Essencial",
@@ -74,10 +94,9 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     messageQuota: 5000,
     maxMembers: 15,
     aiIncluded: true,
-    chatPayments: true,
-    allowedIntegrations: ["cal", "store"],
+    includes: [...CORE, "chat_payments", "store", "priority_support", "assisted_onboarding"],
     tagline: "Para equipes com muito volume",
-    features: [
+    highlights: [
       "5.000 respostas de IA por mês",
       "15 usuários",
       "Tudo do Profissional",
@@ -91,10 +110,9 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     messageQuota: 20000,
     maxMembers: 5,
     aiIncluded: false,
-    chatPayments: true,
-    allowedIntegrations: ["cal", "store"],
+    includes: [...CORE, "chat_payments", "store"],
     tagline: "Use a sua própria chave de IA",
-    features: [
+    highlights: [
       "Respostas sem limite (uso justo de 20.000/mês)",
       "5 usuários",
       "Recursos do Profissional",
@@ -110,10 +128,6 @@ export interface PlanComparisonRow {
   label: string;
   hint?: string;
   values: Record<PlanId, PlanComparisonValue>;
-}
-
-function sameForAll(value: PlanComparisonValue): Record<PlanId, PlanComparisonValue> {
-  return { starter: value, professional: value, business: value, byok: value };
 }
 
 function fmt(n: number): string {
@@ -151,48 +165,32 @@ export const PLAN_COMPARISON: { section: string; rows: PlanComparisonRow[] }[] =
       },
     ],
   },
-  {
-    section: "Canais",
-    rows: [
-      { label: "WhatsApp", values: sameForAll(true) },
-      { label: "Telegram", values: sameForAll(true) },
-      { label: "Chat do site", values: sameForAll(true) },
-    ],
-  },
-  {
-    section: "Atendimento",
-    rows: [
-      { label: "Inbox da equipe", values: sameForAll(true) },
-      { label: "Transferência da IA para a equipe", hint: "Quando o cliente pede ou quando as suas instruções mandam.", values: sameForAll(true) },
-      { label: "Aviso por e-mail na transferência", values: sameForAll(true) },
-      { label: "Agendamento no Google Agenda", values: sameForAll(true) },
-      { label: "Base de conhecimento", values: sameForAll(true) },
-      { label: "Follow-up automático", values: sameForAll(true) },
-      { label: "Leads", values: sameForAll(true) },
-    ],
-  },
-  {
-    section: "Vendas",
-    rows: [
-      {
-        label: "Cobrança pelo chat",
-        hint: "A IA envia o link de pagamento por Pix, boleto ou cartão.",
-        values: {
-          starter: PLANS.starter.chatPayments,
-          professional: PLANS.professional.chatPayments,
-          business: PLANS.business.chatPayments,
-          byok: PLANS.byok.chatPayments,
-        },
-      },
-    ],
-  },
-  {
-    section: "Suporte",
-    rows: [
-      { label: "Suporte", values: { starter: "E-mail", professional: "E-mail", business: "Prioritário", byok: "E-mail" } },
-      { label: "Onboarding assistido", values: { starter: false, professional: false, business: true, byok: false } },
-    ],
-  },
+  ...FEATURE_SECTIONS.map((section) => ({
+    section,
+    rows: FEATURE_KEYS.filter((k) => FEATURES[k].section === section && k !== "priority_support").map((k) => {
+      const f: { label: string; hint?: string } = FEATURES[k];
+      return {
+        label: f.label,
+        ...(f.hint ? { hint: f.hint } : {}),
+        values: Object.fromEntries(PLAN_IDS.map((id) => [id, PLANS[id].includes.includes(k)])) as Record<PlanId, PlanComparisonValue>,
+      };
+    }),
+  })).map((group) =>
+    group.section === "Suporte"
+      ? {
+          ...group,
+          rows: [
+            {
+              label: "Suporte",
+              values: Object.fromEntries(
+                PLAN_IDS.map((id) => [id, PLANS[id].includes.includes("priority_support") ? "Prioritário" : "E-mail"]),
+              ) as Record<PlanId, PlanComparisonValue>,
+            },
+            ...group.rows,
+          ],
+        }
+      : group,
+  ),
 ];
 
 export const PLAN_COMPARISON_FOOTNOTE = `* Uso justo de ${fmt(PLANS.byok.messageQuota)} respostas por mês. A IA roda na chave da sua empresa, e o custo dela é pago direto à Anthropic ou à OpenAI.`;
@@ -204,6 +202,46 @@ export function isPlanId(value: unknown): value is PlanId {
 /** Unknown or legacy values (e.g. an old "free") fall back to Essencial. */
 export function getPlan(plan: string | null | undefined): PlanDefinition {
   return isPlanId(plan) ? PLANS[plan] : PLANS.starter;
+}
+
+export interface Entitlements {
+  planId: PlanId;
+  features: ReadonlySet<FeatureKey>;
+  messageQuota: number;
+  maxMembers: number;
+  aiIncluded: boolean;
+  overrides: FeatureOverrides;
+}
+
+/** What a company can use: its plan plus the platform admin's exceptions (organizations.feature_overrides). */
+export function resolveEntitlements(org: {
+  subscription_plan?: string | null;
+  message_quota?: number | null;
+  feature_overrides?: unknown;
+}): Entitlements {
+  const planId: PlanId = isPlanId(org.subscription_plan) ? org.subscription_plan : "starter";
+  const plan = PLANS[planId];
+  const overrides = parseFeatureOverrides(org.feature_overrides);
+  const features = new Set<FeatureKey>(plan.includes);
+  for (const [key, on] of Object.entries(overrides.features ?? {}) as [FeatureKey, boolean][]) {
+    if (on) features.add(key);
+    else features.delete(key);
+  }
+  return {
+    planId,
+    features,
+    messageQuota: overrides.limits?.messageQuota ?? org.message_quota ?? plan.messageQuota,
+    maxMembers: overrides.limits?.maxMembers ?? plan.maxMembers,
+    aiIncluded: plan.aiIncluded,
+    overrides,
+  };
+}
+
+export function hasFeature(
+  org: { subscription_plan?: string | null; feature_overrides?: unknown },
+  feature: FeatureKey,
+): boolean {
+  return resolveEntitlements(org).features.has(feature);
 }
 
 /** Price charged per billing cycle, in BRL. */
@@ -225,13 +263,14 @@ export function effectiveMessageQuota(org: {
   subscription_plan?: string | null;
   subscription_status?: string | null;
   message_quota?: number | null;
+  feature_overrides?: unknown;
 }): number {
-  const planId = isPlanId(org.subscription_plan) ? org.subscription_plan : "starter";
-  const base = org.message_quota ?? PLANS[planId].messageQuota;
-  if (org.subscription_status === "trialing" && PLANS[planId].aiIncluded) {
-    return Math.min(base, TRIAL_MESSAGE_QUOTA);
+  const e = resolveEntitlements(org);
+  // A limit the platform admin set on purpose also applies during the trial.
+  if (org.subscription_status === "trialing" && e.aiIncluded && !e.overrides.limits?.messageQuota) {
+    return Math.min(e.messageQuota, TRIAL_MESSAGE_QUOTA);
   }
-  return base;
+  return e.messageQuota;
 }
 
 /**
@@ -257,8 +296,11 @@ export function trialDaysLeft(
 }
 
 /** True when another person can join (owner counts). */
-export function canAddMember(plan: string | null | undefined, currentMembers: number): boolean {
-  return currentMembers < getPlan(plan).maxMembers;
+export function canAddMember(
+  org: { subscription_plan?: string | null; feature_overrides?: unknown },
+  currentMembers: number,
+): boolean {
+  return currentMembers < resolveEntitlements(org).maxMembers;
 }
 
 /** Always available (not plan-gated): the AI can hand the conversation to the human queue. */
@@ -301,9 +343,13 @@ export function resolveEnabledToolsForOrg(org: {
   followup_enabled?: boolean | null;
   /** Active payment connection and at least one active service. */
   chatPaymentsReady?: boolean;
+  feature_overrides?: unknown;
 }): string[] {
-  const plan = getPlan(org.subscription_plan);
-  const toolNamesFromPlan = resolveAllowedTools(plan.allowedIntegrations);
+  const { features } = resolveEntitlements(org);
+  const integrations: PlanIntegration[] = [];
+  if (features.has("calendar")) integrations.push("cal");
+  if (features.has("store")) integrations.push("store");
+  const toolNamesFromPlan = resolveAllowedTools(integrations);
 
   const fromPlan = toolNamesFromPlan.filter((name) => {
     if (INTEGRATION_TOOLS.cal.includes(name)) {
@@ -323,20 +369,26 @@ export function resolveEnabledToolsForOrg(org: {
   if (!base.includes(HANDOFF_TOOL)) base.push(HANDOFF_TOOL);
   for (const name of LEAD_TOOL_NAMES) if (!base.includes(name)) base.push(name);
 
-  if (org.hasKbDocuments && !base.includes(LOOKUP_KNOWLEDGE_TOOL)) {
+  if (org.hasKbDocuments && features.has("knowledge_base") && !base.includes(LOOKUP_KNOWLEDGE_TOOL)) {
     base.push(LOOKUP_KNOWLEDGE_TOOL);
   }
 
-  if (org.followup_enabled && !base.includes(SCHEDULE_FOLLOWUP_TOOL)) {
+  if (org.followup_enabled && features.has("followup") && !base.includes(SCHEDULE_FOLLOWUP_TOOL)) {
     base.push(SCHEDULE_FOLLOWUP_TOOL);
   }
 
-  if (org.chatPaymentsReady && plan.chatPayments) {
+  if (org.chatPaymentsReady && features.has("chat_payments")) {
     for (const name of CHAT_PAYMENT_TOOL_NAMES) if (!base.includes(name)) base.push(name);
   }
 
+  // Plan-gated tools stored in tools_enabled don't survive losing the feature.
+  const gated = new Set<string>([
+    ...(features.has("calendar") ? [] : INTEGRATION_TOOLS.cal),
+    ...(features.has("store") ? [] : INTEGRATION_TOOLS.store),
+    ...(features.has("chat_payments") ? [] : CHAT_PAYMENT_TOOL_NAMES),
+  ]);
   // Legacy Chatwoot-only tools may linger in tools_enabled; they no longer exist.
-  return base.filter((n) => n !== "manage_conversation_labels" && n !== "update_chatwoot_contact");
+  return base.filter((n) => !gated.has(n) && n !== "manage_conversation_labels" && n !== "update_chatwoot_contact");
 }
 
 export const QUOTA_WARNING_RATIO = 0.8;

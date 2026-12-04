@@ -1,4 +1,5 @@
 import { getOrgBySlug } from "@/lib/get-org";
+import { hasFeature } from "@/lib/plans";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import Box from "@mui/material/Box";
@@ -229,7 +230,7 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
           icon={<PaymentsIcon />}
           status={isPayActive ? "active" : "pending"}
         >
-          {plan.chatPayments ? (
+          {hasFeature(org, "chat_payments") ? (
             <AsaasPaymentsForm orgSlug={orgSlug} connection={payConn ?? null} />
           ) : (
             <Typography variant="body2" color="text.secondary">

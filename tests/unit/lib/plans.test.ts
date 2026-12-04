@@ -9,12 +9,13 @@ import {
 
 describe("plans", () => {
   it("Essencial has the calendar but not the creator store", () => {
-    expect(PLANS.starter.allowedIntegrations).toEqual(["cal"]);
+    expect(PLANS.starter.includes).toContain("calendar");
+    expect(PLANS.starter.includes).not.toContain("store");
     expect(resolveAllowedTools([])).toEqual([]);
   });
 
   it("professional resolves cal and store tools", () => {
-    const tools = resolveAllowedTools(PLANS.professional.allowedIntegrations);
+    const tools = resolveAllowedTools(PLANS.professional.includes.includes("store") ? ["cal", "store"] : ["cal"]);
     expect(tools).toContain("check_calendar_availability");
     expect(tools).toContain("create_checkout");
   });
@@ -92,9 +93,9 @@ describe("new plans (Essencial, Profissional, Negócio, Conecte sua IA)", () => 
 
   it("member limit counts the owner", async () => {
     const { canAddMember } = await import("@/lib/plans");
-    expect(canAddMember("starter", 1)).toBe(true);
-    expect(canAddMember("starter", 2)).toBe(false);
-    expect(canAddMember("business", 14)).toBe(true);
+    expect(canAddMember({ subscription_plan: "starter" }, 1)).toBe(true);
+    expect(canAddMember({ subscription_plan: "starter" }, 2)).toBe(false);
+    expect(canAddMember({ subscription_plan: "business" }, 14)).toBe(true);
   });
 
   it("unknown or legacy plan values fall back to Essencial", async () => {
@@ -139,8 +140,8 @@ describe("PLAN_COMPARISON", () => {
     const users = rows.find((r) => r.label === "Usuários")!;
     expect(users.values.professional).toBe(String(PLANS.professional.maxMembers));
     const payments = rows.find((r) => r.label.startsWith("Cobrança pelo chat"))!;
-    expect(payments.values.starter).toBe(PLANS.starter.chatPayments);
-    expect(payments.values.professional).toBe(PLANS.professional.chatPayments);
+    expect(payments.values.starter).toBe(PLANS.starter.includes.includes("chat_payments"));
+    expect(payments.values.professional).toBe(PLANS.professional.includes.includes("chat_payments"));
     const handoff = rows.find((r) => r.label.startsWith("Transferência da IA"))!;
     expect(Object.values(handoff.values).every((v) => v === true)).toBe(true);
   });

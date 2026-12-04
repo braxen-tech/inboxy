@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { hasAgentInstructions, isIntegrationsLocked, type OnboardingState } from "@/lib/onboarding";
-import { getPlan } from "@/lib/plans";
+import { getPlan, resolveEntitlements } from "@/lib/plans";
 
 /** What the setup checklist needs to know about a company (four small queries). */
 export async function getOnboardingState(
@@ -11,7 +11,7 @@ export async function getOnboardingState(
   const [org, channels, calendar, members] = await Promise.all([
     db
       .from("organizations")
-      .select("system_prompt, knowledge_base, subscription_plan, ai_api_key_enc, ai_key_status")
+      .select("system_prompt, knowledge_base, subscription_plan, ai_api_key_enc, ai_key_status, feature_overrides")
       .eq("id", orgId)
       .maybeSingle(),
     db
@@ -26,7 +26,7 @@ export async function getOnboardingState(
   return {
     needsOwnAiKey: !plan.aiIncluded,
     hasOwnAiKey: Boolean(org.data?.ai_api_key_enc) && org.data?.ai_key_status !== "invalid",
-    maxMembers: plan.maxMembers,
+    maxMembers: resolveEntitlements(org.data ?? {}).maxMembers,
     hasInstructions: hasAgentInstructions(org.data ?? {}),
     hasActiveChannel: (channels.count ?? 0) > 0,
     hasCalendar: calendar.data?.status === "active",

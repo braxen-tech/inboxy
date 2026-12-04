@@ -32,6 +32,8 @@ import type { ModulePreset, OrgModule } from "@/lib/authz";
 import { CopyField } from "@/components/mui/copy-field";
 import { SignOutButton } from "@/components/sign-out-button";
 import { PLANS, PLAN_IDS, type PlanId } from "@/lib/plans";
+import { FEATURE_KEYS, FEATURES, type FeatureKey, type FeatureOverrides } from "@/lib/plan-features";
+import { MaskedTextField } from "@/components/mui/masked-text-field";
 import {
   companyLifecycleAction,
   inviteCompanyAction,
@@ -281,9 +283,9 @@ export function CompaniesAdmin({
           company={editing}
           pending={pending}
           onClose={() => setEditing(null)}
-          onSave={(modules, plan) =>
+          onSave={(modules, plan, overrides) =>
             run(async () => {
-              const res = await updateCompanyAction({ orgId: editing.id, modules, plan });
+              const res = await updateCompanyAction({ orgId: editing.id, modules, plan, overrides });
               if ("success" in res) setEditing(null);
               return res;
             }, `${editing.name} atualizada.`)
@@ -387,18 +389,41 @@ function InviteCompanyDialog(props: {
   );
 }
 
+type OverrideChoice = "plan" | "on" | "off";
+
 function EditCompanyDialog(props: {
   company: CompanyRow;
   pending: boolean;
   onClose: () => void;
-  onSave: (modules: OrgModule[], plan: PlanId) => void;
+  onSave: (modules: OrgModule[], plan: PlanId, overrides: FeatureOverrides) => void;
 }) {
   const [modules, setModules] = useState<OrgModule[]>(props.company.modules);
   const [plan, setPlan] = useState(props.company.plan as PlanId);
+  const initial = props.company.overrides;
+  const [choices, setChoices] = useState<Record<FeatureKey, OverrideChoice>>(
+    () =>
+      Object.fromEntries(
+        FEATURE_KEYS.map((k) => [k, initial.features?.[k] === undefined ? "plan" : initial.features[k] ? "on" : "off"]),
+      ) as Record<FeatureKey, OverrideChoice>,
+  );
+  const [maxMembers, setMaxMembers] = useState(initial.limits?.maxMembers?.toString() ?? "");
+  const [messageQuota, setMessageQuota] = useState(initial.limits?.messageQuota?.toString() ?? "");
+  const [note, setNote] = useState(initial.note ?? "");
   const toggle = (m: OrgModule) => setModules((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m]));
+  const planDef = PLANS[plan] ?? PLANS.starter;
+  const exceptions = FEATURE_KEYS.filter((k) => choices[k] !== "plan").length + (maxMembers ? 1 : 0) + (messageQuota ? 1 : 0);
+
+  function save() {
+    const features: Partial<Record<FeatureKey, boolean>> = {};
+    for (const k of FEATURE_KEYS) if (choices[k] !== "plan") features[k] = choices[k] === "on";
+    const limits: NonNullable<FeatureOverrides["limits"]> = {};
+    if (maxMembers) limits.maxMembers = Number(maxMembers);
+    if (messageQuota) limits.messageQuota = Number(messageQuota);
+    props.onSave(modules, plan, { features, limits, note: note.trim() || undefined });
+  }
 
   return (
-    <Dialog open onClose={props.onClose} fullWidth maxWidth="xs">
+    <Dialog open onClose={props.onClose} fullWidth maxWidth="sm">
       <DialogTitle>{props.company.name}</DialogTitle>
       <DialogContent>
         <Typography variant="subtitle2" sx={{ mt: 1 }}>Módulos</Typography>
@@ -413,10 +438,70 @@ function EditCompanyDialog(props: {
             </MenuItem>
           ))}
         </TextField>
+
+        <Typography variant="subtitle2" sx={{ mt: 3 }}>
+          Exceções ao plano {exceptions > 0 && <Chip size="small" color="warning" label={exceptions} sx={{ ml: 1 }} />}
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+          Só para esta empresa. &quot;Do plano&quot; segue o plano escolhido acima, inclusive se ele mudar.
+        </Typography>
+        <Stack direction="row" spacing={2} sx={{ mb: 2 }}>
+          <MaskedTextField
+            mask="integer"
+            size="small"
+            fullWidth
+            label="Usuários"
+            value={maxMembers}
+            onValueChange={setMaxMembers}
+            placeholder={`Do plano: ${planDef.maxMembers}`}
+            slotProps={{ inputLabel: { shrink: true } }}
+          />
+          <MaskedTextField
+            mask="integer"
+            size="small"
+            fullWidth
+            label="Respostas de IA por mês"
+            value={messageQuota}
+            onValueChange={setMessageQuota}
+            placeholder={`Do plano: ${planDef.messageQuota.toLocaleString("pt-BR")}`}
+            slotProps={{ inputLabel: { shrink: true } }}
+          />
+        </Stack>
+        <Stack spacing={1}>
+          {FEATURE_KEYS.map((k) => {
+            const inPlan = planDef.includes.includes(k);
+            return (
+              <Stack key={k} direction="row" spacing={2} sx={{ alignItems: "center", justifyContent: "space-between" }}>
+                <Typography variant="body2">{FEATURES[k].label}</Typography>
+                <TextField
+                  select
+                  size="small"
+                  value={choices[k]}
+                  onChange={(e) => setChoices((c) => ({ ...c, [k]: e.target.value as OverrideChoice }))}
+                  sx={{ minWidth: 170 }}
+                >
+                  <MenuItem value="plan">Do plano ({inPlan ? "sim" : "não"})</MenuItem>
+                  <MenuItem value="on">Liberar</MenuItem>
+                  <MenuItem value="off">Bloquear</MenuItem>
+                </TextField>
+              </Stack>
+            );
+          })}
+        </Stack>
+        <TextField
+          fullWidth
+          size="small"
+          label="Motivo (opcional)"
+          placeholder="Ex.: piloto do parceiro X até março"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          sx={{ mt: 2 }}
+          slotProps={{ htmlInput: { maxLength: 500 } }}
+        />
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={props.onClose}>Cancelar</Button>
-        <Button variant="contained" disabled={props.pending || modules.length === 0} onClick={() => props.onSave(modules, plan)}>
+        <Button variant="contained" disabled={props.pending || modules.length === 0} onClick={save}>
           Salvar
         </Button>
       </DialogActions>

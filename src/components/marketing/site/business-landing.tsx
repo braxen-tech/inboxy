@@ -127,7 +127,7 @@ export function BusinessLanding() {
             name: PLANS[id].name,
             tagline: PLANS[id].tagline,
             price: PLANS[id].price,
-            features: PLANS[id].features,
+            features: PLANS[id].highlights,
             featured: id === "professional",
           }))}
         />

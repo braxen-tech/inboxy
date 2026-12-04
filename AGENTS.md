@@ -59,6 +59,10 @@ Decisões de arquitetura: [docs/adr/](docs/adr/).
   Asaas) ficam criptografadas com `ENCRYPTION_KEY` (`AesSecretStore`).
 - **IA:** ferramentas novas em `src/infrastructure/tools/`, registradas em `bootstrap.ts` e habilitadas em
   `resolveEnabledToolsForOrg` (`src/lib/plans.ts`). Preço e valores são sempre calculados no servidor, nunca pela IA.
+- **Planos e recursos:** cada recurso vendável existe uma vez em `src/lib/plan-features.ts`; cada plano lista os seus
+  em `includes` (`src/lib/plans.ts`). Cards, tabela de comparação e bloqueios leem dali. Verifique acesso com
+  `hasFeature` / `resolveEntitlements`, que já aplicam as exceções por empresa (`organizations.feature_overrides`,
+  editadas no /admin).
 - **Jobs:** efeitos demorados (IA, ingestão, e-mails em massa) vão para um workflow em `src/workflows/`, não para o request.
 - **UI:** componentes MUI e ícones `lucide-react`. Siga [docs/design-system/](docs/design-system/).
 - **Testes:** regra nova em `src/lib/` ou em serviço ganha teste unitário em `tests/unit/`.

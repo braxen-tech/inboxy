@@ -3,7 +3,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import type { MemberRole } from "@/lib/authz";
 import { getAppUrl } from "@/lib/app-url";
 import { sendEmail } from "@/lib/send-email";
-import { canAddMember, getPlan } from "@/lib/plans";
+import { canAddMember, getPlan, resolveEntitlements } from "@/lib/plans";
 import { logger } from "@/lib/logger";
 
 export const INVITE_TTL_DAYS = 7;
@@ -41,7 +41,7 @@ export interface InviteRow {
  */
 async function seatCheck(db: SupabaseClient, orgId: string, email: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const [org, members, pending] = await Promise.all([
-    db.from("organizations").select("subscription_plan, owner_user_id").eq("id", orgId).maybeSingle(),
+    db.from("organizations").select("subscription_plan, owner_user_id, feature_overrides").eq("id", orgId).maybeSingle(),
     db.from("organization_members").select("user_id").eq("organization_id", orgId),
     db
       .from("organization_invites")
@@ -58,10 +58,11 @@ async function seatCheck(db: SupabaseClient, orgId: string, email: string): Prom
   if (org.data?.owner_user_id) people.add(org.data.owner_user_id as string);
   const otherInvites = (pending.data ?? []).filter((i) => i.email !== email).length;
   const plan = getPlan(org.data?.subscription_plan as string | null);
-  if (!canAddMember(org.data?.subscription_plan as string | null, people.size + otherInvites)) {
+  const { maxMembers } = resolveEntitlements(org.data ?? {});
+  if (!canAddMember(org.data ?? {}, people.size + otherInvites)) {
     return {
       ok: false,
-      error: `Seu plano ${plan.name} permite até ${plan.maxMembers} pessoas, contando com você e os convites pendentes. Troque de plano em Assinatura para convidar mais.`,
+      error: `Seu plano ${plan.name} permite até ${maxMembers} pessoas, contando com você e os convites pendentes. Troque de plano em Assinatura para convidar mais.`,
     };
   }
   return { ok: true };
