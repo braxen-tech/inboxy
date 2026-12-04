@@ -179,7 +179,7 @@ export async function getBalance(apiKey: string): Promise<{ balance: number }> {
 
 export async function getCommercialInfo(apiKey: string): Promise<{ name?: string; companyName?: string } | null> {
   try {
-    return await request<{ name?: string; companyName?: string }>(apiKey, "GET", "/myAccount/commercialInfo");
+    return await request<{ name?: string; companyName?: string }>(apiKey, "GET", "/myAccount/commercialInfo/");
   } catch {
     return null;
   }

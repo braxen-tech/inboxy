@@ -47,7 +47,7 @@ export const PAYMENT_PROVIDER_HELP: Record<PaymentProviderKind, ProviderHelp> = 
     steps: [
       "Entre em Mercado Pago Developers → Suas integrações e crie uma aplicação (Checkout Pro).",
       "Em Credenciais de produção, copie o Access Token (começa com APP_USR-).",
-      "Para testar antes, use o Access Token de teste (TEST-…).",
+      "Para testar antes, use o Access Token da sua conta de teste do Mercado Pago (seletor Teste no painel).",
     ],
     docsUrl: "https://www.mercadopago.com.br/developers/panel/app",
     docsLabel: "Abrir suas integrações no Mercado Pago",

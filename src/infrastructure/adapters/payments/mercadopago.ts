@@ -91,6 +91,7 @@ export class MercadoPagoPaymentProvider implements PaymentProvider {
     try {
       const me = await mp<{ id?: number; nickname?: string; first_name?: string; last_name?: string }>(apiKey, "GET", "/users/me");
       const name = [me.first_name, me.last_name].filter(Boolean).join(" ") || me.nickname || null;
+      // Current Mercado Pago test credentials also start with APP_USR-, so only the legacy TEST- prefix tells them apart.
       return Ok({ mode: apiKey.startsWith("TEST-") ? "test" : "live", accountName: name, accountId: me.id ? String(me.id) : null });
     } catch (error) {
       return Err(toError(error));
