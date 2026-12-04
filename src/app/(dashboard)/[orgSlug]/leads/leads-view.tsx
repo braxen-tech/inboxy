@@ -106,7 +106,7 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
   const exportHref = `/${orgSlug}/leads/export${leadFiltersToQuery({ ...filters, page: undefined })}`;
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1400, mx: "auto" }}>
+    <Box>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ mb: 2, alignItems: { sm: "center" } }}>
         <Box sx={{ flex: 1 }}>
           <Typography variant="h5" sx={{ fontWeight: 700 }}>

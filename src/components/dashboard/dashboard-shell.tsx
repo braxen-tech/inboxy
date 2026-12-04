@@ -673,7 +673,8 @@ export function DashboardShell({
             sx={
               fullWidth
                 ? { width: "100%", height: { xs: "calc(100vh - 56px)", lg: "100vh" } }
-                : { mx: "auto", width: "100%", maxWidth: 1024, px: { xs: 2, sm: 3 }, py: { xs: 3, sm: 4 } }
+                // Content uses the whole width next to the menu, so it grows when the menu collapses.
+                : { width: "100%", px: { xs: 2, sm: 3, lg: 4 }, py: { xs: 3, sm: 4 } }
             }
           >
             {children}
