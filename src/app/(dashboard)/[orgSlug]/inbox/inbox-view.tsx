@@ -80,7 +80,14 @@ const STATUS_CHIP: Record<string, { label: string; color: "default" | "primary" 
   closed: { label: "Resolvida", color: "success" },
 };
 
-const CHANNEL_LABEL: Record<string, string> = { whatsapp_cloud: "WhatsApp", telegram: "Telegram", web: "Site" };
+const CHANNEL_LABEL: Record<string, string> = {
+  whatsapp_cloud: "WhatsApp",
+  telegram: "Telegram",
+  web: "Site",
+  instagram: "Instagram",
+  messenger: "Messenger",
+  email: "E-mail",
+};
 
 type Member = { id: string; name: string };
 
@@ -415,7 +422,7 @@ function ThreadPane(props: {
 
   const mine = thread.assignedTo === currentUserId;
   const windowClosed =
-    thread.channel === "whatsapp_cloud" &&
+    ["whatsapp_cloud", "instagram", "messenger"].includes(thread.channel ?? "") &&
     (!thread.lastInboundAt || now - new Date(thread.lastInboundAt).getTime() > WINDOW_MS);
   const canReply = thread.status !== "closed" && (role === "admin" || mine || thread.assignedTo === null);
 
@@ -544,8 +551,8 @@ function ThreadPane(props: {
         )}
         {mode === "reply" && windowClosed && thread.status !== "closed" && (
           <Alert severity="warning" sx={{ mb: 1 }}>
-            Mais de 24h desde a última mensagem do cliente: o WhatsApp não permite responder agora. Use uma nota interna ou
-            aguarde o cliente escrever.
+            Mais de 24h desde a última mensagem do cliente: o {CHANNEL_LABEL[thread.channel ?? ""] ?? "canal"} não permite
+            responder agora. Use uma nota interna ou aguarde o cliente escrever.
           </Alert>
         )}
         {!canReply && thread.status !== "closed" && (

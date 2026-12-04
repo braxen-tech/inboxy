@@ -2,15 +2,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MessagingChannel, NativeChannelKind, SecretStore } from "@/domain/ports";
 import { buildSendTarget, getChannelConnection } from "@/application/services/channel-connections";
 
-/** WhatsApp only allows free-form messages within 24h of the customer's last message. */
+/**
+ * WhatsApp, Instagram and Messenger only allow free-form messages within 24h of the customer's last message.
+ */
 export const WHATSAPP_WINDOW_MS = 24 * 60 * 60 * 1000;
+const WINDOW_CHANNELS = new Set(["whatsapp_cloud", "instagram", "messenger"]);
+const WINDOW_LABEL: Record<string, string> = { whatsapp_cloud: "WhatsApp", instagram: "Instagram", messenger: "Messenger" };
 
 export function isOutsideWhatsAppWindow(
   channel: string | null | undefined,
   lastInboundAt: string | null | undefined,
   now = Date.now(),
 ): boolean {
-  if (channel !== "whatsapp_cloud") return false;
+  if (!channel || !WINDOW_CHANNELS.has(channel)) return false;
   if (!lastInboundAt) return true;
   return now - new Date(lastInboundAt).getTime() > WHATSAPP_WINDOW_MS;
 }
@@ -55,7 +59,9 @@ export async function sendToConversation(
       ok: false,
       code: "WINDOW_CLOSED",
       message:
-        "Passaram mais de 24h desde a última mensagem do cliente. O WhatsApp só permite responder dentro dessa janela (fora dela é preciso um template aprovado).",
+        connection.channel === "whatsapp_cloud"
+          ? "Passaram mais de 24h desde a última mensagem do cliente. O WhatsApp só permite responder dentro dessa janela (fora dela é preciso um template aprovado)."
+          : `Passaram mais de 24h desde a última mensagem do cliente. O ${WINDOW_LABEL[connection.channel] ?? "canal"} só permite responder dentro dessa janela.`,
     };
   }
 
@@ -69,6 +75,14 @@ export async function sendToConversation(
   const sent = await deps.resolveChannel(connection.channel).send({ target, content });
   if (!sent.ok) return { ok: false, code: "SEND_FAILED", message: sent.error.message };
 
-  const prefix = connection.channel === "telegram" ? "tg" : connection.channel === "web" ? "web" : "wa";
+  const PREFIX: Record<NativeChannelKind, string> = {
+    whatsapp_cloud: "wa",
+    telegram: "tg",
+    web: "web",
+    instagram: "ig",
+    messenger: "fb",
+    email: "gmail",
+  };
+  const prefix = PREFIX[connection.channel];
   return { ok: true, externalMessageId: `${prefix}-out:${sent.value}` };
 }

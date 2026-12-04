@@ -1,11 +1,11 @@
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requireOrgAdminWithModule } from "@/lib/authz-server";
 import { listLeads } from "@/application/services/leads";
-import { LEAD_STATUS_LABEL } from "@/lib/leads";
+import { CONTACT_CHANNEL_LABEL, LEAD_STATUS_LABEL } from "@/lib/leads";
 import { csvCell } from "@/lib/csv";
 import { parseLeadFilters } from "../filters";
 
-const CHANNEL_LABEL = { whatsapp: "WhatsApp", telegram: "Telegram", web: "Site" } as const;
+const CHANNEL_LABEL = CONTACT_CHANNEL_LABEL;
 
 /** CSV of the leads matching the current filters. Admin only. */
 export async function GET(request: Request, { params }: { params: Promise<{ orgSlug: string }> }) {

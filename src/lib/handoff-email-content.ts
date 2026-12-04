@@ -32,6 +32,9 @@ const CHANNEL_LABELS: Record<string, string> = {
   web_chat: "chat do site",
   webchat: "chat do site",
   instagram: "Instagram",
+  messenger: "Messenger",
+  email: "e-mail",
+  whatsapp_cloud: "WhatsApp",
 };
 
 function escapeHtml(value: string): string {

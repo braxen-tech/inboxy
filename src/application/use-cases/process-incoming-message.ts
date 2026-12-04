@@ -79,7 +79,7 @@ export class RetryableProcessingError extends Error {
 export const AGENT_FAILURE_CUSTOMER_MESSAGE =
   "Recebemos sua mensagem! Um de nossos atendentes vai continuar o atendimento em instantes. 🙂";
 
-/** Runs the AI for one inbound message of a native channel conversation (WhatsApp Cloud / Telegram). */
+/** Runs the AI for one inbound message of a native channel conversation (WhatsApp, Telegram, site, Instagram, Messenger, e-mail). */
 export async function processIncomingMessage(deps: Deps, input: Input): Promise<void> {
   const { db, agentRunner, toolRegistry, secretStore } = deps;
   const { orgId, conversationId, messageId, correlationId } = input;
@@ -258,6 +258,8 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       availableAgents,
       paymentRules: org.payment_rules ?? null,
       leadCapture: parseLeadCapture(org.lead_capture),
+      channel: conversation.channel ?? null,
+      businessName: org.name ?? null,
     });
 
     if (!agentResult.ok) {

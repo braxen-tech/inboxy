@@ -19,7 +19,7 @@ export function IntegrationsLocked({ orgSlug }: { orgSlug: string }) {
       <Typography variant="h6">Ensine a IA antes de conectar os canais</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1, mb: 3 }}>
         Assim que um canal é conectado, a IA começa a responder seus clientes. Conte primeiro o que o seu negócio faz,
-        os horários, os preços e o jeito de atender. Depois disso, WhatsApp, Telegram, chat do site, Google Agenda e
+        os horários, os preços e o jeito de atender. Depois disso, WhatsApp, Instagram, Messenger, e-mail, Telegram, chat do site, Google Agenda e
         pagamentos ficam liberados aqui.
       </Typography>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>

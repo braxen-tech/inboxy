@@ -24,6 +24,14 @@ export interface FeatureDefinition {
 export const FEATURES = {
   whatsapp: { label: "WhatsApp", section: "Canais", enforcement: "info" },
   telegram: { label: "Telegram", section: "Canais", enforcement: "info" },
+  instagram: { label: "Instagram Direct", section: "Canais", enforcement: "info" },
+  messenger: { label: "Messenger", section: "Canais", enforcement: "info" },
+  email_channel: {
+    label: "E-mail (Gmail)",
+    section: "Canais",
+    hint: "A IA responde os e-mails da sua caixa do Gmail.",
+    enforcement: "info",
+  },
   web_chat: { label: "Chat do site", section: "Canais", enforcement: "info" },
   inbox: { label: "Inbox da equipe", section: "Atendimento", enforcement: "info" },
   handoff: {

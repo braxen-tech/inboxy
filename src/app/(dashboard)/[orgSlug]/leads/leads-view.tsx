@@ -30,7 +30,7 @@ import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { LeadChannel, LeadDetail, LeadFilters, LeadRow } from "@/application/services/leads";
-import { LEAD_STATUSES, LEAD_STATUS_LABEL, type LeadStatus } from "@/lib/leads";
+import { CONTACT_CHANNEL_LABEL, LEAD_STATUSES, LEAD_STATUS_LABEL, type LeadStatus } from "@/lib/leads";
 import { INACTIVE_DAY_OPTIONS, leadFiltersToQuery } from "./filters";
 import { getLeadDetailAction } from "./actions";
 import { LeadsBoard } from "./leads-board";
@@ -47,7 +47,7 @@ const STATUS_COLOR: Record<LeadStatus, ChipProps["color"]> = {
   perdido: "error",
 };
 
-const CHANNEL_LABEL: Record<LeadChannel, string> = { whatsapp: "WhatsApp", telegram: "Telegram", web: "Site" };
+const CHANNEL_LABEL: Record<LeadChannel, string> = CONTACT_CHANNEL_LABEL;
 
 const ORDER_STATUS_LABEL: Record<string, string> = {
   paid: "Pago",
@@ -263,7 +263,7 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
               {hasFilters
                 ? "Tente remover algum filtro."
-                : "Cada pessoa que conversar com você no WhatsApp, no Telegram ou no chat do site aparece aqui."}
+                : "Cada pessoa que conversar com você no WhatsApp, no Instagram, no Messenger, por e-mail, no Telegram ou no chat do site aparece aqui."}
             </Typography>
           </Box>
         ) : (

@@ -146,7 +146,7 @@ export function buildInboxyMcpServer(db: SupabaseClient, ctx: ApiKeyContext): Mc
     {
       title: "Enviar mensagem ao cliente",
       description:
-        "Sends a message to the customer in the conversation's channel (WhatsApp, Telegram or website chat), as the " +
+        "Sends a message to the customer in the conversation's channel (WhatsApp, Instagram, Messenger, e-mail, Telegram or website chat), as the " +
         "team. The conversation leaves the AI and goes to a human. Confirm the text with the user before sending. " +
         "WhatsApp only accepts free text within 24h of the customer's last message.",
       inputSchema: { conversation_id: z.string().uuid(), text: z.string().min(1).max(4000) },

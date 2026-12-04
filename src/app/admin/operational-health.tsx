@@ -20,7 +20,8 @@ import type { OperationalHealth } from "@/application/services/operational-healt
 import { resolveWebhookFailureAction } from "./actions";
 
 const SOURCE_LABEL: Record<string, string> = {
-  channel: "Mensagem recebida (WhatsApp/Telegram)",
+  channel: "Mensagem recebida (WhatsApp, Telegram, Instagram, Messenger)",
+  gmail: "E-mail recebido (Gmail)",
   web_chat: "Mensagem recebida (chat do site)",
   process_message: "Resposta da IA",
   payments: "Pagamento pelo chat",
@@ -31,7 +32,14 @@ const SOURCE_LABEL: Record<string, string> = {
   stripe_connect: "Stripe Connect",
 };
 
-const CHANNEL_LABEL: Record<string, string> = { whatsapp_cloud: "WhatsApp", telegram: "Telegram", web: "Chat do site" };
+const CHANNEL_LABEL: Record<string, string> = {
+  whatsapp_cloud: "WhatsApp",
+  telegram: "Telegram",
+  web: "Chat do site",
+  instagram: "Instagram",
+  messenger: "Messenger",
+  email: "E-mail",
+};
 
 function when(iso: string) {
   return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });

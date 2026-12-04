@@ -19,10 +19,10 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { LeadChannel, LeadRow } from "@/application/services/leads";
 import { MAX_STAGES, stageOfLead, type LeadStage } from "@/lib/lead-stages";
-import { LEAD_STATUS_LABEL } from "@/lib/leads";
+import { CONTACT_CHANNEL_LABEL, LEAD_STATUS_LABEL } from "@/lib/leads";
 import { moveLeadAction, saveLeadStagesAction } from "./actions";
 
-const CHANNEL_LABEL: Record<LeadChannel, string> = { whatsapp: "WhatsApp", telegram: "Telegram", web: "Site" };
+const CHANNEL_LABEL: Record<LeadChannel, string> = CONTACT_CHANNEL_LABEL;
 
 function brl(cents: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(cents / 100);

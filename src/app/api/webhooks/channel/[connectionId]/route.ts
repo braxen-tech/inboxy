@@ -4,10 +4,13 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { createMessagingChannel } from "@/infrastructure/adapters/messaging-channel-factory";
 import { AesSecretStore } from "@/infrastructure/crypto/aes-secret-store";
 import {
+  expectedAccountId,
   getChannelConnection,
   inboundWebhookSecret,
+  isMetaChannel,
   nativeIngestParams,
 } from "@/application/services/channel-connections";
+import { fetchMessagingProfileName } from "@/infrastructure/adapters/meta-messaging/client";
 import { ingestInboundMessage } from "@/application/services/inbound-message";
 import { recordWebhookFailure } from "@/application/services/webhook-events";
 import { logger } from "@/lib/logger";
@@ -25,7 +28,7 @@ function safeEqual(a: string, b: string): boolean {
   return a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 }
 
-/** Meta webhook verification handshake (WhatsApp Cloud API). */
+/** Meta webhook verification handshake (WhatsApp Cloud API, Instagram, Messenger). */
 export async function GET(request: Request, { params }: Ctx) {
   const { connectionId } = await params;
   if (!UUID_RE.test(connectionId)) return new NextResponse("Not found", { status: 404 });
@@ -36,7 +39,7 @@ export async function GET(request: Request, { params }: Ctx) {
   const challenge = url.searchParams.get("hub.challenge") ?? "";
 
   const conn = await getChannelConnection(getAdminClient(), connectionId);
-  if (!conn || conn.channel !== "whatsapp_cloud" || mode !== "subscribe" || !safeEqual(token, conn.webhook_secret)) {
+  if (!conn || !isMetaChannel(conn.channel) || mode !== "subscribe" || !safeEqual(token, conn.webhook_secret)) {
     return new NextResponse("Forbidden", { status: 403 });
   }
   return new NextResponse(challenge, { status: 200, headers: { "Content-Type": "text/plain" } });
@@ -87,10 +90,23 @@ export async function POST(request: Request, { params }: Ctx) {
   }
 
   try {
+    const accountId = expectedAccountId(conn);
     for (const msg of parsed.value) {
-      if (conn.channel === "whatsapp_cloud" && msg.accountId !== conn.config.phone_number_id) {
-        logWebhookIgnored(WEBHOOK, "phone_number_mismatch", ctx);
+      if (accountId && msg.accountId !== accountId) {
+        logWebhookIgnored(WEBHOOK, "account_mismatch", ctx);
         continue;
+      }
+      // Instagram and Messenger webhooks carry only ids: look the name up once, best effort.
+      if ((conn.channel === "instagram" || conn.channel === "messenger") && !msg.senderName) {
+        try {
+          msg.senderName = await fetchMessagingProfileName(
+            conn.channel,
+            msg.externalConversationId,
+            secretStore.decrypt(conn.config.access_token_enc),
+          );
+        } catch {
+          // The name is cosmetic; the message is stored either way.
+        }
       }
       await ingestInboundMessage(db, {
         orgId: conn.organization_id,

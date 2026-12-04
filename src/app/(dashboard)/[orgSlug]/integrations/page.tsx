@@ -15,7 +15,12 @@ import { WebChatForm } from "./web-chat-form";
 import { AiKeyForm } from "./ai-key-form";
 import { AI_PROVIDER_LABEL, isAiProvider, mergeModelOptions, type AiProvider, type LiveModel } from "@/lib/ai-models";
 import { getAppUrl } from "@/lib/app-url";
-import { TelegramConnectForm, WhatsAppConnectForm } from "./channel-connect-forms";
+import {
+  GmailConnectForm,
+  MetaMessagingConnectForm,
+  TelegramConnectForm,
+  WhatsAppConnectForm,
+} from "./channel-connect-forms";
 import { requireOrgAdmin } from "@/lib/authz-server";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { buildChannelWebhookUrl } from "@/application/use-cases/connect-channel";
@@ -28,7 +33,7 @@ import { PlugZap } from "lucide-react";
 
 interface ConnectionRow {
   id: string;
-  channel: "whatsapp_cloud" | "telegram" | "web";
+  channel: "whatsapp_cloud" | "telegram" | "web" | "instagram" | "messenger" | "email";
   status: string;
   config: Record<string, string | null | undefined>;
   webhook_secret: string;
@@ -62,9 +67,37 @@ function TelegramIcon() {
   );
 }
 
+function InstagramIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="none">
+      <rect x="3" y="3" width="18" height="18" rx="5" stroke="#E1306C" strokeWidth="2" />
+      <circle cx="12" cy="12" r="4" stroke="#E1306C" strokeWidth="2" />
+      <circle cx="17.5" cy="6.5" r="1.2" fill="#E1306C" />
+    </svg>
+  );
+}
+
+function MessengerIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="none">
+      <path d="M12 3C7 3 3 6.7 3 11.3c0 2.6 1.3 4.9 3.3 6.4V21l3-1.7c.9.3 1.8.4 2.7.4 5 0 9-3.7 9-8.4S17 3 12 3z" stroke="#0084FF" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M7.5 13.5l3-3.2 2 2 3.5-2.3-3 3.2-2-2-3.5 2.3z" fill="#0084FF" />
+    </svg>
+  );
+}
+
+function EmailIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="none">
+      <rect x="3" y="5" width="18" height="14" rx="2" stroke="#EA4335" strokeWidth="2" />
+      <path d="M3.5 6.5L12 13l8.5-6.5" stroke="#EA4335" strokeWidth="2" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 interface Props {
   params: Promise<{ orgSlug: string }>;
-  searchParams: Promise<{ google?: string | string[] }>;
+  searchParams: Promise<{ google?: string | string[]; gmail?: string | string[] }>;
 }
 
 function CalendarIcon() {
@@ -118,7 +151,7 @@ function PaymentsIcon() {
 
 export default async function IntegrationsPage({ params, searchParams }: Props) {
   const { orgSlug } = await params;
-  const { google } = await searchParams;
+  const { google, gmail } = await searchParams;
   const auth = await requireOrgAdmin(orgSlug);
   if (!auth.ok) notFound();
   const [org, t] = await Promise.all([
@@ -134,6 +167,12 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
   const tg = connections.find((c) => c.channel === "telegram");
   const isWaActive = wa?.status === "active";
   const isTgActive = tg?.status === "active";
+  const ig = connections.find((c) => c.channel === "instagram");
+  const fb = connections.find((c) => c.channel === "messenger");
+  const mail = connections.find((c) => c.channel === "email");
+  const isIgActive = ig?.status === "active";
+  const isFbActive = fb?.status === "active";
+  const isMailActive = mail?.status === "active";
   const web = connections.find((c) => c.channel === "web");
   const isWebActive = web?.status === "active";
   const webCfg = (web?.config ?? {}) as Record<string, unknown>;
@@ -212,6 +251,56 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
             isConnected={isTgActive}
             botUsername={tg?.config.bot_username ?? null}
             lastError={tg?.last_error ?? null}
+          />
+        </IntegrationCard>
+
+        <IntegrationCard
+          name="Instagram Direct"
+          description="A IA responde as mensagens diretas do seu Instagram profissional"
+          summary={isIgActive ? (ig?.config.username ? `@${ig.config.username}` : "Conectado") : t("pending")}
+          icon={<InstagramIcon />}
+          status={isIgActive ? "active" : "pending"}
+        >
+          <MetaMessagingConnectForm
+            orgSlug={orgSlug}
+            channel="instagram"
+            isConnected={isIgActive}
+            accountName={ig?.config.username ? `@${ig.config.username}` : null}
+            webhookUrl={ig && ig.status !== "disconnected" ? buildChannelWebhookUrl(ig.id) : null}
+            verifyToken={ig && ig.status !== "disconnected" ? ig.webhook_secret : null}
+          />
+        </IntegrationCard>
+
+        <IntegrationCard
+          name="Messenger"
+          description="A IA responde as mensagens da sua Página do Facebook"
+          summary={isFbActive ? (fb?.config.page_name ?? "Conectado") : t("pending")}
+          icon={<MessengerIcon />}
+          status={isFbActive ? "active" : "pending"}
+        >
+          <MetaMessagingConnectForm
+            orgSlug={orgSlug}
+            channel="messenger"
+            isConnected={isFbActive}
+            accountName={fb?.config.page_name ?? null}
+            webhookUrl={fb && fb.status !== "disconnected" ? buildChannelWebhookUrl(fb.id) : null}
+            verifyToken={fb && fb.status !== "disconnected" ? fb.webhook_secret : null}
+          />
+        </IntegrationCard>
+
+        <IntegrationCard
+          name="E-mail (Gmail)"
+          description="A IA responde os e-mails da sua caixa do Gmail, do seu próprio endereço"
+          summary={isMailActive ? (mail?.config.email_address ?? "Conectado") : mail?.status === "error" ? "Reconectar" : t("pending")}
+          icon={<EmailIcon />}
+          status={isMailActive ? "active" : "pending"}
+        >
+          <GmailConnectForm
+            orgSlug={orgSlug}
+            isConnected={isMailActive}
+            emailAddress={mail?.config.email_address ?? null}
+            lastError={mail?.status === "error" ? (mail.last_error ?? "A conexão com o Gmail parou. Conecte de novo.") : null}
+            result={typeof gmail === "string" ? gmail : null}
           />
         </IntegrationCard>
 

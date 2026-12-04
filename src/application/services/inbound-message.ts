@@ -33,6 +33,8 @@ export interface IngestInput {
   /** Value stored in contacts.phone (the contact's identity per org). */
   contactIdentifier: string;
   contactMetadata?: Record<string, unknown>;
+  /** E-mail channel: the sender's address, saved on the contact. */
+  contactEmail?: string;
   options?: IngestOptions;
 }
 
@@ -85,6 +87,7 @@ export async function ingestInboundMessage(
         phone: input.contactIdentifier,
         profile_name: msg.senderName,
         name: msg.senderName,
+        ...(input.contactEmail ? { email: input.contactEmail } : {}),
       },
       { onConflict: "organization_id,phone" },
     )

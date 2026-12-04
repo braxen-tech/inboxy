@@ -5,6 +5,8 @@ import { z } from "zod/v4";
 import { getAdminClient, getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
 import { AesSecretStore, isValidEncryptionKeyHex } from "@/infrastructure/crypto/aes-secret-store";
 import {
+  connectInstagram,
+  connectMessenger,
   connectTelegram,
   connectWhatsAppCloud,
   disconnectChannel,
@@ -88,9 +90,39 @@ export async function connectTelegramAction(raw: z.infer<typeof telegramSchema>)
   return { success: true as const, ...result.value };
 }
 
-export async function disconnectChannelAction(orgSlug: string, channel: "whatsapp_cloud" | "telegram") {
+const metaMessagingSchema = z.object({
+  orgSlug: z.string().min(1),
+  channel: z.enum(["instagram", "messenger"]),
+  accessToken: z.string().trim().min(20, "Cole o token de acesso completo.").max(4000),
+  appSecret: z.string().trim().min(16, "Cole a chave secreta do app completa.").max(256),
+});
+
+export async function connectMetaMessagingAction(raw: z.infer<typeof metaMessagingSchema>) {
   scheduleTelemetryFlush();
-  if (channel !== "whatsapp_cloud" && channel !== "telegram") return { error: "Canal inválido." };
+  const parsed = metaMessagingSchema.safeParse(raw);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+
+  const auth = await authorize(parsed.data.orgSlug, { connecting: true });
+  if ("error" in auth) return auth;
+
+  const connect = parsed.data.channel === "instagram" ? connectInstagram : connectMessenger;
+  const result = await connect(getAdminClient(), auth.secretStore, {
+    orgId: auth.orgId,
+    accessToken: parsed.data.accessToken,
+    appSecret: parsed.data.appSecret,
+  });
+  if (!result.ok) return { error: result.error.message };
+
+  revalidatePath(`/${parsed.data.orgSlug}/integrations`);
+  return { success: true as const, ...result.value };
+}
+
+const DISCONNECTABLE = ["whatsapp_cloud", "telegram", "instagram", "messenger", "email"] as const;
+export type DisconnectableChannel = (typeof DISCONNECTABLE)[number];
+
+export async function disconnectChannelAction(orgSlug: string, channel: DisconnectableChannel) {
+  scheduleTelemetryFlush();
+  if (!(DISCONNECTABLE as readonly string[]).includes(channel)) return { error: "Canal inválido." };
 
   const auth = await authorize(orgSlug);
   if ("error" in auth) return auth;

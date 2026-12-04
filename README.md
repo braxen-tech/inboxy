@@ -1,7 +1,7 @@
 # Inboxy
 
 Atendimento com IA para pequenos negócios brasileiros (pet shop, clínica, salão, consultório).
-Um agente de IA responde no WhatsApp, no Telegram e no chat do site, tira dúvidas pela base de conhecimento,
+Um agente de IA responde no WhatsApp, no Instagram Direct, no Messenger, por e-mail (Gmail), no Telegram e no chat do site, tira dúvidas pela base de conhecimento,
 agenda, cobra por Pix, boleto ou cartão e passa para um humano quando precisa. Tudo cai num Inbox único,
 e cada pessoa que conversou vira um lead organizado pela IA.
 
@@ -16,9 +16,12 @@ Produção: https://inboxy.braxentech.com · Operação do dia a dia: [`docs/run
 |---|---|---|
 | **WhatsApp (Cloud API da Meta)** | Webhook em `/api/webhooks/channel/...`; credenciais por empresa em `channel_connections`, criptografadas. | É onde o cliente brasileiro está. Usamos a API oficial (não Evolution/Baileys) para não ter número banido. |
 | **Telegram** | Bot por empresa; mesmo pipeline. | Canal grátis e sem janela de 24h. Bom para testar e para nichos. |
+| **Instagram Direct** | A empresa cola o token do Instagram e a chave secreta do próprio app da Meta (API do Instagram com login do Instagram). Mesmo webhook do WhatsApp, assinado com o app secret. O token dura 60 dias e o cron diário renova toda semana. | Muito negócio pequeno (salão, estética, loja) recebe mais Direct do que WhatsApp. Contato `ig:<IGSID>`. Janela de 24h. |
+| **Messenger** | Token da Página do Facebook + chave secreta do app; mesmo webhook. | Quem ainda atende pela Página do Facebook. Contato `fb:<PSID>`. Janela de 24h. |
+| **E-mail (Gmail)** | Botão "Conectar Gmail" (OAuth, escopos `gmail.readonly` e `gmail.send`). O Gmail avisa e-mails novos da caixa de entrada por Pub/Sub em `/api/webhooks/gmail`; a resposta sai do endereço da empresa, na mesma conversa. Newsletters, promoções, notificações e "não responda" são ignorados. | Orçamentos e pedidos chegam por e-mail. Contato `email:<endereço>`. |
 | **Chat no site** | A empresa cola `<script src=".../widget.js" data-key="pk_...">`. O widget roda num iframe e conversa com `/api/widget/*` por polling. | Captura o visitante que não chamaria no WhatsApp. O visitante vira contato `web:<sessão>`. |
 
-Os três seguem a mesma porta, `MessagingChannel`. Um canal novo é só um adaptador, e a IA, o Inbox e a cobrança ficam iguais.
+Todos seguem a mesma porta, `MessagingChannel`. Um canal novo é só um adaptador, e a IA, o Inbox e a cobrança ficam iguais.
 
 ### 2. Agente de IA
 - **Instruções e tom** definidos pela empresa (Agente de IA → Instruções).
@@ -210,6 +213,8 @@ WhatsApp / Telegram / Site ──► webhook / API pública ──► grava mens
 | **Vercel AI Gateway** | Modelo da IA da plataforma (Claude, com troca automática para outro provedor) e embeddings da base de conhecimento. Autentica sozinho na Vercel (OIDC) | Upload de documentos trava em *processing* e o `lookup_knowledge` não acha nada. O texto livre continua funcionando. |
 | **Meta (WhatsApp Cloud API)** | Receber e enviar WhatsApp | Canal WhatsApp para. App Meta e webhook verificados ([ADR-005](docs/adr/005-meta-developer-app-setup.md)). |
 | **Telegram Bot API** | Canal Telegram | Canal Telegram para. |
+| **Meta (Instagram / Messenger)** | Direct e Messenger, com o app da Meta de cada empresa | Só o canal daquela empresa para. Token expirado ou revogado: reconectar no card. |
+| **Gmail API + Pub/Sub** | Canal de e-mail | Sem `GMAIL_PUBSUB_TOPIC` o card mostra "não disponível". Se o Pub/Sub cair, os e-mails não chegam até voltar (o histórico do Gmail é lido do último ponto). |
 | **Google Agenda** | Agenda da empresa | A IA não agenda e passa para um humano. Se o Google recusar o acesso, o card pede para reconectar. |
 | **Asaas / Mercado Pago / Stripe** | Cobrança pelo chat, com a chave de cada empresa | Nada a configurar na plataforma: o modo (teste ou produção) vem da chave. |
 | **Stripe** | Assinatura do Inboxy (planos) e loja do módulo Criador | Sem checkout de plano novo. |
@@ -238,7 +243,8 @@ Por funcionalidade:
 | `ASAAS_API_KEY`, `ASAAS_API_BASE_URL` | Só a assinatura do Inboxy via Asaas (a cobrança pelo chat usa a chave de cada empresa) |
 | `ASAAS_BILLING_WEBHOOK_SECRET` | Webhook de cobrança da assinatura via Asaas |
 | `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_*` (opcional: o preço é achado pela lookup key), `STRIPE_PLATFORM_FEE_PERCENT` | Planos do Inboxy e loja do Criador |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Cliente OAuth do Google Cloud (o mesmo do login com Google) para conectar o Google Agenda |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Cliente OAuth do Google Cloud (o mesmo do login com Google) para conectar o Google Agenda e o Gmail |
+| `GMAIL_PUBSUB_TOPIC`, `GMAIL_PUSH_TOKEN` | Canal de e-mail: tópico do Pub/Sub (`projects/<projeto>/topics/<nome>`) e o segredo que vai na URL da assinatura push |
 | `INBOXY_PILOT_MODE` | Piloto gratuito |
 | `PUBLIC_SIGNUP_ENABLED` | Cadastro aberto no `/login`. Desligado: empresa só entra por convite. |
 | `CREATOR_MARKETING_ENABLED` | Página pública `/creators` |

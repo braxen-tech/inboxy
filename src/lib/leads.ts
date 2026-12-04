@@ -96,8 +96,29 @@ export function parseLeadClassification(raw: unknown): LeadClassification | null
 }
 
 /** Channel from the contact identifier, for contacts whose conversation channel is unknown. */
-export function channelFromIdentifier(phone: string | null): "whatsapp" | "telegram" | "web" {
-  if (phone?.startsWith("tg:")) return "telegram";
-  if (phone?.startsWith("web:")) return "web";
+export type ContactChannel = "whatsapp" | "telegram" | "web" | "instagram" | "messenger" | "email";
+
+/** Contact identifier prefixes (contacts.phone) for every channel but WhatsApp, which stores the phone number. */
+export const CHANNEL_ID_PREFIX: Record<Exclude<ContactChannel, "whatsapp">, string> = {
+  telegram: "tg:",
+  web: "web:",
+  instagram: "ig:",
+  messenger: "fb:",
+  email: "email:",
+};
+
+export const CONTACT_CHANNEL_LABEL: Record<ContactChannel, string> = {
+  whatsapp: "WhatsApp",
+  telegram: "Telegram",
+  web: "Site",
+  instagram: "Instagram",
+  messenger: "Messenger",
+  email: "E-mail",
+};
+
+export function channelFromIdentifier(phone: string | null): ContactChannel {
+  for (const [channel, prefix] of Object.entries(CHANNEL_ID_PREFIX)) {
+    if (phone?.startsWith(prefix)) return channel as ContactChannel;
+  }
   return "whatsapp";
 }

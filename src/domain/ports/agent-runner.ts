@@ -24,6 +24,10 @@ export interface AgentRunParams {
   paymentRules?: string | null;
   /** Ask for the lead's details at the start of the chat (company setting). */
   leadCapture?: import("@/lib/lead-capture").LeadCaptureConfig | null;
+  /** Conversation channel (e.g. "email"): adjusts the writing style. */
+  channel?: string | null;
+  /** Business name, used to sign e-mails. */
+  businessName?: string | null;
 }
 
 export interface AgentOutput {

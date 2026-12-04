@@ -99,14 +99,28 @@ Três níveis:
 - **Módulos por empresa** (`organizations.modules`): `atendimento` (Inbox, Agente de IA, Base de conhecimento, WhatsApp/Telegram/chat do site, Google Agenda, cobrança pelo chat, Leads) e `criador` (loja, produtos, cursos, mentorias, e-mails, financeiro). Definidos no convite (Empresa / Influencer / Completo) e editáveis no `/admin`.
 - **Suspender** uma empresa bloqueia o dashboard e a IA para de responder. **Remover** é suave (`deleted_at`) e pode ser restaurado.
 
-### Canais (WhatsApp Cloud API e Telegram)
+### Canais (WhatsApp, Instagram, Messenger, e-mail e Telegram)
 
 Integrações → card do canal:
 
 - **WhatsApp:** `phone_number_id`, access token (permanente, de usuário de sistema) e app secret do app da Meta. Depois cole na Meta a **URL do webhook** e o **verify token** mostrados no card e assine o campo `messages`.
+- **Instagram Direct:** conta profissional + app da Meta da empresa com o produto Instagram (API com login do Instagram). A empresa cola o token gerado em *Configuração da API* e o app secret; o Inboxy lê o ID da conta, inscreve o app (`subscribed_apps`) e mostra URL + verify token para o webhook (campo `messages`). Token de 60 dias: o cron diário renova quando tem 7+ dias.
+  - Pendente de teste com conta real: confirmar que um app só com *Standard Access* recebe Direct de qualquer pessoa (não só de quem tem papel no app). Se não receber, o app da empresa precisa de *Advanced Access* (revisão da Meta) para `instagram_business_manage_messages`.
+- **Messenger:** token da Página (permissões `pages_messaging` e `pages_manage_metadata`) e app secret. Mesmo webhook e mesma regra de 24h.
+- **E-mail (Gmail):** botão **Conectar Gmail** (OAuth). A IA só responde e-mails novos da caixa de entrada; ignora enviados, spam, as abas Promoções/Social/Atualizações/Fóruns, listas (`List-Unsubscribe`), respostas automáticas e remetentes "no-reply". A resposta vai na mesma conversa (`In-Reply-To`), do endereço da empresa.
 - **Telegram:** token do @BotFather — o webhook é configurado automaticamente.
 
-Cada conexão tem URL própria: `POST /api/webhooks/channel/<connectionId>`.
+Cada conexão Meta/Telegram tem URL própria: `POST /api/webhooks/channel/<connectionId>`. O Gmail usa uma URL só para todas as empresas: `POST /api/webhooks/gmail?token=<GMAIL_PUSH_TOKEN>`.
+
+**Configuração do Gmail na plataforma (uma vez, no projeto do Google Cloud do login):**
+1. *Biblioteca*: ative a **Gmail API** e a **Cloud Pub/Sub API**.
+2. *Pub/Sub → Tópicos*: crie o tópico (ex.: `inboxy-gmail`). Em *Permissões*, dê **Publicador do Pub/Sub** para `gmail-api-push@system.gserviceaccount.com`.
+3. Crie uma **assinatura push** desse tópico com endpoint `https://inboxy.braxentech.com/api/webhooks/gmail?token=<GMAIL_PUSH_TOKEN>` (gere um segredo longo e aleatório).
+4. *Google Auth Platform → Acesso a dados*: adicione `gmail.readonly` e `gmail.send`. *Clientes*: adicione o redirecionamento `https://inboxy.braxentech.com/api/integrations/gmail/callback`.
+5. Vercel: `GMAIL_PUBSUB_TOPIC=projects/<projeto>/topics/inboxy-gmail` e `GMAIL_PUSH_TOKEN`.
+6. `gmail.readonly` é escopo **restrito**: sem verificação do Google funciona com aviso de "app não verificado" até 100 usuários. Para passar disso, o Google exige verificação + avaliação de segurança (CASA).
+
+O `watch` do Gmail dura 7 dias: o cron diário renova quando faltam menos de 3. Se a empresa remover o acesso na conta Google, o card fica em "Reconectar".
 
 ### Inbox e handoff IA ↔ humano
 
@@ -122,7 +136,7 @@ Cada conexão tem URL própria: `POST /api/webhooks/channel/<connectionId>`.
 - **E-mail de handoff** (`src/application/services/handoff-notifications.ts`, via Resend): vai para o membro atribuído ou, sem atribuição, para toda a equipe; também quando o admin atribui a outra pessoa. Não repete se a conversa já estava aberta com a mesma pessoa. Sem `RESEND_API_KEY`/`RESEND_FROM_EMAIL` o envio é pulado com aviso no log.
 - Agente vê **Minhas** e **Não atribuídas** e clica em **Assumir**. Admin vê tudo e usa **Atribuir a**.
 - Responder pelo Inbox tira a conversa da IA (vira `open` e atribuída a quem respondeu). **Devolver para a IA** volta para `pending`. **Nota interna** nunca vai para o cliente nem para a IA.
-- **WhatsApp — janela de 24h:** depois de 24h sem mensagem do cliente, o envio é bloqueado (a Meta exige template).
+- **WhatsApp, Instagram e Messenger — janela de 24h:** depois de 24h sem mensagem do cliente, o envio é bloqueado (regra da Meta). E-mail não tem janela.
 - Se a IA falhar 3 vezes seguidas na mesma mensagem, ou devolver uma resposta vazia, a conversa vai para a fila humana com nota interna e o cliente recebe "um atendente vai continuar".
 - Se a IA respondeu mas o envio falhou (bot bloqueado, canal desconectado, janela de 24h), a conversa vai para a fila humana e a nota interna traz a resposta que não chegou, para alguém enviar.
 - Atualização da tela: polling a cada 5 s.

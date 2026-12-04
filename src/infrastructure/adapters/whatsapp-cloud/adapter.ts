@@ -21,7 +21,7 @@ const RATE_LIMIT_CODES = new Set([4, 80007, 130429, 131048, 131056]);
 
 type GraphError = { error?: { message?: string; code?: number } };
 
-function mapGraphError(status: number, body: unknown): SendError {
+export function mapGraphError(status: number, body: unknown): SendError {
   const err = (body as GraphError | null)?.error;
   const message = err?.message ?? `HTTP ${status}`;
   if (status === 401 || err?.code === 190) return { code: "UNAUTHORIZED", message, httpStatus: status };

@@ -1,3 +1,4 @@
+import { channelFromIdentifier } from "@/lib/leads";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { isAgentContextMessage } from "@/lib/agent-context-message";
@@ -274,13 +275,16 @@ export async function countUnassignedConversations(orgId: string): Promise<numbe
   return count ?? 0;
 }
 
-/** Contacts from Telegram/site carry a synthetic identifier ("tg:…", "web:…") instead of a phone. */
+/** Contacts from other channels carry a synthetic identifier ("tg:…", "ig:…", "email:…") instead of a phone. */
 function isRealPhone(v: string | null): v is string {
-  return !!v && !v.startsWith("tg:") && !v.startsWith("web:");
+  return !!v && channelFromIdentifier(v) === "whatsapp";
 }
 
 function identifierLabel(v: string | null): string {
   if (!v) return "Cliente";
   if (v.startsWith("web:")) return `Visitante do site · ${v.slice(4, 8)}`;
+  if (v.startsWith("email:")) return v.slice("email:".length);
+  if (v.startsWith("ig:")) return "Cliente do Instagram";
+  if (v.startsWith("fb:")) return "Cliente do Messenger";
   return v;
 }

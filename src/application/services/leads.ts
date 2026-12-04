@@ -1,3 +1,4 @@
+import { CHANNEL_ID_PREFIX } from "@/lib/leads";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   channelFromIdentifier,
@@ -130,7 +131,7 @@ export async function applyLeadClassification(db: SupabaseClient, contactId: str
 
 // --- Reads: the Leads page ---
 
-export type LeadChannel = "whatsapp" | "telegram" | "web";
+export type LeadChannel = import("@/lib/leads").ContactChannel;
 
 export interface LeadFilters {
   status?: LeadStatus;
@@ -171,7 +172,16 @@ const LEAD_COLUMNS: string =
 function toLeadRow(r: Record<string, unknown>): LeadRow {
   const phone = (r.phone as string | null) ?? null;
   const channel = channelFromIdentifier(phone);
-  const fallback = channel === "web" ? `Visitante do site · ${phone?.slice(4, 8) ?? ""}` : (phone ?? "Cliente");
+  const fallback =
+    channel === "web"
+      ? `Visitante do site · ${phone?.slice(4, 8) ?? ""}`
+      : channel === "email"
+        ? (phone?.slice("email:".length) ?? "Cliente")
+        : channel === "instagram"
+          ? "Cliente do Instagram"
+          : channel === "messenger"
+            ? "Cliente do Messenger"
+            : (phone ?? "Cliente");
   return {
     id: r.id as string,
     name: (r.name as string) || (r.profile_name as string) || fallback,
@@ -209,11 +219,10 @@ export async function listLeads(
 
   if (f.status) query = query.eq("lead_status", f.status);
   if (f.interest) query = query.contains("interests", [f.interest.toLowerCase()]);
-  if (f.channel === "telegram") query = query.like("phone", "tg:%");
-  else if (f.channel === "web") query = query.like("phone", "web:%");
-  else if (f.channel === "whatsapp") {
-    query = query.filter("phone", "not.like", "tg:%");
-    query = query.filter("phone", "not.like", "web:%");
+  if (f.channel === "whatsapp") {
+    for (const prefix of Object.values(CHANNEL_ID_PREFIX)) query = query.filter("phone", "not.like", `${prefix}%`);
+  } else if (f.channel) {
+    query = query.like("phone", `${CHANNEL_ID_PREFIX[f.channel]}%`);
   }
   if (f.inactiveDays && f.inactiveDays > 0) {
     query = query.lt("last_contact_at", new Date(Date.now() - f.inactiveDays * 86_400_000).toISOString());

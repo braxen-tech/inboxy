@@ -7,6 +7,7 @@ import { logger } from "@/lib/logger";
 import { logAgentToolCall } from "@/lib/operational-telemetry";
 import { buildHandoffSystemInstructions } from "@/lib/handoff";
 import { leadCaptureInstructions } from "@/lib/lead-capture";
+import { channelStyleInstructions } from "@/lib/channel-style";
 import { wrapAgentModelForPostHog } from "@/lib/agent-telemetry";
 import { supportsEffort } from "@/lib/agent-models";
 
@@ -34,7 +35,7 @@ const MAX_STEPS_WITH_TOOLS = 10;
 
 export class ClaudeAdapter implements AgentRunner {
   async run(params: AgentRunParams): Promise<Result<AgentOutput, AgentError>> {
-    const { systemPrompt, knowledgeBase, history, tools, toolContext, model, language, availableAgents, paymentRules, leadCapture, ai } =
+    const { systemPrompt, knowledgeBase, history, tools, toolContext, model, language, availableAgents, paymentRules, leadCapture, ai, channel, businessName } =
       params;
     const resolvedModel = effectiveModelId(model, ai);
 
@@ -143,6 +144,8 @@ export class ClaudeAdapter implements AgentRunner {
         systemParts.push(paymentRules.trim());
       }
     }
+
+    systemParts.push(...channelStyleInstructions(channel, businessName));
 
     if (leadCapture && tools.some((t) => t.name === "register_lead")) {
       systemParts.push(...leadCaptureInstructions(leadCapture));

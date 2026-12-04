@@ -3,7 +3,7 @@ import { isLeadStatus } from "@/lib/leads";
 
 export type LeadSearchParams = Record<string, string | string[] | undefined>;
 
-const CHANNELS: LeadChannel[] = ["whatsapp", "telegram", "web"];
+const CHANNELS: LeadChannel[] = ["whatsapp", "instagram", "messenger", "email", "telegram", "web"];
 export const INACTIVE_DAY_OPTIONS = [7, 15, 30, 60, 90] as const;
 
 function one(v: string | string[] | undefined): string | undefined {

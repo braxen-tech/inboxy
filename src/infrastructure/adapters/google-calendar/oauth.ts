@@ -18,19 +18,20 @@ export interface GoogleOAuthConfig {
   redirectUri: string;
 }
 
-export function getGoogleOAuthConfig(): GoogleOAuthConfig | null {
+/** `redirectPath` must be listed in the OAuth client's authorized redirect URIs (Google Cloud console). */
+export function getGoogleOAuthConfig(redirectPath = "/api/integrations/google-calendar/callback"): GoogleOAuthConfig | null {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) return null;
-  return { clientId, clientSecret, redirectUri: `${getAppUrl().replace(/\/+$/, "")}/api/integrations/google-calendar/callback` };
+  return { clientId, clientSecret, redirectUri: `${getAppUrl().replace(/\/+$/, "")}${redirectPath}` };
 }
 
-export function buildGoogleAuthUrl(config: GoogleOAuthConfig, state: string): string {
+export function buildGoogleAuthUrl(config: GoogleOAuthConfig, state: string, scopes: string[] = [GOOGLE_CALENDAR_SCOPE]): string {
   const params = new URLSearchParams({
     client_id: config.clientId,
     redirect_uri: config.redirectUri,
     response_type: "code",
-    scope: `openid email ${GOOGLE_CALENDAR_SCOPE}`,
+    scope: ["openid", "email", ...scopes].join(" "),
     access_type: "offline",
     // Always ask again so Google returns a refresh token even if the user connected before.
     prompt: "consent",
@@ -105,6 +106,11 @@ export function emailFromIdToken(idToken: string | undefined): string | null {
   }
 }
 
+export function hasGoogleScopes(scope: string | undefined, required: string[]): boolean {
+  const granted = (scope ?? "").split(/\s+/);
+  return required.every((s) => granted.includes(s));
+}
+
 export function hasCalendarScope(scope: string | undefined): boolean {
-  return (scope ?? "").split(/\s+/).includes(GOOGLE_CALENDAR_SCOPE);
+  return hasGoogleScopes(scope, [GOOGLE_CALENDAR_SCOPE]);
 }

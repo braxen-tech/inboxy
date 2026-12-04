@@ -44,6 +44,9 @@ export interface PlanDefinition {
 /** Every plan has these; plans add on top. */
 const CORE: FeatureKey[] = [
   "whatsapp",
+  "instagram",
+  "messenger",
+  "email_channel",
   "telegram",
   "web_chat",
   "inbox",
@@ -62,12 +65,12 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     messageQuota: 500,
     maxMembers: 1,
     aiIncluded: true,
-    includes: ["whatsapp", "telegram", "web_chat", "inbox", "handoff", "calendar", "knowledge_base"],
+    includes: ["whatsapp", "instagram", "messenger", "email_channel", "telegram", "web_chat", "inbox", "handoff", "calendar", "knowledge_base"],
     tagline: "Para quem só precisa que a IA marque horários",
     highlights: [
       "500 respostas de IA por mês",
       "1 usuário",
-      "WhatsApp, Telegram e chat do site",
+      "WhatsApp, Instagram, Messenger, e-mail, Telegram e chat do site",
       "Agendamento no Google Agenda",
       "Base de conhecimento e Inbox",
     ],
@@ -83,7 +86,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     highlights: [
       "1.000 respostas de IA por mês",
       "2 usuários",
-      "WhatsApp, Telegram e chat do site",
+      "WhatsApp, Instagram, Messenger, e-mail, Telegram e chat do site",
       "Inbox com transferência para a sua equipe",
       "Google Agenda, base de conhecimento e follow-up",
       "Leads",
