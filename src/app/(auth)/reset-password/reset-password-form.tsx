@@ -1,5 +1,6 @@
 "use client";
 
+import { firstError, newPasswordSchema, PASSWORD_MIN_LENGTH } from "@/lib/form-schemas";
 import NextLink from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -43,8 +44,9 @@ export function ResetPasswordForm({ supabaseUrl, supabaseAnonKey }: ResetPasswor
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (password !== confirmPassword) {
-      setError("As senhas não coincidem.");
+    const invalid = firstError(newPasswordSchema.safeParse({ password, confirm: confirmPassword }));
+    if (invalid) {
+      setError(invalid);
       return;
     }
     setLoading(true);
@@ -84,7 +86,7 @@ export function ResetPasswordForm({ supabaseUrl, supabaseAnonKey }: ResetPasswor
             required
             autoComplete="new-password"
             size="small"
-            slotProps={{ htmlInput: { minLength: 6, "data-sensitive": true } }}
+            slotProps={{ htmlInput: { minLength: PASSWORD_MIN_LENGTH, "data-sensitive": true } }}
           />
           <TextField
             label={t("confirmPassword")}
@@ -95,7 +97,7 @@ export function ResetPasswordForm({ supabaseUrl, supabaseAnonKey }: ResetPasswor
             required
             autoComplete="new-password"
             size="small"
-            slotProps={{ htmlInput: { minLength: 6, "data-sensitive": true } }}
+            slotProps={{ htmlInput: { minLength: PASSWORD_MIN_LENGTH, "data-sensitive": true } }}
           />
           {error && <Alert severity="error">{error}</Alert>}
           <Button type="submit" variant="contained" color="secondary" fullWidth disabled={loading}>

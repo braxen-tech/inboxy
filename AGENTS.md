@@ -49,7 +49,10 @@ Decisões de arquitetura: [docs/adr/](docs/adr/).
 - **Autorização:** toda server action e rota do painel começa com `requireOrgMemberWithModule` ou
   `requireOrgAdminWithModule` (`src/lib/authz-server.ts`), passando o módulo (`atendimento` ou `criador`).
   Escritas usam o client admin (`getAdminClient`) depois dessa checagem, sempre filtrando por `organization_id`.
-- **Validação:** entradas de server actions com `zod/v4`.
+- **Validação:** entradas de server actions com `zod/v4`. Formulários validam na tela com o mesmo schema antes de
+  enviar (`src/lib/form-schemas.ts`, campos prontos em `src/lib/validation.ts`: telefone, CPF/CNPJ com dígito
+  verificador, CEP, R$, e-mail, cor). Telefone, CPF, CNPJ, CEP e dinheiro usam máscara: `MaskedTextField` (MUI) ou
+  `MaskedInput` (módulo Criador), com as regras em `src/lib/masks.ts`.
 - **Migrações:** arquivos novos em `supabase/migrations/` com o próximo número (`000NN_nome.sql`), aditivas e
   com RLS. Nunca edite uma migração já aplicada. Aplicar em produção só com o OK do responsável.
 - **Segredos:** nunca no código nem em commits. Credenciais das empresas (tokens de canal, chaves de API, Google Agenda,

@@ -1,8 +1,19 @@
 "use server";
 
+import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { StripePaymentAdapter } from "@/infrastructure/adapters/stripe";
 import { logger } from "@/lib/logger";
+
+const checkoutSchema = z.object({
+  orgSlug: z.string().trim().min(1).max(100),
+  itemId: z.uuid(),
+  discountPromoCodeId: z.string().trim().max(100).regex(/^promo_[A-Za-z0-9]+$/).optional(),
+});
+
+function invalidCheckout(orgSlug: string, itemId: string, discountPromoCodeId?: string) {
+  return !checkoutSchema.safeParse({ orgSlug, itemId, discountPromoCodeId: discountPromoCodeId || undefined }).success;
+}
 
 async function getActiveStripeOrg(orgSlug: string) {
   const db = getAdminClient();
@@ -30,6 +41,7 @@ const stripe = new StripePaymentAdapter();
 
 /** Creates a Stripe Checkout Session for a storefront product/service block. */
 export async function createDirectCheckout(orgSlug: string, blockId: string) {
+  if (invalidCheckout(orgSlug, blockId)) return { error: "Item inválido." };
   const result = await getActiveStripeOrg(orgSlug);
   if ("error" in result) return result;
   const { org } = result;
@@ -94,6 +106,7 @@ export async function createDirectCheckout(orgSlug: string, blockId: string) {
 
 /** Creates a Stripe Checkout Session for a digital product. */
 export async function createDigitalProductCheckout(orgSlug: string, productId: string, discountPromoCodeId?: string) {
+  if (invalidCheckout(orgSlug, productId, discountPromoCodeId)) return { error: "Produto inválido." };
   const result = await getActiveStripeOrg(orgSlug);
   if ("error" in result) return result;
   const { org } = result;
@@ -131,6 +144,7 @@ export async function createDigitalProductCheckout(orgSlug: string, productId: s
 
 /** Creates a Stripe Checkout Session for a course enrollment. */
 export async function createCourseCheckout(orgSlug: string, courseId: string, discountPromoCodeId?: string) {
+  if (invalidCheckout(orgSlug, courseId, discountPromoCodeId)) return { error: "Curso inválido." };
   const result = await getActiveStripeOrg(orgSlug);
   if ("error" in result) return result;
   const { org } = result;

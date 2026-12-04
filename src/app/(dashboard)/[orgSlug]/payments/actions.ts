@@ -12,6 +12,7 @@ import {
   listConversationOrders,
 } from "@/application/services/chat-payments";
 import { canActOnConversation } from "@/application/services/inbox";
+import { asaasFormSchema } from "@/lib/form-schemas";
 import { requireOrgAdminWithModule, requireOrgMemberWithModule } from "@/lib/authz-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
@@ -23,19 +24,7 @@ function secretStore() {
 
 // --- Conexão com o provedor (admin) ---
 
-const asaasSchema = z.object({
-  orgSlug: z.string().min(1),
-  name: z.string().trim().min(2, "Informe o nome ou razão social.").max(120),
-  email: z.email("E-mail inválido."),
-  cpfCnpj: z.string().transform((v) => v.replace(/\D/g, "")).pipe(z.string().regex(/^(\d{11}|\d{14})$/, "CPF ou CNPJ inválido.")),
-  companyType: z.enum(["MEI", "LIMITED", "INDIVIDUAL", "ASSOCIATION"]),
-  mobilePhone: z.string().transform((v) => v.replace(/\D/g, "")).pipe(z.string().min(10, "Celular inválido.").max(11)),
-  incomeValue: z.coerce.number().positive("Informe o faturamento mensal."),
-  address: z.string().trim().min(2, "Informe o endereço.").max(200),
-  addressNumber: z.string().trim().min(1, "Informe o número.").max(20),
-  province: z.string().trim().min(2, "Informe o bairro.").max(100),
-  postalCode: z.string().transform((v) => v.replace(/\D/g, "")).pipe(z.string().length(8, "CEP inválido.")),
-});
+const asaasSchema = asaasFormSchema.extend({ orgSlug: z.string().min(1) });
 
 export async function connectAsaasAction(raw: z.input<typeof asaasSchema>) {
   scheduleTelemetryFlush();

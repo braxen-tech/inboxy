@@ -1,5 +1,6 @@
 "use server";
 
+import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requireOrgAdminWithModule } from "@/lib/authz-server";
 import { getStripe } from "@/infrastructure/adapters/stripe/client";
@@ -14,26 +15,34 @@ async function requireStoreAdmin(orgSlug: string) {
   return data;
 }
 
-interface CreateDiscountInput {
-  code: string;
-  description?: string;
-  percentOff?: number;
-  amountOffBrl?: number;
-  maxUses?: number;
-  expiresAt?: string;
-}
+const createDiscountSchema = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z0-9_-]{3,30}$/, "Código: de 3 a 30 letras, números, - ou _ (sem espaço)."),
+    description: z.string().trim().max(200).optional(),
+    percentOff: z.number().int().min(1, "Percentual deve ser entre 1 e 100.").max(100, "Percentual deve ser entre 1 e 100.").optional(),
+    amountOffBrl: z.number().min(0.5, "O desconto mínimo é R$ 0,50.").max(999_999).optional(),
+    maxUses: z.number().int().min(1, "Limite de usos deve ser pelo menos 1.").max(1_000_000).optional(),
+    expiresAt: z
+      .string()
+      .optional()
+      .refine((v) => !v || new Date(v).getTime() > Date.now(), "A data de expiração precisa ser no futuro."),
+  })
+  .refine((v) => Boolean(v.percentOff) !== Boolean(v.amountOffBrl), "Informe percentual OU valor fixo de desconto.");
+
+type CreateDiscountInput = z.input<typeof createDiscountSchema>;
 
 export async function createDiscount(orgSlug: string, input: CreateDiscountInput) {
+  const parsed = createDiscountSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   const org = await requireStoreAdmin(orgSlug);
   if (!org) return { error: "Organização não encontrada." };
   if (!org.stripe_account_id) return { error: "Stripe não configurado para esta organização." };
 
-  const { code, description, percentOff, amountOffBrl, maxUses, expiresAt } = input;
-
-  if (!code?.trim()) return { error: "Código é obrigatório." };
-  if (!percentOff && !amountOffBrl) return { error: "Informe percentual ou valor de desconto." };
-  if (percentOff && amountOffBrl) return { error: "Use percentual OU valor fixo, não ambos." };
-  if (percentOff && (percentOff < 1 || percentOff > 100)) return { error: "Percentual deve ser entre 1 e 100." };
+  const { code, description, percentOff, amountOffBrl, maxUses, expiresAt } = parsed.data;
 
   const stripe = getStripe();
 
@@ -85,6 +94,7 @@ export async function createDiscount(orgSlug: string, input: CreateDiscountInput
 }
 
 export async function deactivateDiscount(orgSlug: string, discountId: string) {
+  if (!z.uuid().safeParse(discountId).success) return { error: "Desconto inválido." };
   const org = await requireStoreAdmin(orgSlug);
   if (!org) return { error: "Organização não encontrada." };
 
@@ -113,6 +123,7 @@ export async function deactivateDiscount(orgSlug: string, discountId: string) {
 }
 
 export async function reactivateDiscount(orgSlug: string, discountId: string) {
+  if (!z.uuid().safeParse(discountId).success) return { error: "Desconto inválido." };
   const org = await requireStoreAdmin(orgSlug);
   if (!org) return { error: "Organização não encontrada." };
 
@@ -148,6 +159,7 @@ export async function reactivateDiscount(orgSlug: string, discountId: string) {
 }
 
 export async function deleteDiscount(orgSlug: string, discountId: string) {
+  if (!z.uuid().safeParse(discountId).success) return { error: "Desconto inválido." };
   const org = await requireStoreAdmin(orgSlug);
   if (!org) return { error: "Organização não encontrada." };
 

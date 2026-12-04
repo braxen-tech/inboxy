@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod/v4";
+import { zBrl } from "@/lib/validation";
 import { randomUUID } from "node:crypto";
 import { getServerClientFromCookies, getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getOrgBySlug } from "@/lib/get-org";
@@ -14,7 +15,7 @@ const createMentoringSchema = z.object({
   orgSlug: z.string().min(1),
   title: z.string().min(1).max(200),
   description: z.string().max(2000).optional().default(""),
-  priceBrl: z.coerce.number().min(0).max(999999),
+  priceBrl: zBrl({ max: 999_999 }),
   bookingQuota: z.coerce.number().int().min(1).max(100).optional().default(1),
 });
 

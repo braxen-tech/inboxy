@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
+import { zBrl } from "@/lib/validation";
 import { randomUUID } from "node:crypto";
 import { getServerClientFromCookies, getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getOrgBySlug } from "@/lib/get-org";
@@ -13,7 +14,7 @@ const createProductSchema = z.object({
   orgSlug: z.string().min(1),
   title: z.string().min(1).max(200),
   description: z.string().max(2000).optional().default(""),
-  priceBrl: z.coerce.number().min(0).max(999999),
+  priceBrl: zBrl({ max: 999_999 }),
   paymentType: z.enum(["one_time", "recurring"]).default("one_time"),
   billingCycle: z.enum(["monthly", "yearly"]).optional(),
 });

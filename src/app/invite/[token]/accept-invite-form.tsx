@@ -1,5 +1,6 @@
 "use client";
 
+import { firstError, newPasswordSchema, PASSWORD_MIN_LENGTH } from "@/lib/form-schemas";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -123,8 +124,9 @@ export function AcceptInviteForm({
         spacing={2}
         onSubmit={(e) => {
           e.preventDefault();
-          if (password !== confirm) {
-            setError("As senhas não conferem.");
+          const invalid = firstError(newPasswordSchema.safeParse({ password, confirm }));
+          if (invalid) {
+            setError(invalid);
             return;
           }
           start(async () => {
@@ -150,7 +152,7 @@ export function AcceptInviteForm({
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           helperText="Mínimo de 8 caracteres"
-          slotProps={{ htmlInput: { minLength: 8, "data-sensitive": true } }}
+          slotProps={{ htmlInput: { minLength: PASSWORD_MIN_LENGTH, "data-sensitive": true } }}
         />
         <TextField
           label="Confirme a senha"
@@ -159,7 +161,7 @@ export function AcceptInviteForm({
           size="small"
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
-          slotProps={{ htmlInput: { minLength: 8, "data-sensitive": true } }}
+          slotProps={{ htmlInput: { minLength: PASSWORD_MIN_LENGTH, "data-sensitive": true } }}
         />
         {error && (
           <Alert

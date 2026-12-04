@@ -2,6 +2,8 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { MaskedTextField } from "@/components/mui/masked-text-field";
+import { formatBrlInput } from "@/lib/masks";
 import Alert from "@mui/material/Alert";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
@@ -92,7 +94,7 @@ function formFromItem(item: CatalogItem): FormState {
     name: item.name,
     description: item.description ?? "",
     imageUrl: item.imageUrl ?? "",
-    price: item.amountCents != null ? (item.amountCents / 100).toFixed(2).replace(".", ",") : "",
+    price: item.amountCents != null ? formatBrlInput(item.amountCents / 100) : "",
     kind: isRecurring ? "recurring" : "one_time",
     period: item.billing === "one_time" || item.billing === "custom" ? "monthly" : item.billing,
   };
@@ -171,14 +173,14 @@ function ProductDialog({
           </Stack>
 
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-            <TextField
+            <MaskedTextField
+              mask="brl"
               label="Preço"
               required
               fullWidth
-              inputMode="decimal"
               placeholder="129,90"
               value={form.price}
-              onChange={(e) => setForm({ ...form, price: e.target.value })}
+              onValueChange={(v) => setForm({ ...form, price: v })}
               slotProps={{ input: { startAdornment: <InputAdornment position="start">R$</InputAdornment> } }}
             />
             {form.kind === "recurring" && (

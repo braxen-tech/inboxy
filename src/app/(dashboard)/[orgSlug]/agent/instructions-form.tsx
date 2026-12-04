@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { formatBrlInput, maskBrl, parseBrl } from "@/lib/masks";
 import NextLink from "next/link";
 import posthog from "posthog-js";
 import Alert from "@mui/material/Alert";
@@ -96,11 +97,11 @@ let draftCounter = 0;
 const newKey = () => `new-${++draftCounter}`;
 
 function centsToInput(cents: number): string {
-  return (cents / 100).toFixed(2).replace(".", ",");
+  return formatBrlInput(cents / 100);
 }
 
 function inputToCents(value: string): number {
-  return Math.round(Number(value.replace(/\./g, "").replace(",", ".")) * 100);
+  return Math.round(parseBrl(value) * 100);
 }
 
 function toState(initial: Props["initial"]): FormState {
@@ -358,7 +359,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                       label="Preço"
                       placeholder="60,00"
                       value={s.price}
-                      onChange={(e) => updateService(s.key, { price: e.target.value.replace(/[^\d.,]/g, "") })}
+                      onChange={(e) => updateService(s.key, { price: maskBrl(e.target.value) })}
                       slotProps={{
                         input: { startAdornment: <InputAdornment position="start">R$</InputAdornment> },
                         htmlInput: { inputMode: "decimal" },

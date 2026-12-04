@@ -8,7 +8,10 @@ import Button from "@mui/material/Button";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
+import { MaskedTextField } from "@/components/mui/masked-text-field";
 import { BUSINESS_SEGMENTS } from "@/lib/business-segments";
+import { companyFormSchema } from "@/lib/form-schemas";
+import { fieldErrors } from "@/lib/validation";
 import { saveCompanyAction } from "./actions";
 
 export function CompanyForm({ orgSlug, defaultName }: { orgSlug: string; defaultName: string }) {
@@ -17,11 +20,15 @@ export function CompanyForm({ orgSlug, defaultName }: { orgSlug: string; default
   const [segment, setSegment] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, startTransition] = useTransition();
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    const check = companyFormSchema.safeParse({ name, segment, whatsapp });
+    if (!check.success) return setErrors(fieldErrors(check.error));
+    setErrors({});
     startTransition(async () => {
       const r = await saveCompanyAction({ orgSlug, name, segment, whatsapp });
       if ("error" in r && r.error) return setError(r.error);
@@ -33,23 +40,32 @@ export function CompanyForm({ orgSlug, defaultName }: { orgSlug: string; default
 
   return (
     <Stack component="form" spacing={2.5} onSubmit={submit}>
-      <TextField label="Nome da empresa" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
+      <TextField
+        label="Nome da empresa"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        required
+        autoFocus
+        error={!!errors.name}
+        helperText={errors.name}
+      />
       <TextField select label="Segmento" value={segment} onChange={(e) => setSegment(e.target.value)} required
-        helperText="Usamos para preparar um modelo de instruções para a IA.">
+        error={!!errors.segment}
+        helperText={errors.segment ?? "Usamos para preparar um modelo de instruções para a IA."}>
         {BUSINESS_SEGMENTS.map((s) => (
           <MenuItem key={s.id} value={s.id}>
             {s.label}
           </MenuItem>
         ))}
       </TextField>
-      <TextField
+      <MaskedTextField
+        mask="phone"
         label="WhatsApp para contato"
-        placeholder="(11) 91234-5678"
         value={whatsapp}
-        onChange={(e) => setWhatsapp(e.target.value)}
+        onValueChange={setWhatsapp}
         required
-        inputMode="tel"
-        helperText="Para a nossa equipe falar com você, se precisar. Não é o número que a IA vai usar."
+        error={!!errors.whatsapp}
+        helperText={errors.whatsapp ?? "Para a nossa equipe falar com você, se precisar. Não é o número que a IA vai usar."}
       />
       {error && <Alert severity="error">{error}</Alert>}
       <Button type="submit" variant="contained" size="large" disabled={pending}>

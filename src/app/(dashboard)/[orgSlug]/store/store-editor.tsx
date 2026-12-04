@@ -40,6 +40,8 @@ import { CSS } from "@dnd-kit/utilities";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MaskedInput } from "@/components/ui/masked-input";
+import { maskStoredValue, parseBrl } from "@/lib/masks";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -291,7 +293,7 @@ function SortableBlockCard({
                 <>
                   <div className="space-y-2">
                     <Label>Preço (R$)</Label>
-                    <Input type="number" step="0.01" min="0" value={editPriceBrl} onChange={(e) => onSetEditPriceBrl(e.target.value)} placeholder="97.00" />
+                    <MaskedInput mask="brl" value={editPriceBrl} onValueChange={onSetEditPriceBrl} placeholder="97,00" />
                     <p className="text-xs text-muted-foreground">
                       Com um preço aqui, o botão "Comprar" já gera o link de pagamento (Asaas) sozinho.
                     </p>
@@ -529,7 +531,7 @@ export function StoreEditor({
         ctaText: newCtaText || (addingBlockType === "booking" ? "Agendar" : "Comprar"),
         externalUrl: newExternalUrl,
         priceDisplay: newPriceDisplay,
-        priceBrl: newPriceBrl ? parseFloat(newPriceBrl) : undefined,
+        priceBrl: newPriceBrl ? parseBrl(newPriceBrl) : undefined,
         durationMinutes: newDuration ? parseInt(newDuration) : undefined,
         linkIcon: newLinkIcon,
         digitalProductId: newDigitalProductId || undefined,
@@ -592,7 +594,7 @@ export function StoreEditor({
     setEditCtaText(block.cta_text);
     setEditExternalUrl(block.external_url ?? "");
     setEditPriceDisplay(block.price_display ?? "");
-    setEditPriceBrl(block.price_brl?.toString() ?? "");
+    setEditPriceBrl(maskStoredValue("brl", block.price_brl));
     setEditDuration(block.duration_minutes?.toString() ?? "");
     setEditLinkIcon(block.link_icon ?? "");
     setEditDigitalProductId(block.digital_product_id ?? "");
@@ -614,7 +616,7 @@ export function StoreEditor({
         ctaText: editCtaText,
         externalUrl: editExternalUrl,
         priceDisplay: editPriceDisplay,
-        priceBrl: editPriceBrl ? parseFloat(editPriceBrl) : null,
+        priceBrl: editPriceBrl ? parseBrl(editPriceBrl) : null,
         durationMinutes: editDuration ? parseInt(editDuration) : null,
         linkIcon: editLinkIcon,
         digitalProductId: editDigitalProductId || null,
@@ -828,7 +830,7 @@ export function StoreEditor({
                       <>
                         <div className="space-y-2">
                           <Label>Preço (R$)</Label>
-                          <Input type="number" step="0.01" min="0" value={newPriceBrl} onChange={(e) => setNewPriceBrl(e.target.value)} placeholder="97.00" />
+                          <MaskedInput mask="brl" value={newPriceBrl} onValueChange={setNewPriceBrl} placeholder="97,00" />
                           <p className="text-xs text-muted-foreground">
                             Com um preço aqui, o botão "Comprar" já gera o link de pagamento (Asaas) sozinho.
                           </p>

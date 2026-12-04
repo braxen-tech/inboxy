@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MaskedInput } from "@/components/ui/masked-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createMentoring } from "../actions";
@@ -54,7 +55,7 @@ export function NewMentoringForm({ orgSlug }: Props) {
 
       <div className="space-y-2">
         <Label htmlFor="priceBrl">Preço (R$)</Label>
-        <Input id="priceBrl" name="priceBrl" type="number" min="0" step="0.01" required placeholder="297.00" />
+        <MaskedInput mask="brl" id="priceBrl" name="priceBrl" required placeholder="297,00" />
       </div>
 
       <div className="space-y-2">

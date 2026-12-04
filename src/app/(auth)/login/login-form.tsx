@@ -1,5 +1,6 @@
 "use client";
 
+import { firstError, PASSWORD_MIN_LENGTH, signupSchema } from "@/lib/form-schemas";
 import NextLink from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -70,6 +71,12 @@ export function LoginForm({ supabaseUrl, supabaseAnonKey, allowSignup = false, s
     setConfirmMsg(null);
 
     if (mode === "signup" && allowSignup) {
+      const invalid = firstError(signupSchema.safeParse({ email, password }));
+      if (invalid) {
+        setError(invalid);
+        setLoading(false);
+        return;
+      }
       const { error: signUpError } = await supabase.auth.signUp({
         email,
         password,
@@ -170,7 +177,7 @@ export function LoginForm({ supabaseUrl, supabaseAnonKey, allowSignup = false, s
                 fullWidth
                 autoComplete={isSignup ? "new-password" : "current-password"}
                 size="small"
-                slotProps={{ htmlInput: { minLength: 6, "data-sensitive": true } }}
+                slotProps={{ htmlInput: { minLength: mode === "signup" ? PASSWORD_MIN_LENGTH : undefined, "data-sensitive": true } }}
               />
               {!isSignup && (
                 <Link component={NextLink} href="/forgot-password" variant="caption" sx={{ display: "inline-block", mt: 0.75 }}>

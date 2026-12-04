@@ -1,22 +1,14 @@
 "use server";
 
 import { z } from "zod/v4";
+import { companyFormSchema } from "@/lib/form-schemas";
 import { getAdminClient, getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
 import { slugify, uniqueSlug } from "@/lib/ensure-user-organization";
-import { isBusinessSegment, segmentInstructions } from "@/lib/business-segments";
+import { segmentInstructions } from "@/lib/business-segments";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
-const companySchema = z.object({
-  orgSlug: z.string().min(1),
-  name: z.string().trim().min(2, "Informe o nome da empresa.").max(80),
-  segment: z.string().refine(isBusinessSegment, "Escolha o segmento."),
-  whatsapp: z
-    .string()
-    .trim()
-    .transform((v) => v.replace(/\D/g, ""))
-    .refine((v) => v.length >= 10 && v.length <= 13, "Informe o WhatsApp com DDD."),
-});
+const companySchema = companyFormSchema.extend({ orgSlug: z.string().min(1) });
 
 /** Signup step 2 ("Sua empresa"): real name and slug, segment (pre-fills the AI) and a contact WhatsApp. */
 export async function saveCompanyAction(input: { orgSlug: string; name: string; segment: string; whatsapp: string }) {

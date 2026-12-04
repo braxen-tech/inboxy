@@ -8,6 +8,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { firstError, signupSchema } from "@/lib/form-schemas";
 
 export default function PortalSignupPage() {
   const params = useParams<{ orgSlug: string }>();
@@ -26,6 +27,11 @@ export default function PortalSignupPage() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    const invalid = firstError(signupSchema.safeParse({ email, password }));
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
 
     const supabase = createBrowserClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,

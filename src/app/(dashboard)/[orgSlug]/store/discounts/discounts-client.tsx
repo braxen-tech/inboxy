@@ -5,6 +5,8 @@ import { Percent, Trash2, PowerOff, Power, Plus, Tag, Loader2 } from "lucide-rea
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { MaskedInput } from "@/components/ui/masked-input";
+import { parseBrl } from "@/lib/masks";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { createDiscount, deactivateDiscount, reactivateDiscount, deleteDiscount, listDiscounts } from "./actions";
@@ -63,8 +65,8 @@ export default function DiscountsClient({ orgSlug, initialDiscounts }: Props) {
       const res = await createDiscount(orgSlug, {
         code,
         description: description || undefined,
-        percentOff: discountType === "percent" ? Number(percentOff) : undefined,
-        amountOffBrl: discountType === "amount" ? Number(amountOff) : undefined,
+        percentOff: discountType === "percent" && percentOff ? Number(percentOff) : undefined,
+        amountOffBrl: discountType === "amount" && amountOff ? parseBrl(amountOff) : undefined,
         maxUses: maxUses ? Number(maxUses) : undefined,
         expiresAt: expiresAt || undefined,
       });
@@ -179,13 +181,11 @@ export default function DiscountsClient({ orgSlug, initialDiscounts }: Props) {
                 <Label>Valor de desconto (R$) *</Label>
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-muted-foreground">R$</span>
-                  <Input
-                    type="number"
-                    min={0.01}
-                    step={0.01}
+                  <MaskedInput
+                    mask="brl"
                     value={amountOff}
-                    onChange={(e) => setAmountOff(e.target.value)}
-                    placeholder="50.00"
+                    onValueChange={setAmountOff}
+                    placeholder="50,00"
                     className="w-32"
                   />
                 </div>

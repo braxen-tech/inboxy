@@ -8,21 +8,25 @@ import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import { MaskedTextField } from "@/components/mui/masked-text-field";
+import { asaasFormSchema } from "@/lib/form-schemas";
+import type { MaskKind } from "@/lib/masks";
+import { fieldErrors } from "@/lib/validation";
 import { connectAsaasAction, disconnectPaymentsAction } from "../payments/actions";
 
-const FIELDS = [
+const FIELDS: readonly (readonly [key: string, label: string, mask?: MaskKind, type?: string])[] = [
   ["name", "Nome ou razão social"],
-  ["email", "E-mail"],
-  ["cpfCnpj", "CPF ou CNPJ"],
-  ["mobilePhone", "Celular"],
-  ["incomeValue", "Faturamento mensal (R$)"],
-  ["postalCode", "CEP"],
+  ["email", "E-mail", undefined, "email"],
+  ["cpfCnpj", "CPF ou CNPJ", "cpfCnpj"],
+  ["mobilePhone", "Celular", "phone"],
+  ["incomeValue", "Faturamento mensal (R$)", "brl"],
+  ["postalCode", "CEP", "cep"],
   ["address", "Endereço"],
   ["addressNumber", "Número"],
   ["province", "Bairro"],
 ] as const;
 
-type FormState = Record<(typeof FIELDS)[number][0], string> & { companyType: string };
+type FormState = Record<string, string> & { companyType: string };
 
 /** Creates the business's Asaas subaccount (Pix, boleto, cartão) under Braxen's account. */
 export function AsaasPaymentsForm({
@@ -38,6 +42,7 @@ export function AsaasPaymentsForm({
     address: "", addressNumber: "", province: "", companyType: "MEI",
   });
   const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
 
   if (connection?.status === "active") {
@@ -75,13 +80,11 @@ export function AsaasPaymentsForm({
       onSubmit={(e) => {
         e.preventDefault();
         setError(null);
+        const check = asaasFormSchema.safeParse(form);
+        if (!check.success) return setErrors(fieldErrors(check.error));
+        setErrors({});
         start(async () => {
-          const r = await connectAsaasAction({
-            orgSlug,
-            ...form,
-            companyType: form.companyType as "MEI",
-            incomeValue: Number(form.incomeValue.replace(/\./g, "").replace(",", ".")),
-          });
+          const r = await connectAsaasAction({ orgSlug, ...check.data });
           if ("error" in r && r.error) return setError(r.error);
           router.refresh();
         });
@@ -103,16 +106,33 @@ export function AsaasPaymentsForm({
         <MenuItem value="INDIVIDUAL">Individual</MenuItem>
         <MenuItem value="ASSOCIATION">Associação</MenuItem>
       </TextField>
-      {FIELDS.map(([key, label]) => (
-        <TextField
-          key={key}
-          size="small"
-          label={label}
-          required
-          value={form[key]}
-          onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-        />
-      ))}
+      {FIELDS.map(([key, label, mask, type]) =>
+        mask ? (
+          <MaskedTextField
+            key={key}
+            mask={mask}
+            size="small"
+            label={label}
+            required
+            value={form[key]}
+            onValueChange={(v) => setForm({ ...form, [key]: v })}
+            error={!!errors[key]}
+            helperText={errors[key]}
+          />
+        ) : (
+          <TextField
+            key={key}
+            type={type}
+            size="small"
+            label={label}
+            required
+            value={form[key]}
+            onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+            error={!!errors[key]}
+            helperText={errors[key]}
+          />
+        ),
+      )}
       {error && <Alert severity="error">{error}</Alert>}
       <Button type="submit" variant="contained" disabled={pending}>
         {pending ? "Ativando…" : "Ativar pagamentos"}

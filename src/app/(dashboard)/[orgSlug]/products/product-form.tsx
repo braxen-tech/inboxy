@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MaskedInput } from "@/components/ui/masked-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createDigitalProduct } from "./actions";
@@ -62,7 +63,7 @@ export function ProductForm({ orgSlug, onSuccess }: Props) {
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="priceBrl">{t("price")}</Label>
-          <Input id="priceBrl" name="priceBrl" type="number" min="0" step="0.01" required placeholder="49.90" />
+          <MaskedInput mask="brl" id="priceBrl" name="priceBrl" required placeholder="49,90" />
         </div>
 
         <div className="space-y-2">
