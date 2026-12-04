@@ -19,6 +19,15 @@ Webhook `https://<domínio>/api/webhooks/stripe` com `customer.subscription.crea
 cliente (Stripe → Settings → Billing → Customer portal), libere troca entre esses preços, atualização de cartão e
 cancelamento.
 
+O `STRIPE_SECRET_KEY` precisa ser da **mesma conta e do mesmo modo** (teste ou produção) em que os preços foram
+criados. Se não for, o checkout mostra "Este plano ainda não está disponível" e o log registra `Stripe price not found`
+com a lookup key.
+
+**Onde a empresa gerencia:** menu Configurações → Assinatura (só o dono). A página mostra o plano, o status, o uso e
+o botão **Gerenciar assinatura**, que abre o portal do Stripe (faturas, cartão, troca de plano, cancelamento). Para
+quem já assina, "Mudar para este plano" abre o portal direto na confirmação da troca, com o valor proporcional
+(`flow_data: subscription_update_confirm`). Se o Stripe recusar esse fluxo, abre a página inicial do portal.
+
 ### O que acontece
 - Empresa nova nasce com `subscription_status = 'incomplete'` e só usa o painel depois de escolher um plano.
 - Trial de 14 dias (uma vez por empresa), 300 respostas de IA no trial (sem limite no Conecte sua IA).
@@ -124,8 +133,12 @@ de atendimento, duração, vagas por horário, intervalo, antecedência e fuso. 
 ter duração própria.
 
 **Como as vagas são contadas:** a agenda do Google é a fonte de verdade. Cada evento da agenda ocupa uma vaga no
-horário (conta o máximo de eventos simultâneos). Eventos "Fora do escritório" fecham o período inteiro. Eventos marcados
-como "Disponível", recusados, de local de trabalho ou aniversário são ignorados. Antes de criar o evento, o Inboxy
+horário (conta o máximo de eventos simultâneos). Eventos "Fora do escritório" (`eventType: outOfOffice`, qualquer
+idioma, só em contas Workspace) e eventos com a palavra "fechado" ou "closed" no título (comparada em lowercase, palavra
+inteira: "Fechado - feriado" fecha, "Fechadura" não) fecham o período inteiro, de qualquer duração. Eventos de dia
+inteiro sem essas palavras, eventos marcados como "Disponível", recusados, de local de trabalho ou aniversário são
+ignorados. O limite de vagas é o do serviço pedido (`services.capacity`) ou, se vazio, o da agenda
+(`calendar_connections.capacity`); todo evento conta 1 vaga. Antes de criar o evento, o Inboxy
 confere a agenda de novo com uma trava curta por empresa (`calendar_connections.booking_lock_until`), então duas
 pessoas não pegam a última vaga juntas. O evento tem id derivado da conversa + horário: um retry não duplica.
 
@@ -287,7 +300,7 @@ Integrações → reconecte o canal (WhatsApp: confira token e app secret; Teleg
 ### Google Agenda not booking
 1. `calendar_connections` has a row for the org with `status = 'active'`, and the plan includes agenda (Professional, Business or pilot)
 2. `status = 'error'` → Google refused the refresh token (revoked, password change, or app still in "Testing" with 7-day tokens); the admin reconnects in Integrações
-3. No slots offered → check `working_hours`, `min_notice_minutes`, `capacity`, and "Fora do escritório" events on the calendar
+3. No slots offered → check `working_hours`, `min_notice_minutes`, `capacity`, and "Fora do escritório" / "fechado" / "closed" events on the calendar, and the service's `capacity`
 4. "Esse horário acabou de ser ocupado" → the calendar filled between offer and booking; the AI offers other times
 
 ### High token usage

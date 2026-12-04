@@ -104,6 +104,98 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
   },
 };
 
+/** One cell of the plan comparison: included (true), not included (false) or a short value ("2.500"). */
+export type PlanComparisonValue = boolean | string;
+
+export interface PlanComparisonRow {
+  label: string;
+  hint?: string;
+  values: Record<PlanId, PlanComparisonValue>;
+}
+
+function sameForAll(value: PlanComparisonValue): Record<PlanId, PlanComparisonValue> {
+  return { starter: value, professional: value, business: value, byok: value };
+}
+
+function fmt(n: number): string {
+  return n.toLocaleString("pt-BR");
+}
+
+/** Feature-by-feature comparison shown on the billing and onboarding pages. Derived from PLANS where possible. */
+export const PLAN_COMPARISON: { section: string; rows: PlanComparisonRow[] }[] = [
+  {
+    section: "Uso",
+    rows: [
+      {
+        label: "Respostas de IA por mês",
+        values: {
+          starter: fmt(PLANS.starter.messageQuota),
+          professional: fmt(PLANS.professional.messageQuota),
+          business: fmt(PLANS.business.messageQuota),
+          byok: "Sem limite*",
+        },
+      },
+      {
+        label: "Usuários",
+        hint: "Pessoas da equipe, contando o dono.",
+        values: {
+          starter: String(PLANS.starter.maxMembers),
+          professional: String(PLANS.professional.maxMembers),
+          business: String(PLANS.business.maxMembers),
+          byok: String(PLANS.byok.maxMembers),
+        },
+      },
+      {
+        label: "Inteligência artificial",
+        values: { starter: "Inclusa", professional: "Inclusa", business: "Inclusa", byok: "Sua chave Anthropic ou OpenAI" },
+      },
+    ],
+  },
+  {
+    section: "Canais",
+    rows: [
+      { label: "WhatsApp", values: sameForAll(true) },
+      { label: "Telegram", values: sameForAll(true) },
+      { label: "Chat do site", values: sameForAll(true) },
+    ],
+  },
+  {
+    section: "Atendimento",
+    rows: [
+      { label: "Inbox da equipe", values: sameForAll(true) },
+      { label: "Transferência da IA para uma pessoa", hint: "Quando o cliente pede ou quando as suas instruções mandam.", values: sameForAll(true) },
+      { label: "Aviso por e-mail a cada transferência", values: sameForAll(true) },
+      { label: "Agendamento no Google Agenda", values: sameForAll(true) },
+      { label: "Base de conhecimento", values: sameForAll(true) },
+      { label: "Follow-up automático", values: sameForAll(true) },
+      { label: "Leads", values: sameForAll(true) },
+    ],
+  },
+  {
+    section: "Vendas",
+    rows: [
+      {
+        label: "Cobrança pelo chat (Pix, boleto e cartão)",
+        values: {
+          starter: PLANS.starter.chatPayments,
+          professional: PLANS.professional.chatPayments,
+          business: PLANS.business.chatPayments,
+          byok: PLANS.byok.chatPayments,
+        },
+      },
+    ],
+  },
+  {
+    section: "Suporte",
+    rows: [
+      { label: "Suporte", values: { starter: "E-mail", professional: "E-mail", business: "Prioritário", byok: "E-mail" } },
+      { label: "Onboarding assistido", values: { starter: false, professional: false, business: true, byok: false } },
+    ],
+  },
+];
+
+export const PLAN_COMPARISON_FOOTNOTE = `* Uso justo de ${fmt(PLANS.byok.messageQuota)} respostas por mês. A IA roda na chave da sua empresa, e o custo dela é pago direto à Anthropic ou à OpenAI.`;
+
 export function isPlanId(value: unknown): value is PlanId {
   return typeof value === "string" && (PLAN_IDS as string[]).includes(value);
 }

@@ -115,12 +115,19 @@ export class StripeBillingAdapter implements BillingProvider {
     });
   }
 
-  async createPortalSession(orgId: OrgId): Promise<Result<string, BillingError>> {
+  /**
+   * Stripe's customer portal (invoices, card, plan, cancel). With `change`, it opens straight on the confirmation
+   * of the new plan, with the prorated amount; if Stripe refuses that flow, it falls back to the portal home.
+   */
+  async createPortalSession(
+    orgId: OrgId,
+    change?: { plan: PlanId; interval: BillingInterval },
+  ): Promise<Result<string, BillingError>> {
     const stripe = getStripe();
 
     const { data: org } = await this.db
       .from("organizations")
-      .select("slug, stripe_customer_id")
+      .select("slug, stripe_customer_id, stripe_subscription_id")
       .eq("id", orgId)
       .single();
 
@@ -131,10 +138,42 @@ export class StripeBillingAdapter implements BillingProvider {
       });
     }
 
+    const returnUrl = `${appBaseUrl()}/${org.slug}/billing`;
+    if (change && org.stripe_subscription_id?.startsWith("sub_")) {
+      try {
+        const priceId = await this.resolvePriceId(change.plan, change.interval);
+        const subscription = await stripe.subscriptions.retrieve(org.stripe_subscription_id);
+        const item = subscription.items.data[0];
+        if (priceId && item) {
+          const session = await stripe.billingPortal.sessions.create({
+            customer: org.stripe_customer_id,
+            return_url: returnUrl,
+            locale: "pt-BR",
+            flow_data: {
+              type: "subscription_update_confirm",
+              subscription_update_confirm: {
+                subscription: subscription.id,
+                items: [{ id: item.id, price: priceId, quantity: 1 }],
+              },
+              after_completion: { type: "redirect", redirect: { return_url: `${returnUrl}?changed=1` } },
+            },
+          });
+          return Ok(session.url);
+        }
+        if (!priceId) {
+          logger.error("Stripe price not found", { plan: change.plan, interval: change.interval, lookupKey: stripeLookupKey(change.plan, change.interval) });
+          return Err({ code: "NOT_CONFIGURED", message: "Este plano ainda não está disponível. Fale com o suporte." });
+        }
+      } catch (error) {
+        logger.warn("Stripe plan change flow failed, opening the portal home", { orgId, error: String(error) });
+      }
+    }
+
     try {
       const session = await stripe.billingPortal.sessions.create({
         customer: org.stripe_customer_id,
-        return_url: `${appBaseUrl()}/${org.slug}/billing`,
+        return_url: returnUrl,
+        locale: "pt-BR",
       });
 
       return Ok(session.url);

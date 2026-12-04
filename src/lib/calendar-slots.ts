@@ -1,7 +1,8 @@
 /**
  * Open time slots from the company's rules and the events already on its calendar.
  * The calendar (Google) is the source of truth: every event takes one place in a slot,
- * "Fora do escritório" events close the period, and `capacity` says how many fit at once.
+ * "Fora do escritório" events (or a title with "fechado"/"closed") close the period, and `capacity` says how many fit
+ * at once.
  */
 import type { CalendarBusyEvent, ScheduleRules } from "@/domain/ports";
 import { parseStartInTimeZone } from "./timezone";
@@ -15,6 +16,16 @@ export const DEFAULT_WORKING_HOURS: ScheduleRules["workingHours"] = {
   "4": [{ start: "09:00", end: "18:00" }],
   "5": [{ start: "09:00", end: "18:00" }],
 };
+
+/** Words that close the calendar when they appear (as a whole word) in an event title, compared in lowercase. */
+const CLOSED_WORDS = ["fechado", "closed"];
+
+/** True when an event title closes the calendar: "Fechado", "FECHADO - feriado", "Closed for holidays". */
+export function isClosedTitle(title: string | null | undefined): boolean {
+  if (!title) return false;
+  const words = title.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+  return words.some((w) => CLOSED_WORDS.includes(w));
+}
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -94,12 +105,14 @@ export function computeOpenSlots(params: {
   now: Date;
   /** Overrides the default duration (e.g. a service that takes 30 min). */
   durationMinutes?: number;
+  /** Overrides the places per slot (e.g. a group class with 10 places, a consultation with 1). */
+  capacity?: number;
 }): OpenSlot[] {
   const { rules, events, now } = params;
   const duration = params.durationMinutes ?? rules.durationMinutes;
   const buffer = rules.bufferMinutes;
   const step = duration + buffer;
-  const capacity = Math.max(1, rules.capacity);
+  const capacity = Math.max(1, params.capacity ?? rules.capacity);
   const earliest = now.getTime() + rules.minNoticeMinutes * 60_000;
 
   const parsed = events

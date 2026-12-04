@@ -122,3 +122,26 @@ describe("trialDaysLeft", () => {
     expect(trialDaysLeft({ subscription_status: "active", trial_ends_at: "2026-12-18T12:00:00Z" }, now)).toBeNull();
   });
 });
+
+describe("PLAN_COMPARISON", () => {
+  it("has a value for every plan in every row", async () => {
+    const { PLAN_COMPARISON, PLAN_IDS } = await import("@/lib/plans");
+    for (const group of PLAN_COMPARISON) {
+      for (const row of group.rows) {
+        for (const id of PLAN_IDS) expect(row.values[id], `${row.label} / ${id}`).toBeDefined();
+      }
+    }
+  });
+
+  it("matches the plan limits it shows", async () => {
+    const { PLAN_COMPARISON, PLANS } = await import("@/lib/plans");
+    const rows = PLAN_COMPARISON.flatMap((g) => g.rows);
+    const users = rows.find((r) => r.label === "Usuários")!;
+    expect(users.values.professional).toBe(String(PLANS.professional.maxMembers));
+    const payments = rows.find((r) => r.label.startsWith("Cobrança pelo chat"))!;
+    expect(payments.values.starter).toBe(PLANS.starter.chatPayments);
+    expect(payments.values.professional).toBe(PLANS.professional.chatPayments);
+    const handoff = rows.find((r) => r.label.startsWith("Transferência da IA"))!;
+    expect(Object.values(handoff.values).every((v) => v === true)).toBe(true);
+  });
+});

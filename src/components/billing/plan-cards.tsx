@@ -1,36 +1,48 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { Fragment, useState, useTransition } from "react";
 import posthog from "posthog-js";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
-import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { Check } from "lucide-react";
+import { alpha, type Theme } from "@mui/material/styles";
+import { Check, Info, Minus } from "lucide-react";
 import { createCheckoutSessionAction } from "@/app/(dashboard)/[orgSlug]/billing/actions";
-import { ANNUAL_MONTHS_CHARGED, TRIAL_DAYS, type BillingInterval, type PlanId } from "@/lib/plans";
+import {
+  ANNUAL_MONTHS_CHARGED,
+  PLAN_COMPARISON,
+  PLAN_COMPARISON_FOOTNOTE,
+  TRIAL_DAYS,
+  TRIAL_MESSAGE_QUOTA,
+  type BillingInterval,
+  type PlanComparisonValue,
+  type PlanId,
+} from "@/lib/plans";
 
 export interface PlanCardData {
   id: PlanId;
   name: string;
   tagline: string;
   price: number;
-  features: string[];
+  /** The company is subscribed to this plan right now. */
   isCurrent: boolean;
 }
 
 interface Props {
   orgSlug: string;
   plans: PlanCardData[];
-  /** No active plan yet: every card is a "start trial" button. */
+  /** No active plan yet: every column is a "start trial" button. */
   needsBillingSetup: boolean;
   /** The company already used its free trial. */
   trialUsed: boolean;
+  /** Billing interval of the current subscription, so the toggle starts there. */
+  currentInterval?: BillingInterval | null;
   /** Pre-selected from the landing page (?plan=). */
   highlightPlan?: PlanId | null;
   /** Where the click came from, for the funnel. */
@@ -38,6 +50,8 @@ interface Props {
 }
 
 const RECOMMENDED: PlanId = "professional";
+const LABEL_COL = 240;
+const PLAN_COL = 190;
 
 function formatBrl(value: number): string {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
@@ -48,17 +62,45 @@ function trialEndDate(): string {
   return end.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 }
 
-export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, highlightPlan, source }: Props) {
-  const [interval, setInterval] = useState<BillingInterval>("monthly");
+function Cell({ value }: { value: PlanComparisonValue }) {
+  if (value === true) {
+    return (
+      <Box component="span" sx={{ color: "success.main", display: "inline-flex" }} aria-label="Incluído">
+        <Check size={18} />
+      </Box>
+    );
+  }
+  if (value === false) {
+    return (
+      <Box component="span" sx={{ color: "text.disabled", display: "inline-flex" }} aria-label="Não incluído">
+        <Minus size={18} />
+      </Box>
+    );
+  }
+  return (
+    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+      {value}
+    </Typography>
+  );
+}
+
+/**
+ * Plans side by side: price and button on top, then every feature on its own row, so what one plan has and
+ * another doesn't is visible at a glance. Scrolls sideways on small screens with the feature names pinned.
+ */
+export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, currentInterval, highlightPlan, source }: Props) {
+  const [interval, setInterval] = useState<BillingInterval>(currentInterval ?? "monthly");
   const [pendingPlan, setPendingPlan] = useState<PlanId | null>(null);
   const [, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const featured = highlightPlan ?? RECOMMENDED;
+  const subscribed = !needsBillingSetup && plans.some((p) => p.isCurrent);
 
-  function subscribe(planId: PlanId) {
+  function choose(planId: PlanId) {
     if (process.env.NEXT_PUBLIC_POSTHOG_KEY) {
-      posthog.capture("plan_selected", { org_slug: orgSlug, plan_id: planId, interval, source });
+      posthog.capture("plan_selected", { org_slug: orgSlug, plan_id: planId, interval, source, change: subscribed });
     }
+    setError(null);
     setPendingPlan(planId);
     startTransition(async () => {
       const r = await createCheckoutSessionAction(orgSlug, planId, interval);
@@ -74,15 +116,27 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, highli
     });
   }
 
-  const cta = trialUsed || !needsBillingSetup ? "Assinar" : `Começar ${TRIAL_DAYS} dias grátis`;
+  function ctaLabel(plan: PlanCardData): string {
+    if (pendingPlan === plan.id) return subscribed ? "Abrindo…" : "Abrindo pagamento…";
+    if (subscribed) return "Mudar para este plano";
+    return trialUsed ? "Assinar" : `Começar ${TRIAL_DAYS} dias grátis`;
+  }
+
+  const columnSx = (planId: PlanId) => (theme: Theme) =>
+    planId === featured && !subscribed ? { bgcolor: alpha(theme.palette.primary.main, 0.06) } : {};
+  const stickySx = { position: "sticky", left: 0, zIndex: 1, bgcolor: "background.paper" } as const;
+  const cellSx = { px: 2, py: 1.25, borderBottom: 1, borderColor: "divider", textAlign: "center" } as const;
+  const gridColumns = `${LABEL_COL}px repeat(${plans.length}, minmax(${PLAN_COL}px, 1fr))`;
 
   return (
     <Stack spacing={2}>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}>
         <Typography variant="body2" color="text.secondary">
-          {trialUsed || !needsBillingSetup
-            ? "Pagamento no cartão. Sem fidelidade: cancele quando quiser."
-            : `${TRIAL_DAYS} dias grátis. Cadastre o cartão agora e a primeira cobrança só acontece em ${trialEndDate()}. Cancele quando quiser.`}
+          {subscribed
+            ? "Ao mudar de plano, o Stripe mostra o valor ajustado antes de você confirmar."
+            : trialUsed
+              ? "Pagamento no cartão. Sem fidelidade: cancele quando quiser."
+              : `${TRIAL_DAYS} dias grátis. Cadastre o cartão agora e a primeira cobrança só acontece em ${trialEndDate()}. Cancele quando quiser.`}
         </Typography>
         <ToggleButtonGroup
           size="small"
@@ -95,71 +149,124 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, highli
           <ToggleButton value="annual">Anual: 2 meses grátis</ToggleButton>
         </ToggleButtonGroup>
       </Stack>
+
       {error && (
         <Alert severity="error" onClose={() => setError(null)}>
           {error}
         </Alert>
       )}
-      <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", lg: "repeat(4, 1fr)" } }}>
-        {plans.map((plan) => {
-          const isFeatured = plan.id === featured;
-          const shown = interval === "annual" ? (plan.price * ANNUAL_MONTHS_CHARGED) / 12 : plan.price;
-          return (
-            <Paper
-              key={plan.id}
-              variant="outlined"
-              sx={{
-                p: 3,
-                display: "flex",
-                flexDirection: "column",
-                borderColor: plan.isCurrent || isFeatured ? "primary.main" : "divider",
-                borderWidth: plan.isCurrent || isFeatured ? 2 : 1,
-              }}
-            >
-              <Stack direction="row" spacing={1} sx={{ alignItems: "center", minHeight: 28 }}>
-                <Typography variant="h6">{plan.name}</Typography>
-                {isFeatured && !plan.isCurrent && <Chip size="small" color="primary" label={highlightPlan ? "Escolhido" : "Mais escolhido"} />}
-                {plan.isCurrent && !needsBillingSetup && <Chip size="small" label="Seu plano" />}
-              </Stack>
-              <Typography variant="body2" color="text.secondary">
-                {plan.tagline}
-              </Typography>
-              <Typography sx={{ fontSize: 28, fontWeight: 800, fontFamily: "var(--font-bricolage), sans-serif", mt: 1 }}>
-                {formatBrl(Math.round(shown))}
-                <Typography component="span" variant="body2" color="text.secondary">
-                  /mês
+
+      <Box sx={{ overflowX: "auto", border: 1, borderColor: "divider", borderRadius: 2 }}>
+        <Box role="table" aria-label="Comparação de planos" sx={{ display: "grid", gridTemplateColumns: gridColumns, minWidth: LABEL_COL + plans.length * PLAN_COL }}>
+          {/* Header: name, price and button per plan */}
+          <Box role="columnheader" sx={{ ...stickySx, ...cellSx, textAlign: "left", display: "flex", alignItems: "flex-end" }}>
+            <Typography variant="body2" color="text.secondary">
+              Preço por mês{interval === "annual" ? ", no plano anual" : ""}
+            </Typography>
+          </Box>
+          {plans.map((plan) => {
+            const monthly = interval === "annual" ? (plan.price * ANNUAL_MONTHS_CHARGED) / 12 : plan.price;
+            const isCurrentHere = plan.isCurrent && subscribed && (currentInterval ?? "monthly") === interval;
+            return (
+              <Box
+                key={plan.id}
+                role="columnheader"
+                sx={[{ ...cellSx, display: "flex", flexDirection: "column", gap: 0.75, pt: 2.5, pb: 2 }, columnSx(plan.id)]}
+              >
+                <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", minHeight: 26 }}>
+                  <Typography variant="h6" component="span">
+                    {plan.name}
+                  </Typography>
+                </Stack>
+                <Box sx={{ minHeight: 24 }}>
+                  {plan.isCurrent && subscribed ? (
+                    <Chip size="small" color="success" label="Seu plano" />
+                  ) : plan.id === featured ? (
+                    <Chip size="small" color="primary" label={highlightPlan ? "Escolhido" : "Mais escolhido"} />
+                  ) : null}
+                </Box>
+                <Typography variant="body2" color="text.secondary" sx={{ minHeight: 40 }}>
+                  {plan.tagline}
                 </Typography>
-              </Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ mb: 2 }}>
-                {interval === "annual" ? `${formatBrl(plan.price * ANNUAL_MONTHS_CHARGED)} por ano` : "cobrado todo mês"}
-              </Typography>
-              <Stack component="ul" spacing={0.75} sx={{ listStyle: "none", p: 0, m: 0, mb: 2, flex: 1 }}>
-                {plan.features.map((f) => (
-                  <Stack component="li" key={f} direction="row" spacing={1} sx={{ alignItems: "flex-start", fontSize: 14, color: "text.secondary" }}>
-                    <Box sx={{ color: "success.main", mt: "2px", flexShrink: 0 }}>
-                      <Check size={16} />
+                <Typography sx={{ fontSize: 28, fontWeight: 800, fontFamily: "var(--font-bricolage), sans-serif", lineHeight: 1.1 }}>
+                  {formatBrl(Math.round(monthly))}
+                  <Typography component="span" variant="body2" color="text.secondary">
+                    /mês
+                  </Typography>
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {interval === "annual" ? `${formatBrl(plan.price * ANNUAL_MONTHS_CHARGED)} por ano` : "cobrado todo mês"}
+                </Typography>
+                {isCurrentHere ? (
+                  <Button variant="outlined" disabled sx={{ mt: 1 }}>
+                    Plano atual
+                  </Button>
+                ) : (
+                  <Button
+                    variant={plan.id === featured && !subscribed ? "contained" : "outlined"}
+                    disabled={pendingPlan !== null}
+                    onClick={() => choose(plan.id)}
+                    sx={{ mt: 1 }}
+                  >
+                    {ctaLabel(plan)}
+                  </Button>
+                )}
+              </Box>
+            );
+          })}
+
+          {/* Feature rows */}
+          {PLAN_COMPARISON.map((group) => (
+            <Fragment key={group.section}>
+              <Box
+                role="rowheader"
+                sx={{
+                  ...stickySx,
+                  gridColumn: "1 / -1",
+                  px: 2,
+                  pt: 2.5,
+                  pb: 1,
+                  borderBottom: 1,
+                  borderColor: "divider",
+                  bgcolor: "action.hover",
+                }}
+              >
+                <Typography variant="overline" sx={{ fontWeight: 700, letterSpacing: 0.6 }}>
+                  {group.section}
+                </Typography>
+              </Box>
+              {group.rows.map((row) => (
+                <Fragment key={row.label}>
+                  <Box role="rowheader" sx={{ ...stickySx, ...cellSx, textAlign: "left" }}>
+                    <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+                      <Typography variant="body2">{row.label}</Typography>
+                      {row.hint && (
+                        <Tooltip title={row.hint}>
+                          <Box component="span" sx={{ color: "text.secondary", display: "inline-flex" }}>
+                            <Info size={14} />
+                          </Box>
+                        </Tooltip>
+                      )}
+                    </Stack>
+                  </Box>
+                  {plans.map((plan) => (
+                    <Box key={plan.id} role="cell" sx={[{ ...cellSx, display: "flex", alignItems: "center", justifyContent: "center" }, columnSx(plan.id)]}>
+                      <Cell value={row.values[plan.id]} />
                     </Box>
-                    <span>{f}</span>
-                  </Stack>
-                ))}
-              </Stack>
-              {plan.isCurrent && !needsBillingSetup ? (
-                <Button variant="outlined" disabled>
-                  Plano atual
-                </Button>
-              ) : (
-                <Button
-                  variant={isFeatured ? "contained" : "outlined"}
-                  disabled={pendingPlan !== null}
-                  onClick={() => subscribe(plan.id)}
-                >
-                  {pendingPlan === plan.id ? "Abrindo pagamento…" : cta}
-                </Button>
-              )}
-            </Paper>
-          );
-        })}
+                  ))}
+                </Fragment>
+              ))}
+            </Fragment>
+          ))}
+        </Box>
       </Box>
+
+      <Typography variant="caption" color="text.secondary">
+        {PLAN_COMPARISON_FOOTNOTE}
+        {!subscribed && !trialUsed
+          ? ` No teste grátis, os planos com IA inclusa têm até ${TRIAL_MESSAGE_QUOTA} respostas de IA.`
+          : ""}
+      </Typography>
     </Stack>
   );
 }

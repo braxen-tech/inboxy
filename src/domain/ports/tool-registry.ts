@@ -7,7 +7,7 @@ export interface CalendarContext {
   access: CalendarAccess;
   rules: ScheduleRules;
   /** Active services; a service with its own duration books that long instead of the default. */
-  services?: { id: string; name: string; durationMinutes: number | null }[];
+  services?: { id: string; name: string; durationMinutes: number | null; capacity?: number | null }[];
 }
 
 /** @deprecated Use PaymentContext instead */

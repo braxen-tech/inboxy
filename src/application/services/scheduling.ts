@@ -75,19 +75,22 @@ export function calendarContextFromRow(row: CalendarConnectionRow | null, secret
 export async function listSchedulableServices(
   db: SupabaseClient,
   orgId: string,
-): Promise<{ id: string; name: string; durationMinutes: number | null }[]> {
+): Promise<{ id: string; name: string; durationMinutes: number | null; capacity: number | null }[]> {
   const { data } = await db
     .from("services")
-    .select("id, name, duration_minutes")
+    .select("id, name, duration_minutes, capacity")
     .eq("organization_id", orgId)
     .eq("active", true)
     .order("sort")
     .order("name");
-  return ((data ?? []) as { id: string; name: string; duration_minutes: number | null }[]).map((s) => ({
-    id: s.id,
-    name: s.name,
-    durationMinutes: s.duration_minutes,
-  }));
+  return ((data ?? []) as { id: string; name: string; duration_minutes: number | null; capacity: number | null }[]).map(
+    (s) => ({
+      id: s.id,
+      name: s.name,
+      durationMinutes: s.duration_minutes,
+      capacity: s.capacity ?? null,
+    }),
+  );
 }
 
 /** Google refused the credential: show "reconectar" in Integrações and stop offering scheduling. */
@@ -113,7 +116,8 @@ function dayAfter(date: string, days = 2): string {
 export async function findOpenSlots(
   provider: CalendarProvider,
   calendar: CalendarContext,
-  input: { startDate: string; endDate: string; durationMinutes?: number; now?: Date },
+  /** capacity: places per slot for the requested service (default: the calendar's). */
+  input: { startDate: string; endDate: string; durationMinutes?: number; capacity?: number; now?: Date },
 ): Promise<Result<OpenSlot[], CalendarError>> {
   // One extra day on each side covers any time zone offset.
   const events = await provider.listEvents(calendar.access, {
@@ -130,6 +134,7 @@ export async function findOpenSlots(
       events: events.value,
       now: input.now ?? new Date(),
       durationMinutes: input.durationMinutes,
+      capacity: input.capacity,
     }),
   );
 }
@@ -169,6 +174,8 @@ export interface BookSlotInput {
   calendar: CalendarContext;
   start: Date;
   durationMinutes?: number;
+  /** Places per slot for the booked service (default: the calendar's). */
+  capacity?: number;
   summary: string;
   description: string;
   attendee?: { name: string; email: string };
@@ -197,7 +204,13 @@ export async function bookSlot(
   try {
     // Check the calendar again right before writing: it may have changed since the slots were offered.
     const date = formatInTimeZone(input.start, calendar.rules.timezone).date;
-    const open = await findOpenSlots(provider, calendar, { startDate: date, endDate: date, durationMinutes: duration, now: input.now });
+    const open = await findOpenSlots(provider, calendar, {
+      startDate: date,
+      endDate: date,
+      durationMinutes: duration,
+      capacity: input.capacity,
+      now: input.now,
+    });
     if (!open.ok) {
       if (open.error.code === "AUTH_EXPIRED") await markCalendarAuthError(db, orgId);
       return Err({ code: open.error.code === "AUTH_EXPIRED" ? "AUTH_EXPIRED" : "FAILED", message: open.error.message });

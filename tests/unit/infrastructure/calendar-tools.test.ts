@@ -125,6 +125,26 @@ describe("CheckCalendarAvailabilityTool", () => {
     expect(unknown.ok).toBe(false);
   });
 
+  it("uses the service's places per slot (group class) instead of the calendar's", async () => {
+    // 10:00 local already has 2 bookings; the calendar allows 1, the class allows 3.
+    const provider = makeProvider([
+      { start: "2026-12-03T13:00:00Z", end: "2026-12-03T14:00:00Z" },
+      { start: "2026-12-03T13:00:00Z", end: "2026-12-03T14:00:00Z" },
+    ]);
+    const tool = new CheckCalendarAvailabilityTool(provider);
+    const ctx = makeCtx({
+      calendar: makeCalendar({ capacity: 1 }, [
+        { id: "svc-class", name: "Aula em grupo", durationMinutes: 60, capacity: 3 },
+        { id: "svc-cons", name: "Consulta", durationMinutes: 60, capacity: null },
+      ]),
+    });
+    const groupClass = await tool.execute(ctx, { startDate: "2026-12-03", endDate: "2026-12-03", service: "aula" });
+    if (groupClass.ok) expect(groupClass.value).toContain("[2026-12-03]: 09:00, 10:00, 11:00");
+    const consultation = await tool.execute(ctx, { startDate: "2026-12-03", endDate: "2026-12-03", service: "consulta" });
+    if (consultation.ok) expect(consultation.value).toContain("[2026-12-03]: 09:00, 11:00");
+    expect(groupClass.ok && consultation.ok).toBe(true);
+  });
+
   it("returns message when no slots", async () => {
     const tool = new CheckCalendarAvailabilityTool(
       makeProvider([{ start: "2026-12-03T00:00:00Z", end: "2026-12-04T00:00:00Z", blocksAll: true }]),
@@ -178,6 +198,22 @@ describe("BookCalendarAppointmentTool", () => {
     expect(params.description).toContain("+5511999999999");
     expect(calls.some((c) => c.table === "appointments" && c.method === "upsert")).toBe(true);
     if (result.ok) expect(result.value).toContain("quinta-feira, 03/12/2026 às 10:00");
+  });
+
+  it("books a group class while the service still has places", async () => {
+    const provider = makeProvider([
+      { start: "2026-12-03T13:00:00Z", end: "2026-12-03T14:00:00Z" },
+      { start: "2026-12-03T13:00:00Z", end: "2026-12-03T14:00:00Z" },
+    ]);
+    const { db } = fakeDb();
+    const tool = new BookCalendarAppointmentTool(provider, db);
+    const ctx = makeCtx({
+      calendar: makeCalendar({ capacity: 1 }, [{ id: "svc-class", name: "Aula em grupo", durationMinutes: 60, capacity: 3 }]),
+    });
+    const third = await tool.execute(ctx, { start: "2026-12-03T10:00", attendeeName: "Ana", service: "Aula em grupo" });
+    expect(third.ok).toBe(true);
+    const plain = await tool.execute(makeCtx(), { start: "2026-12-03T10:00", attendeeName: "Bia" });
+    expect(plain.ok).toBe(false);
   });
 
   it("books without e-mail (no invite sent)", async () => {

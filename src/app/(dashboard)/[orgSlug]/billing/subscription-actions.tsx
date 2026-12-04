@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import { ExternalLink } from "lucide-react";
 import { createPortalSessionAction, endTrialNowAction } from "./actions";
 
 /** "Gerenciar assinatura" (Stripe portal) and, while trialing, "Assinar agora" (ends the trial). */
@@ -35,7 +37,7 @@ export function SubscriptionActions({ orgSlug, trialing, canManage }: { orgSlug:
   return (
     <Stack spacing={1.5}>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-        <Button variant="outlined" onClick={openPortal} disabled={pending}>
+        <Button variant={trialing ? "outlined" : "contained"} onClick={openPortal} disabled={pending} endIcon={<ExternalLink size={16} />}>
           Gerenciar assinatura
         </Button>
         {trialing && (
@@ -44,6 +46,9 @@ export function SubscriptionActions({ orgSlug, trialing, canManage }: { orgSlug:
           </Button>
         )}
       </Stack>
+      <Typography variant="caption" color="text.secondary">
+        Abre o portal seguro do Stripe: faturas e recibos, cartão de pagamento, troca de plano e cancelamento.
+      </Typography>
       {error && (
         <Alert severity="error" onClose={() => setError(null)}>
           {error}

@@ -52,10 +52,12 @@ Os três seguem a mesma porta, `MessagingChannel`. Um canal novo é só um adapt
 
 ### 4. Agendamento (Google Agenda)
 A empresa conecta o Google Agenda em Integrações e define as regras: dias e horário de atendimento, duração, intervalo,
-antecedência mínima e **vagas por horário** (ex.: 3 clientes no mesmo horário). Serviços podem ter duração própria.
+antecedência mínima e **vagas por horário** (ex.: 3 clientes no mesmo horário). Serviços podem ter duração e vagas
+próprias (consulta = 1 cliente por horário, aula em grupo = 10).
 A IA consulta os horários com vaga, pede o nome (e o e-mail, opcional, para o convite) e cria o evento na agenda.
-*Por quê:* o Google Agenda é a **fonte de verdade**: cada evento na agenda ocupa uma vaga, um evento "Fora do
-escritório" fecha o período, e o que a empresa marca ou apaga direto no Google já vale para a IA. O Inboxy guarda só as
+*Por quê:* o Google Agenda é a **fonte de verdade**: cada evento com horário ocupa uma vaga, um evento "Fora do
+escritório" ou com "fechado"/"closed" no título fecha o período (feriado, obra, férias), eventos de dia inteiro sem
+essas palavras são ignorados, e o que a empresa marca ou apaga direto no Google já vale para a IA. O Inboxy guarda só as
 regras (`calendar_connections`) e um registro dos agendamentos que fez (`appointments`).
 
 ### 5. Cobrança pelo chat (provedores plugáveis, Asaas primeiro)

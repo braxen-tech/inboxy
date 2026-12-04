@@ -38,5 +38,5 @@ export interface BillingProvider {
     options?: { interval?: BillingInterval; orgSlug?: string },
   ): Promise<Result<string, BillingError>>;
   getSubscription(orgId: OrgId): Promise<Result<Subscription, BillingError>>;
-  createPortalSession(orgId: OrgId): Promise<Result<string, BillingError>>;
+  createPortalSession(orgId: OrgId, change?: { plan: PlanId; interval: BillingInterval }): Promise<Result<string, BillingError>>;
 }

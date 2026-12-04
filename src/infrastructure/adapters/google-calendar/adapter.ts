@@ -10,6 +10,7 @@ import type {
 import type { Result } from "@/domain/errors";
 import { Ok, Err } from "@/domain/errors";
 import { parseStartInTimeZone } from "@/lib/timezone";
+import { isClosedTitle } from "@/lib/calendar-slots";
 import { logger } from "@/lib/logger";
 import { getGoogleOAuthConfig, refreshGoogleAccessToken, type GoogleOAuthConfig } from "./oauth";
 
@@ -26,6 +27,7 @@ interface GoogleEventTime {
 interface GoogleEvent {
   id: string;
   status?: string;
+  summary?: string;
   transparency?: string;
   eventType?: string;
   start?: GoogleEventTime;
@@ -45,7 +47,7 @@ function toInstant(t: GoogleEventTime | undefined, timeZone: string): string | n
   return null;
 }
 
-/** Which calendar events take a place, and which close the period ("Fora do escritório"). */
+/** Which calendar events take a place, and which close the period ("Fora do escritório", or "fechado"/"closed" in the title). */
 export function toBusyEvents(items: GoogleEvent[], timeZone: string): CalendarBusyEvent[] {
   const out: CalendarBusyEvent[] = [];
   for (const e of items) {
@@ -53,10 +55,13 @@ export function toBusyEvents(items: GoogleEvent[], timeZone: string): CalendarBu
     if (e.transparency === "transparent") continue; // marked "Disponível"
     if (e.eventType && IGNORED_EVENT_TYPES.has(e.eventType)) continue;
     if (e.attendees?.some((a) => a.self && a.responseStatus === "declined")) continue;
+    const blocksAll = e.eventType === "outOfOffice" || isClosedTitle(e.summary);
+    // All-day events that do not close the calendar (reminders, birthdays) take no place.
+    if (!blocksAll && e.start?.date && !e.start.dateTime) continue;
     const start = toInstant(e.start, timeZone);
     const end = toInstant(e.end, timeZone);
     if (!start || !end) continue;
-    out.push({ start, end, blocksAll: e.eventType === "outOfOffice" });
+    out.push({ start, end, blocksAll });
   }
   return out;
 }

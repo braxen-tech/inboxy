@@ -4,7 +4,7 @@ import type { Result } from "../errors";
 export interface CalendarBusyEvent {
   start: string;
   end: string;
-  /** "Fora do escritório" events close the whole period; any other event takes one slot of capacity. */
+  /** "Fora do escritório" events, or "fechado"/"closed" in the title, close the whole period; any other event takes one slot of capacity. */
   blocksAll: boolean;
 }
 

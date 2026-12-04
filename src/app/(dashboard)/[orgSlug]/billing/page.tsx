@@ -2,13 +2,23 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getOrgBySlug } from "@/lib/get-org";
 import { needsBillingSetup } from "@/lib/billing-setup";
-import { PLANS, PLAN_IDS, QUOTA_WARNING_RATIO, TRIAL_MESSAGE_QUOTA, effectiveMessageQuota, getPlan, isPlanId } from "@/lib/plans";
+import {
+  PLANS,
+  PLAN_IDS,
+  QUOTA_WARNING_RATIO,
+  TRIAL_MESSAGE_QUOTA,
+  effectiveMessageQuota,
+  getPlan,
+  isPlanId,
+  planCyclePrice,
+} from "@/lib/plans";
 import { formatDatePtBr } from "@/lib/trial-email-content";
 import { getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
 import { getMonthlyUsage } from "@/application/services/monthly-usage";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
+import Chip from "@mui/material/Chip";
 import LinearProgress from "@mui/material/LinearProgress";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
@@ -19,12 +29,16 @@ import { BillingAutoSync } from "./billing-auto-sync";
 
 interface Props {
   params: Promise<{ orgSlug: string }>;
-  searchParams: Promise<{ checkout?: string; setup?: string }>;
+  searchParams: Promise<{ checkout?: string; setup?: string; changed?: string }>;
+}
+
+function formatBrl(value: number): string {
+  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 }
 
 export default async function BillingPage({ params, searchParams }: Props) {
   const { orgSlug } = await params;
-  const { checkout, setup } = await searchParams;
+  const { checkout, setup, changed } = await searchParams;
 
   const [org, t] = await Promise.all([
     getOrgBySlug(orgSlug),
@@ -39,6 +53,11 @@ export default async function BillingPage({ params, searchParams }: Props) {
   } = await supabase.auth.getUser();
   const isOwner = !!user && user.id === org.owner_user_id;
   const trialing = org.subscription_status === "trialing";
+  // A Stripe subscription exists (even if a payment failed): plan changes and the card go through the portal.
+  const hasStripeSubscription =
+    !!org.stripe_subscription_id?.startsWith("sub_") &&
+    !["canceled", "incomplete_expired"].includes(org.subscription_status ?? "");
+  const paymentProblem = hasStripeSubscription && ["past_due", "unpaid"].includes(org.subscription_status ?? "");
 
   const STATUS_LABELS: Record<string, string> = {
     trialing: t("trialing"),
@@ -62,13 +81,15 @@ export default async function BillingPage({ params, searchParams }: Props) {
     name: PLANS[id].name,
     tagline: PLANS[id].tagline,
     price: PLANS[id].price,
-    features: [...PLANS[id].features],
-    isCurrent: id === planId,
+    isCurrent: hasStripeSubscription && id === planId,
   }));
 
+  const annual = org.billing_interval === "annual";
+  const priceLine = annual
+    ? `${formatBrl(planCyclePrice(planId, "annual"))} por ano`
+    : `${formatBrl(getPlan(planId).price)} por mês`;
   const summary: { label: string; value: string }[] = [
-    { label: t("plan"), value: `${getPlan(planId).name}${org.billing_interval === "annual" ? " (anual)" : ""}` },
-    { label: t("statusLabel"), value: STATUS_LABELS[org.subscription_status ?? "incomplete"] ?? org.subscription_status },
+    { label: "Cobrança", value: priceLine },
     ...(trialing && org.trial_ends_at
       ? [{ label: "Teste grátis até", value: formatDatePtBr(new Date(org.trial_ends_at)) }]
       : []),
@@ -91,12 +112,31 @@ export default async function BillingPage({ params, searchParams }: Props) {
 
       {(billingSetupRequired || setup === "required") && <Alert severity="info">{t("choosePlanToContinue")}</Alert>}
       {checkout === "success" && <Alert severity="success">{t("paymentConfirmPending")}</Alert>}
+      {changed === "1" && (
+        <Alert severity="success">Plano alterado. A mudança aparece aqui em alguns segundos.</Alert>
+      )}
+      {paymentProblem && (
+        <Alert severity="error">
+          O último pagamento não foi aprovado. Atualize o cartão em Gerenciar assinatura para voltar a usar o Inboxy.
+        </Alert>
+      )}
 
-      {!billingSetupRequired && (
+      {(!billingSetupRequired || paymentProblem) && (
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
-          <Typography variant="h6" sx={{ mb: 2 }}>
-            {t("summary")}
-          </Typography>
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mb: 2, flexWrap: "wrap" }}>
+            <Typography variant="overline" color="text.secondary" sx={{ width: "100%", lineHeight: 1.5 }}>
+              Seu plano
+            </Typography>
+            <Typography variant="h5" component="p">
+              {getPlan(planId).name}
+              {annual ? " (anual)" : ""}
+            </Typography>
+            <Chip
+              size="small"
+              color={paymentProblem ? "error" : trialing ? "info" : "success"}
+              label={STATUS_LABELS[org.subscription_status ?? "incomplete"] ?? org.subscription_status}
+            />
+          </Stack>
           <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, mb: 2 }}>
             {summary.map((item) => (
               <Box key={item.label}>
@@ -125,7 +165,7 @@ export default async function BillingPage({ params, searchParams }: Props) {
                 : t("quotaExceeded")}
             </Alert>
           )}
-          <Box sx={{ mt: 2 }}>
+          <Box sx={{ mt: 3 }}>
             <SubscriptionActions orgSlug={orgSlug} trialing={trialing} canManage={isOwner && !!org.stripe_customer_id} />
           </Box>
         </Paper>
@@ -133,14 +173,15 @@ export default async function BillingPage({ params, searchParams }: Props) {
 
       <Box>
         <Typography variant="h6" sx={{ mb: 2 }}>
-          {billingSetupRequired ? t("choosePlanLabel") : t("plans")}
+          {billingSetupRequired && !paymentProblem ? t("choosePlanLabel") : "Comparar e mudar de plano"}
         </Typography>
         {isOwner ? (
           <PlanCards
             orgSlug={orgSlug}
             plans={planCards}
-            needsBillingSetup={billingSetupRequired}
+            needsBillingSetup={billingSetupRequired && !paymentProblem}
             trialUsed={!!org.trial_started_at}
+            currentInterval={org.billing_interval === "annual" ? "annual" : "monthly"}
             source="billing"
           />
         ) : (

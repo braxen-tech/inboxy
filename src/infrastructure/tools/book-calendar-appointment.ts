@@ -84,6 +84,7 @@ export class BookCalendarAppointmentTool implements AgentTool {
         calendar,
         start: startAt,
         durationMinutes: match.durationMinutes,
+        capacity: match.capacity,
         summary: title,
         description,
         attendee: attendeeEmail ? { name: attendeeName, email: attendeeEmail } : undefined,

@@ -142,11 +142,19 @@ export function GoogleCalendarForm({ orgSlug, connection, flash }: Props) {
           {connection.lastError ?? "O acesso ao Google Agenda expirou."}
         </Alert>
       ) : (
-        <Typography variant="body2" color="text.secondary">
-          Conectado{connection.accountEmail ? ` como ${connection.accountEmail}` : ""}. Cada evento na sua agenda
-          ocupa uma vaga. Um evento &quot;Fora do escritório&quot; fecha todos os horários daquele período (almoço,
-          folga, feriado).
-        </Typography>
+        <Stack spacing={1}>
+          <Typography variant="body2" color="text.secondary">
+            Conectado{connection.accountEmail ? ` como ${connection.accountEmail}` : ""}. Cada evento com horário na
+            sua agenda ocupa uma vaga. Eventos de dia inteiro (lembretes, aniversários) não ocupam vaga.
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            <b>Para fechar a agenda</b> (feriado, obra, férias, almoço), crie no Google Agenda um evento{" "}
+            <b>Fora do escritório</b> cobrindo o período: um horário, um dia inteiro ou vários dias. A IA não oferece
+            horários nesse período. Esse tipo de evento só existe em contas Google Workspace; numa conta Gmail comum,
+            crie um evento normal com <b>fechado</b> ou <b>closed</b> no título (ex.: &quot;Fechado - feriado&quot;),
+            que tem o mesmo efeito.
+          </Typography>
+        </Stack>
       )}
 
       <Typography variant="subtitle2">Horário de atendimento</Typography>
@@ -201,7 +209,7 @@ export function GoogleCalendarForm({ orgSlug, connection, flash }: Props) {
           label="Vagas por horário"
           value={capacity}
           onChange={(e) => setCapacity(e.target.value)}
-          helperText="Quantos clientes no mesmo horário."
+          helperText="Quantos clientes no mesmo horário. Cada serviço pode ter o seu número."
         />
         <TextField
           size="small"

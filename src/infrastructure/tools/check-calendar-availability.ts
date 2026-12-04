@@ -65,6 +65,7 @@ export class CheckCalendarAvailabilityTool implements AgentTool {
       startDate,
       endDate,
       durationMinutes: match.durationMinutes,
+      capacity: match.capacity,
     });
 
     if (!result.ok) {

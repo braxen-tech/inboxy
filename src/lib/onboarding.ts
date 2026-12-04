@@ -114,7 +114,8 @@ export function onboardingSteps(state: OnboardingState): OnboardingStep[] {
     {
       id: "calendar",
       title: "Conecte o Google Agenda",
-      description: "Para a IA marcar horários sozinha, respeitando os dias e horários de atendimento.",
+      description:
+        "Para a IA marcar horários sozinha, respeitando os dias e horários de atendimento. Para fechar um dia ou período (feriado, férias), crie um evento Fora do escritório ou com \"fechado\" no título.",
       href: "integrations",
       cta: "Conectar agenda",
       optional: true,

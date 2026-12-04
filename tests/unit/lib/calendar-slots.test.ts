@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeOpenSlots, listDates, normalizeWorkingHours } from "@/lib/calendar-slots";
+import { computeOpenSlots, isClosedTitle, listDates, normalizeWorkingHours } from "@/lib/calendar-slots";
 import type { ScheduleRules } from "@/domain/ports";
 
 const NOW = new Date("2026-12-02T12:00:00Z"); // Wed 09:00 in São Paulo
@@ -55,6 +55,22 @@ describe("computeOpenSlots", () => {
     expect(local(computeOpenSlots({ ...DAY, rules: rules({ capacity: 10 }), events: [lunch] }))).toEqual(["09:00", "10:00"]);
   });
 
+  it("a closed period spanning several days leaves no slot in it", () => {
+    const vacation = { start: "2026-12-01T03:00:00.000Z", end: "2026-12-08T03:00:00.000Z", blocksAll: true };
+    expect(
+      computeOpenSlots({ ...DAY, endDate: "2026-12-07", rules: rules({ capacity: 10 }), events: [vacation] }),
+    ).toEqual([]);
+  });
+
+  it("a service capacity overrides the calendar's places per slot", () => {
+    const ev = { start: "2026-12-03T12:00:00Z", end: "2026-12-03T13:00:00Z", blocksAll: false }; // 09:00–10:00
+    const consultation = computeOpenSlots({ ...DAY, rules: rules({ capacity: 10 }), events: [ev], capacity: 1 });
+    expect(local(consultation)).toEqual(["10:00", "11:00"]);
+    const groupClass = computeOpenSlots({ ...DAY, rules: rules({ capacity: 1 }), events: [ev, ev], capacity: 10 });
+    expect(local(groupClass)).toEqual(["09:00", "10:00", "11:00"]);
+    expect(groupClass[0]!.remaining).toBe(8);
+  });
+
   it("respects minimum notice and the buffer between bookings", () => {
     const sameDay = { startDate: "2026-12-02", endDate: "2026-12-02", now: NOW };
     const wed = { "3": [{ start: "09:00", end: "12:00" }] };
@@ -83,4 +99,16 @@ describe("listDates", () => {
   it("is inclusive", () => {
     expect(listDates("2026-12-30", "2027-01-01")).toEqual(["2026-12-30", "2026-12-31", "2027-01-01"]);
   });
+});
+
+describe("isClosedTitle", () => {
+  it.each(["Fechado", "FECHADO - feriado", "Loja fechado (obra)", "Closed", "closed for holidays", "Feriado: FECHADO!"])(
+    "%s closes the calendar",
+    (title) => expect(isClosedTitle(title)).toBe(true),
+  );
+
+  it.each(["Fechada", "Fechadura nova", "Enclosed area", "Reunião", "", null, undefined])(
+    "%s does not close it",
+    (title) => expect(isClosedTitle(title)).toBe(false),
+  );
 });

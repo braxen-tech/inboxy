@@ -19,6 +19,7 @@ const ServiceInput = z.object({
   name: z.string().trim().min(1, "Dê um nome a cada serviço.").max(120, "Nome de serviço longo demais."),
   priceCents: z.number().int().min(100, "O preço mínimo de um serviço é R$ 1,00.").max(10_000_000),
   durationMinutes: z.number().int().min(5, "A duração mínima é 5 minutos.").max(720, "A duração máxima é 12 horas.").nullable(),
+  capacity: z.number().int().min(1, "Clientes no mesmo horário: mínimo 1.").max(100, "Clientes no mesmo horário: máximo 100.").nullable(),
   description: z.string().trim().max(500),
 });
 
@@ -70,6 +71,7 @@ export async function saveAgentInstructions(orgId: string, orgSlug: string, inpu
       name: s.name,
       price_cents: s.priceCents,
       duration_minutes: s.durationMinutes,
+      capacity: s.capacity,
       description: s.description || null,
       sort: index,
       active: true,

@@ -47,14 +47,18 @@ export async function createCheckoutSessionAction(orgSlug: string, plan: string,
 
   const adapter = new StripeBillingAdapter(getAdminClient());
 
-  // Already subscribed: plan changes go through the Stripe portal, never a second subscription.
+  // Already subscribed: plan changes go through the Stripe portal (confirmation with the prorated amount),
+  // never a second subscription.
   const { data: current } = await getAdminClient()
     .from("organizations")
     .select("subscription_status, stripe_subscription_id")
     .eq("id", org.id)
     .single();
-  if (current && !needsBillingSetup(current) && current.stripe_subscription_id?.startsWith("sub_")) {
-    const portal = await adapter.createPortalSession(toOrgId(org.id));
+  const subscriptionLive =
+    !!current?.stripe_subscription_id?.startsWith("sub_") &&
+    (!needsBillingSetup(current) || ["past_due", "unpaid"].includes(current.subscription_status ?? ""));
+  if (subscriptionLive) {
+    const portal = await adapter.createPortalSession(toOrgId(org.id), { plan: parsed.data, interval: parsedInterval.data });
     return portal.ok ? { url: portal.value } : { error: portal.error.message };
   }
 

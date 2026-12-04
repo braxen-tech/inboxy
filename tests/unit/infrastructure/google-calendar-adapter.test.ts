@@ -33,6 +33,38 @@ describe("toBusyEvents", () => {
   });
 });
 
+describe("toBusyEvents: closing the calendar", () => {
+  it('an event with "fechado" or "closed" in the title closes the period, any duration', () => {
+    const events = toBusyEvents(
+      [
+        { id: "a", summary: "Fechado - feriado", start: { date: "2026-12-25" }, end: { date: "2026-12-26" } },
+        { id: "b", summary: "CLOSED for renovation", start: { date: "2026-12-28" }, end: { date: "2027-01-04" } },
+        {
+          id: "c",
+          summary: "fechado",
+          start: { dateTime: "2026-12-03T12:00:00-03:00" },
+          end: { dateTime: "2026-12-03T13:00:00-03:00" },
+        },
+      ],
+      "America/Sao_Paulo",
+    );
+    expect(events.map((e) => e.blocksAll)).toEqual([true, true, true]);
+    expect(events[1]).toEqual({ start: "2026-12-28T03:00:00.000Z", end: "2027-01-04T03:00:00.000Z", blocksAll: true });
+  });
+
+  it("all-day events without those words take no place; timed events take one", () => {
+    const events = toBusyEvents(
+      [
+        { id: "a", summary: "Feriado", start: { date: "2026-12-25" }, end: { date: "2026-12-26" } },
+        { id: "b", summary: "Pagar conta", start: { date: "2026-12-03" }, end: { date: "2026-12-04" } },
+        { id: "c", summary: "Fechadura", start: { dateTime: "2026-12-03T10:00:00-03:00" }, end: { dateTime: "2026-12-03T11:00:00-03:00" } },
+      ],
+      "America/Sao_Paulo",
+    );
+    expect(events).toEqual([{ start: "2026-12-03T10:00:00-03:00", end: "2026-12-03T11:00:00-03:00", blocksAll: false }]);
+  });
+});
+
 describe("eventIdFromKey", () => {
   it("is stable and uses only characters Google accepts", () => {
     const id = eventIdFromKey("conversation:c1:2026-12-03T12:00:00.000Z");

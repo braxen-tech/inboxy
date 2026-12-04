@@ -44,6 +44,7 @@ export interface InitialService {
   name: string;
   price_cents: number;
   duration_minutes: number | null;
+  capacity: number | null;
   description: string | null;
 }
 
@@ -53,6 +54,7 @@ interface ServiceDraft {
   name: string;
   price: string;
   duration: string;
+  capacity: string;
   description: string;
 }
 
@@ -111,6 +113,7 @@ function toState(initial: Props["initial"]): FormState {
       name: s.name,
       price: centsToInput(s.price_cents),
       duration: s.duration_minutes ? String(s.duration_minutes) : "",
+      capacity: s.capacity ? String(s.capacity) : "",
       description: s.description ?? "",
     })),
     paymentRules: initial.paymentRules,
@@ -124,7 +127,7 @@ function servicesForSave(rows: ServiceDraft[]): { services: AgentServiceInput[] 
   const services: AgentServiceInput[] = [];
   for (const r of rows) {
     const name = r.name.trim();
-    if (!name && !r.price.trim() && !r.duration.trim() && !r.description.trim()) continue;
+    if (!name && !r.price.trim() && !r.duration.trim() && !r.capacity.trim() && !r.description.trim()) continue;
     if (!name) return { error: "Dê um nome a cada serviço." };
     const priceCents = inputToCents(r.price);
     if (!r.price.trim() || !Number.isFinite(priceCents) || priceCents < 100) {
@@ -135,6 +138,7 @@ function servicesForSave(rows: ServiceDraft[]): { services: AgentServiceInput[] 
       name,
       priceCents,
       durationMinutes: r.duration.trim() ? Number(r.duration) : null,
+      capacity: r.capacity.trim() ? Number(r.capacity) : null,
       description: r.description.trim(),
     });
   }
@@ -207,7 +211,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
   function addService() {
     setForm((f) => ({
       ...f,
-      services: [...f.services, { key: newKey(), name: "", price: "", duration: "", description: "" }],
+      services: [...f.services, { key: newKey(), name: "", price: "", duration: "", capacity: "", description: "" }],
     }));
     focusNewServiceRef.current = true;
   }
@@ -377,6 +381,15 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                     />
                     <TextField
                       size="small"
+                      label="Clientes no mesmo horário"
+                      placeholder="Agenda"
+                      value={s.capacity}
+                      onChange={(e) => updateService(s.key, { capacity: e.target.value.replace(/\D/g, "") })}
+                      slotProps={{ htmlInput: { inputMode: "numeric" }, inputLabel: { shrink: true } }}
+                      sx={{ flex: 1, minWidth: 110 }}
+                    />
+                    <TextField
+                      size="small"
                       label="Detalhes (opcional)"
                       placeholder="Inclui secagem"
                       value={s.description}
@@ -390,6 +403,12 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                   </Stack>
                 ))}
               </Stack>
+            )}
+            {form.services.length > 0 && (
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
+                Clientes no mesmo horário: deixe vazio para usar as vagas da agenda (Integrações). Ex.: consulta = 1,
+                aula em grupo = 10.
+              </Typography>
             )}
             <Button startIcon={<Plus size={16} />} onClick={addService}>
               Adicionar serviço
