@@ -23,6 +23,7 @@
     "@emotion/styled": "^11.14.1",
     "@livekit/components-react": "^2.9.24",
     "@livekit/rtc-node": "^0.13.35",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@mui/material": "^9.5.0",
     "@mui/material-nextjs": "^9.5.0",
     "@mux/mux-node": "^15.1.0",

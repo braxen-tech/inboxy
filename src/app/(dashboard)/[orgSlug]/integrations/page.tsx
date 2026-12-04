@@ -22,6 +22,9 @@ import { buildChannelWebhookUrl } from "@/application/use-cases/connect-channel"
 import { hasAgentInstructions, isIntegrationsLocked } from "@/lib/onboarding";
 import { getPlan } from "@/lib/plans";
 import { IntegrationsLocked } from "./integrations-locked";
+import { ApiKeysForm } from "./api-keys-form";
+import { listApiKeys } from "@/application/services/api-keys";
+import { PlugZap } from "lucide-react";
 
 interface ConnectionRow {
   id: string;
@@ -150,6 +153,9 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
     }),
   );
   const paymentsAllowed = hasFeature(org, "chat_payments");
+
+  const apiAllowed = hasFeature(org, "api_mcp");
+  const apiKeys = atendimento && apiAllowed ? await listApiKeys(getAdminClient(), org.id) : [];
 
   const plan = getPlan(org.subscription_plan);
   const aiProvider: AiProvider | null = isAiProvider(org.ai_provider) && org.ai_api_key_enc ? org.ai_provider : null;
@@ -319,6 +325,23 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
             }}
           />
         </IntegrationCard>
+        </IntegrationSection>
+      )}
+
+      {atendimento && (
+        <IntegrationSection
+          title="Claude, ChatGPT e outros apps"
+          description="Consulte leads e conversas e responda clientes pelo seu assistente de IA (MCP)."
+        >
+          <IntegrationCard
+            name="Conexão MCP"
+            description="Use o Inboxy dentro do Claude, do ChatGPT ou do seu próprio sistema"
+            summary={apiKeys.length ? `${apiKeys.length} chave${apiKeys.length > 1 ? "s" : ""} ativa${apiKeys.length > 1 ? "s" : ""}` : apiAllowed ? "Nenhuma chave criada" : "Plano Profissional ou superior"}
+            icon={<PlugZap size={20} />}
+            status={apiKeys.length ? "active" : "pending"}
+          >
+            <ApiKeysForm orgSlug={orgSlug} mcpUrl={`${getAppUrl()}/api/mcp`} keys={apiKeys} allowed={apiAllowed} />
+          </IntegrationCard>
         </IntegrationSection>
       )}
 

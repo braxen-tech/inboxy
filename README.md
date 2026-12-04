@@ -128,7 +128,13 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
   `src/lib/validation.ts`). Telefone, CPF/CNPJ (com dígito verificador), CEP e valores em R$ têm máscara
   (`src/lib/masks.ts`, componentes `MaskedTextField` e `MaskedInput`). Senha nova: mínimo de 8 caracteres.
 
-### 9. Assinatura do Inboxy (como cobramos os clientes)
+### 9. Conexão com Claude, ChatGPT e outros apps (MCP)
+- **Para quem:** plano Profissional ou superior (recurso `api_mcp`; exceção por empresa no /admin).
+- **Chaves:** em Integrações → Claude, ChatGPT e outros apps, o admin cria chaves `ibx_…` (até 10). A chave aparece uma vez; o banco guarda só o SHA-256 (`api_keys`). Cada chave é "só consulta" ou "consulta e respostas" e pode ser revogada.
+- **Servidor MCP:** `POST /api/mcp` (Streamable HTTP, sem sessão), autenticado por `Authorization: Bearer ibx_…`. Ferramentas: `list_leads`, `get_lead`, `list_conversations`, `get_conversation` e, com permissão de resposta, `send_message` e `add_internal_note`. Tudo filtrado pela empresa da chave.
+- **Próximos passos:** login OAuth (para o diretório de conectores do Claude/ChatGPT), API REST e webhooks de saída sobre as mesmas chaves.
+
+### 10. Assinatura do Inboxy (como cobramos os clientes)
 - **Recursos e planos:** cada recurso vendável existe uma vez no catálogo `src/lib/plan-features.ts`. Cada plano, em
   `src/lib/plans.ts`, lista os recursos que inclui (`includes`) e seus limites. Os cards de preço, a tabela de
   comparação (home e Assinatura) e os bloqueios do produto (ferramentas da IA, cobrança pelo chat, loja, usuários,

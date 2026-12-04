@@ -7,7 +7,7 @@
  * plans that include it, then check it with `hasFeature` where it is used.
  */
 
-export const FEATURE_SECTIONS = ["Canais", "Atendimento", "Vendas", "Suporte"] as const;
+export const FEATURE_SECTIONS = ["Canais", "Atendimento", "Vendas", "Integrações", "Suporte"] as const;
 export type FeatureSection = (typeof FEATURE_SECTIONS)[number];
 
 export interface FeatureDefinition {
@@ -48,6 +48,12 @@ export const FEATURES = {
     section: "Vendas",
     hint: "A IA mostra produtos do catálogo, monta o carrinho e envia o checkout.",
     enforcement: "ai_tools",
+  },
+  api_mcp: {
+    label: "Conexão com Claude e ChatGPT (MCP)",
+    section: "Integrações",
+    hint: "Consulte leads e conversas e responda clientes pelo Claude, ChatGPT ou seu próprio sistema.",
+    enforcement: "screen",
   },
   priority_support: { label: "Suporte prioritário", section: "Suporte", enforcement: "info" },
   assisted_onboarding: { label: "Onboarding assistido", section: "Suporte", enforcement: "info" },

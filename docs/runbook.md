@@ -172,6 +172,13 @@ fica em `appointments`.
 - **Confirmação:** o webhook marca o pedido em `orders` como pago. Com a conversa na IA, entra a mensagem sintética "[PAGAMENTO CONFIRMADO]" e a IA continua; com um humano, vira nota interna.
 - **Não confundir:** `/api/webhooks/asaas/<orgId>` é a loja do módulo Criador, e `/api/webhooks/asaas-billing` (`ASAAS_BILLING_WEBHOOK_SECRET`) é a assinatura via Asaas.
 
+### Conexão MCP (Claude, ChatGPT)
+
+- **Rota:** `/api/mcp` é pública no middleware e autentica pela chave da empresa (`authenticateApiKey`). 401 = chave ausente, inválida, revogada ou plano sem `api_mcp`.
+- **Chaves:** tabela `api_keys` (hash SHA-256, `scopes` read/write, `last_used_at` atualizado no máximo 1x por minuto). Revogar = `revoked_at`.
+- **Teste rápido:** `claude mcp add --transport http inboxy https://<app>/api/mcp --header "Authorization: Bearer <chave>"`.
+- Mensagens enviadas pelo MCP ficam registradas como da pessoa que criou a chave e tiram a conversa da IA, igual a uma resposta no Inbox.
+
 ### Chat do site (widget)
 
 - Integrações → **Chat no site**: título, boas-vindas, cor, posição e **sites permitidos** (um domínio por linha). O card mostra o `<script>` para colar no site (`public/widget.js` com `data-key="pk_..."`).

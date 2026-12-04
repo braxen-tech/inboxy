@@ -16,6 +16,8 @@ export const AUTH_PUBLIC_PATH_PREFIXES = [
   // Website chat widget: loader script, embedded frame and its public API.
   "/widget",
   "/api/widget",
+  // MCP for Claude/ChatGPT: authenticated by the company's API key in the route itself.
+  "/api/mcp",
 ] as const;
 
 /** Landing → /login?plan=professional: keeps the plan through e-mail confirmation and Google sign-in. */

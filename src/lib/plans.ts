@@ -79,7 +79,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     messageQuota: 2500,
     maxMembers: 5,
     aiIncluded: true,
-    includes: [...CORE, "chat_payments", "store"],
+    includes: [...CORE, "chat_payments", "store", "api_mcp"],
     tagline: "Para quem atende e vende pelo chat",
     highlights: [
       "2.500 respostas de IA por mês",
@@ -94,7 +94,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     messageQuota: 5000,
     maxMembers: 15,
     aiIncluded: true,
-    includes: [...CORE, "chat_payments", "store", "priority_support", "assisted_onboarding"],
+    includes: [...CORE, "chat_payments", "store", "api_mcp", "priority_support", "assisted_onboarding"],
     tagline: "Para equipes com muito volume",
     highlights: [
       "5.000 respostas de IA por mês",
@@ -110,7 +110,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     messageQuota: 20000,
     maxMembers: 5,
     aiIncluded: false,
-    includes: [...CORE, "chat_payments", "store"],
+    includes: [...CORE, "chat_payments", "store", "api_mcp"],
     tagline: "Use a sua própria chave de IA",
     highlights: [
       "Respostas sem limite (uso justo de 20.000/mês)",
