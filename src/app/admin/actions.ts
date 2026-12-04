@@ -6,6 +6,7 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requirePlatformAdmin } from "@/lib/authz-server";
 import { ALL_MODULES, MODULE_PRESETS } from "@/lib/authz";
 import { inviteCompany, resendCompanyInvite } from "@/application/services/platform-admin";
+import { resolveWebhookFailure } from "@/application/services/operational-health";
 
 const planSchema = z.enum(["starter", "professional", "business"]);
 
@@ -107,6 +108,19 @@ export async function companyLifecycleAction(orgId: string, action: LifecycleAct
     action: `organization.${action}`,
     details: { slug: org.slug },
   });
+  revalidatePath("/admin");
+  return { success: true as const };
+}
+
+export async function resolveWebhookFailureAction(id: string) {
+  const auth = await requirePlatformAdmin();
+  if (!auth.ok) return { error: auth.error };
+  if (!z.uuid().safeParse(id).success) return { error: "Falha inválida." };
+  try {
+    await resolveWebhookFailure(getAdminClient(), id);
+  } catch {
+    return { error: "Não foi possível marcar como resolvida." };
+  }
   revalidatePath("/admin");
   return { success: true as const };
 }

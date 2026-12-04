@@ -19,6 +19,7 @@ import {
 import { isBotQueueStatus } from "@/lib/conversation-status";
 import { logger } from "@/lib/logger";
 import { refreshLeadFromOrders } from "./leads";
+import { recordWebhookFailure, runWebhookEventOnce } from "./webhook-events";
 
 export interface ChatPaymentsDeps {
   db: SupabaseClient;
@@ -250,9 +251,6 @@ export async function applyPaymentEvent(
 ): Promise<"processed" | "duplicate" | "unknown_order"> {
   const ctx = { orgId: conn.organization_id, connectionId: conn.id, eventId: event.eventId };
 
-  const { data: seen } = await db.from("processed_webhook_events").select("event_id").eq("event_id", event.eventId).maybeSingle();
-  if (seen) return "duplicate";
-
   let query = db
     .from("orders")
     .select("id, status, conversation_id, contact_id, total_amount, description")
@@ -268,31 +266,38 @@ export async function applyPaymentEvent(
     return "unknown_order";
   }
 
-  await db.from("processed_webhook_events").insert({ event_id: event.eventId, source: "payments" });
+  // The claim is released if the order update throws, so the provider's retry runs it again.
+  const run = await runWebhookEventOnce(db, { eventId: event.eventId, source: "payments" }, async () => {
+    const newStatus = ORDER_STATUS_BY_CHARGE[event.status];
+    if (order.status === "paid" || order.status === newStatus) return;
 
-  const newStatus = ORDER_STATUS_BY_CHARGE[event.status];
-  if (order.status === "paid" || order.status === newStatus) return "processed";
+    const { error } = await db
+      .from("orders")
+      .update({ status: newStatus, ...(event.status === "paid" ? { paid_at: new Date().toISOString() } : {}) })
+      .eq("id", order.id);
+    if (error) throw new Error(`Order status update failed: ${error.message}`);
+    logger.info("Chat charge status updated", { ...ctx, orderId: order.id, status: newStatus });
+    if (order.contact_id) {
+      await refreshLeadFromOrders(db, order.contact_id as string).catch((e) =>
+        logger.warn("refreshLeadFromOrders failed", { ...ctx, error: e instanceof Error ? e.message : String(e) }),
+      );
+    }
 
-  await db
-    .from("orders")
-    .update({ status: newStatus, ...(event.status === "paid" ? { paid_at: new Date().toISOString() } : {}) })
-    .eq("id", order.id);
-  logger.info("Chat charge status updated", { ...ctx, orderId: order.id, status: newStatus });
-  if (order.contact_id) {
-    await refreshLeadFromOrders(db, order.contact_id as string).catch((e) =>
-      logger.warn("refreshLeadFromOrders failed", { ...ctx, error: e instanceof Error ? e.message : String(e) }),
-    );
-  }
-
-  if (event.status === "paid" && order.conversation_id) {
-    await notifyConversationOfPayment(db, {
-      orgId: conn.organization_id,
-      conversationId: order.conversation_id as string,
-      summary: (order.description as string | null) ?? "",
-      total: formatBRL(order.total_amount as number),
-    });
-  }
-  return "processed";
+    if (event.status === "paid" && order.conversation_id) {
+      // The payment is already recorded: a failure here must not undo it, only be visible.
+      try {
+        await notifyConversationOfPayment(db, {
+          orgId: conn.organization_id,
+          conversationId: order.conversation_id as string,
+          summary: (order.description as string | null) ?? "",
+          total: formatBRL(order.total_amount as number),
+        });
+      } catch (error) {
+        await recordWebhookFailure(db, "payments_notify", error, { ...ctx, orderId: order.id });
+      }
+    }
+  });
+  return run.status === "duplicate" ? "duplicate" : "processed";
 }
 
 async function notifyConversationOfPayment(
@@ -340,10 +345,7 @@ async function notifyConversationOfPayment(
     })
     .select("id")
     .single();
-  if (error || !msg) {
-    logger.error("Payment webhook: could not insert synthetic message", { ...p, error: error?.message });
-    return;
-  }
+  if (error || !msg) throw new Error(`Could not insert payment context message: ${error?.message ?? "no row"}`);
   await getEventBus().emit({
     type: "message.received",
     payload: {

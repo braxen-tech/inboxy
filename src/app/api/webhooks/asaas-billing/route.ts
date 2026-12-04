@@ -5,6 +5,7 @@ import { PLANS } from "@/lib/plans";
 import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
+import { recordWebhookFailure, runWebhookEventOnce } from "@/application/services/webhook-events";
 
 const CONFIRMED_EVENTS = new Set([
   "PAYMENT_CONFIRMED",
@@ -58,59 +59,54 @@ export async function POST(request: Request) {
   const db = getAdminClient();
   const eventId = `asaas_billing:${payment.id}:${event}`;
 
-  const { data: existing } = await db
-    .from("processed_webhook_events")
-    .select("event_id")
-    .eq("event_id", eventId)
-    .maybeSingle();
-
-  if (existing) {
-    return NextResponse.json({ status: "already_processed" });
-  }
-
-  await db.from("processed_webhook_events").insert({ event_id: eventId, source: "asaas_billing" });
-
   const ctx = { orgId: ref.orgId, plan: ref.plan, event, paymentId: payment.id };
 
-  if (CONFIRMED_EVENTS.has(event)) {
-    const { error } = await db
-      .from("organizations")
-      .update({
-        subscription_status: "active",
-        subscription_plan: ref.plan,
-        message_quota: PLANS[ref.plan].messageQuota,
-        asaas_subscription_id: payment.subscription ?? null,
-        asaas_customer_id: payment.customer ?? null,
-        subscription_current_period_end: payment.nextDueDate ?? null,
-      })
-      .eq("id", ref.orgId);
+  try {
+    const run = await runWebhookEventOnce(db, { eventId, source: "asaas_billing" }, async () => {
+      if (CONFIRMED_EVENTS.has(event)) {
+        const { error } = await db
+          .from("organizations")
+          .update({
+            subscription_status: "active",
+            subscription_plan: ref.plan,
+            message_quota: PLANS[ref.plan].messageQuota,
+            asaas_subscription_id: payment.subscription ?? null,
+            asaas_customer_id: payment.customer ?? null,
+            subscription_current_period_end: payment.nextDueDate ?? null,
+          })
+          .eq("id", ref.orgId);
 
-    if (error) {
-      logger.error("Asaas billing webhook: failed to activate subscription", { ...ctx, error: error.message });
-      return NextResponse.json({ error: "DB update failed" }, { status: 500 });
-    }
+        if (error) throw new Error(`Failed to activate subscription: ${error.message}`);
 
-    logger.info("Platform subscription activated", ctx);
-    captureServerEvent("platform_subscription_activated", ctx);
-  } else if (event === "PAYMENT_OVERDUE") {
-    await db.from("organizations").update({ subscription_status: "past_due" }).eq("id", ref.orgId);
-    logger.warn("Platform subscription payment overdue", ctx);
-  } else if (event === "PAYMENT_DELETED") {
-    const { data: org } = await db
-      .from("organizations")
-      .select("asaas_subscription_id")
-      .eq("id", ref.orgId)
-      .maybeSingle();
+        logger.info("Platform subscription activated", ctx);
+        captureServerEvent("platform_subscription_activated", ctx);
+      } else if (event === "PAYMENT_OVERDUE") {
+        const { error } = await db.from("organizations").update({ subscription_status: "past_due" }).eq("id", ref.orgId);
+        if (error) throw new Error(`Failed to mark subscription past due: ${error.message}`);
+        logger.warn("Platform subscription payment overdue", ctx);
+      } else if (event === "PAYMENT_DELETED") {
+        const { data: org } = await db
+          .from("organizations")
+          .select("asaas_subscription_id")
+          .eq("id", ref.orgId)
+          .maybeSingle();
 
-    if (org?.asaas_subscription_id === payment.subscription) {
-      await db
-        .from("organizations")
-        .update({ subscription_status: "canceled", asaas_subscription_id: null, message_quota: 0 })
-        .eq("id", ref.orgId);
-      logger.info("Platform subscription canceled", ctx);
-    }
-  } else {
-    logger.info("Asaas billing webhook: unhandled event", ctx);
+        if (org?.asaas_subscription_id === payment.subscription) {
+          const { error } = await db
+            .from("organizations")
+            .update({ subscription_status: "canceled", asaas_subscription_id: null, message_quota: 0 })
+            .eq("id", ref.orgId);
+          if (error) throw new Error(`Failed to cancel subscription: ${error.message}`);
+          logger.info("Platform subscription canceled", ctx);
+        }
+      } else {
+        logger.info("Asaas billing webhook: unhandled event", ctx);
+      }
+    });
+    if (run.status === "duplicate") return NextResponse.json({ status: "already_processed" });
+  } catch (error) {
+    await recordWebhookFailure(db, "asaas_billing", error, { eventId, ...ctx });
+    return NextResponse.json({ error: "Processing failed" }, { status: 500 });
   }
 
   return NextResponse.json({ status: "ok" });

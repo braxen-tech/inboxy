@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
+import { recordWebhookFailure } from "@/application/services/webhook-events";
 import { ingestInboundMessage } from "@/application/services/inbound-message";
 import { getChannelConnection, nativeIngestParams } from "@/application/services/channel-connections";
 import {
@@ -11,7 +12,6 @@ import {
   getWidgetThread,
   verifyWebSession,
 } from "@/application/services/web-chat";
-import { logger } from "@/lib/logger";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
 /** New messages for the visitor (AI, team and system replies; never internal notes). */
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
       contactMetadata: { ...params.contactMetadata, ...(session.page_url ? { web_page_url: session.page_url } : {}) },
     });
   } catch (error) {
-    logger.error("Web chat: ingest failed", { connectionId: conn.id, error: String(error) });
+    await recordWebhookFailure(db, "web_chat", error, { connectionId: conn.id, orgId: conn.organization_id });
     return NextResponse.json({ error: "failed" }, { status: 500 });
   }
   await db.from("web_chat_sessions").update({ last_seen_at: new Date().toISOString() }).eq("id", session.id);

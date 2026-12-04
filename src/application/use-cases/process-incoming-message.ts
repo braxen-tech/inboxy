@@ -19,7 +19,7 @@ import { sendToConversation, type SendableConversation } from "@/application/ser
 import { listAssignableMembers } from "@/application/services/team";
 import { HISTORY_FETCH_LIMIT, selectHistoryWindow, type HistoryRow } from "@/application/services/agent-history";
 import { logger } from "@/lib/logger";
-import { captureServerEvent } from "@/lib/posthog-server";
+import { captureServerEvent, captureServerException } from "@/lib/posthog-server";
 import {
   reportAgentRunFailed,
   reportMessageSendFailed,
@@ -269,14 +269,22 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
 
     const { reply, inputTokens, outputTokens } = agentResult.value;
     if (!reply || reply.trim().length === 0) {
-      reportPipelineAbort("empty_reply", ctx);
+      // Not retried: the run may already have used tools (booking, payment link), so a rerun could repeat them.
+      reportPipelineAbort("empty_reply", ctx, "error");
+      await db.from("messages").update({ status: "failed" }).eq("id", messageId);
+      await escalateAfterAgentFailure({ db, sendDeps, sendable }, { ctx, reason: "a IA não gerou uma resposta" });
       return;
     }
 
+    // The HTTP adapters already retry network errors and 5xx; what is left won't fix itself on a rerun.
     const sent = await sendToConversation(sendDeps, sendable, reply);
     if (!sent.ok) {
-      reportMessageSendFailed(ctx, { code: "API_ERROR", message: sent.message });
+      reportMessageSendFailed(ctx, { code: sent.code, message: sent.message });
       await db.from("messages").update({ status: "failed" }).eq("id", messageId);
+      await escalateAfterAgentFailure(
+        { db, sendDeps, sendable },
+        { ctx, reason: `envio falhou: ${sent.message}`, undeliveredReply: reply, notifyCustomer: false },
+      );
       return;
     }
 
@@ -307,7 +315,14 @@ async function escalateAfterAgentFailure(
     sendDeps: Parameters<typeof sendToConversation>[0];
     sendable: SendableConversation;
   },
-  p: { ctx: { orgId: string; conversationId: string; correlationId: string }; reason: string },
+  p: {
+    ctx: { orgId: string; conversationId: string; correlationId: string };
+    reason: string;
+    /** The AI's answer that could not be delivered: kept in the note so a person can send it. */
+    undeliveredReply?: string;
+    /** False when the channel itself is failing: another send would fail the same way. */
+    notifyCustomer?: boolean;
+  },
 ): Promise<void> {
   const { db, sendDeps, sendable } = deps;
   const { ctx } = p;
@@ -323,12 +338,15 @@ async function escalateAfterAgentFailure(
       organization_id: ctx.orgId,
       conversation_id: ctx.conversationId,
       direction: "outbound",
-      content: `🤖 A IA não conseguiu responder esta mensagem (${p.reason.slice(0, 200)}). Conversa enviada para atendimento humano.`,
+      content: p.undeliveredReply
+        ? `🤖 A IA respondeu, mas a mensagem não chegou ao cliente (${p.reason.slice(0, 200)}). Conversa enviada para atendimento humano. Resposta que a IA tentou enviar:\n\n${p.undeliveredReply.slice(0, 3000)}`
+        : `🤖 A IA não conseguiu responder esta mensagem (${p.reason.slice(0, 200)}). Conversa enviada para atendimento humano.`,
       status: "replied",
       sender_type: "system",
       is_internal_note: true,
     });
 
+    if (p.notifyCustomer === false) return;
     const sent = await sendToConversation(sendDeps, sendable, AGENT_FAILURE_CUSTOMER_MESSAGE);
     if (sent.ok) {
       await db.from("messages").insert({
@@ -345,6 +363,7 @@ async function escalateAfterAgentFailure(
     }
   } catch (err) {
     logger.error("Escalation after agent failure failed", { ...ctx, error: String(err) });
+    captureServerException(err, { ...ctx, stage: "escalation" });
   }
 }
 

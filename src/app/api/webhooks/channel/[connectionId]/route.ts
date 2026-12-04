@@ -9,9 +9,9 @@ import {
   nativeIngestParams,
 } from "@/application/services/channel-connections";
 import { ingestInboundMessage } from "@/application/services/inbound-message";
+import { recordWebhookFailure } from "@/application/services/webhook-events";
 import { logger } from "@/lib/logger";
 import { logWebhookHandled, logWebhookIgnored } from "@/lib/operational-telemetry";
-import { captureServerException } from "@/lib/posthog-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
 const WEBHOOK = "channel";
@@ -101,11 +101,10 @@ export async function POST(request: Request, { params }: Ctx) {
     logWebhookHandled(WEBHOOK, "message_received", { ...ctx, count: parsed.value.length });
     return NextResponse.json({ status: "ok" });
   } catch (err) {
-    logger.error("Channel webhook error", { ...ctx, error: String(err) });
-    captureServerException(err, { orgId: conn.organization_id });
-    await db.from("webhook_failures").insert({
-      payload: { connectionId, messages: parsed.value.map((m) => m.externalMessageId) },
-      error: String(err),
+    // 5xx on purpose: Meta and Telegram retry, and ingestion resumes safely (see ingestInboundMessage).
+    await recordWebhookFailure(db, WEBHOOK, err, {
+      ...ctx,
+      messages: parsed.value.map((m) => m.externalMessageId),
     });
     return NextResponse.json({ error: "Processing failed" }, { status: 500 });
   }

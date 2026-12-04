@@ -48,6 +48,14 @@ function conversationFields(key: ConversationKey): Record<string, string | numbe
   };
 }
 
+/**
+ * Failures throw on purpose: the webhook answers 5xx and the provider (Meta, Telegram, the widget) retries.
+ * Returning quietly would acknowledge a message nobody stored or answered.
+ *
+ * Order matters for retries: the event is marked processed only after the AI run was requested, and a
+ * retry that finds the message already stored (previous attempt died midway) resumes from there. Starting
+ * the workflow is idempotent per message, so a resumed delivery never answers twice.
+ */
 export async function ingestInboundMessage(
   db: SupabaseClient,
   input: IngestInput,
@@ -69,7 +77,7 @@ export async function ingestInboundMessage(
     return;
   }
 
-  const { data: contact } = await db
+  const { data: contact, error: contactError } = await db
     .from("contacts")
     .upsert(
       {
@@ -83,10 +91,7 @@ export async function ingestInboundMessage(
     .select("id, metadata")
     .single();
 
-  if (!contact) {
-    logger.error("Contact upsert failed", ctx);
-    return;
-  }
+  if (!contact) throw new Error(`Contact upsert failed: ${contactError?.message ?? "no row"}`);
 
   if (input.contactMetadata) {
     const existingMetadata =
@@ -116,15 +121,17 @@ export async function ingestInboundMessage(
   for (const [column, value] of Object.entries(conversationFilter(key))) {
     lookup = lookup.eq(column, value);
   }
-  let { data: conversation } = await lookup
+  const { data: found, error: lookupError } = await lookup
     .neq("status", "closed")
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+  if (lookupError) throw new Error(`Conversation lookup failed: ${lookupError.message}`);
+  let conversation = found;
 
   const now = new Date().toISOString();
   if (!conversation) {
-    const { data: newConv } = await db
+    const { data: newConv, error: insertConvError } = await db
       .from("conversations")
       .insert({
         organization_id: orgId,
@@ -136,6 +143,7 @@ export async function ingestInboundMessage(
       })
       .select("id, status")
       .single();
+    if (!newConv) throw new Error(`Conversation insert failed: ${insertConvError?.message ?? "no row"}`);
     conversation = newConv;
   } else {
     await db
@@ -158,11 +166,6 @@ export async function ingestInboundMessage(
     }
   }
 
-  if (!conversation) {
-    logger.error("Conversation upsert failed", ctx);
-    return;
-  }
-
   await cancelPendingFollowups(db, conversation.id, "inbound_message");
 
   const { data: insertedMsg, error: msgError } = await db
@@ -179,19 +182,27 @@ export async function ingestInboundMessage(
     .select("id")
     .single();
 
-  if (msgError?.code === "23505") {
-    logger.info("Duplicate message, skipping", ctx);
-    return;
+  let messageId = insertedMsg?.id as string | undefined;
+  const resumed = msgError?.code === "23505";
+  if (resumed) {
+    // Stored by an earlier delivery that never finished (the processed_webhook_events check above passed).
+    const { data: stored } = await db
+      .from("messages")
+      .select("id")
+      .eq("conversation_id", conversation.id)
+      .eq("external_message_id", eventId)
+      .maybeSingle();
+    if (!stored) {
+      logger.info("Duplicate message, skipping", ctx);
+      return;
+    }
+    messageId = stored.id as string;
+    logger.warn("Resuming inbound message from an unfinished delivery", { ...ctx, messageId });
+  } else if (!messageId) {
+    throw new Error(`Message insert failed: ${msgError?.message ?? "no row"}`);
   }
 
-  if (!insertedMsg) {
-    logger.error("Message insert failed", { ...ctx, error: msgError });
-    return;
-  }
-
-  await db.from("processed_webhook_events").insert({ event_id: eventId, source: input.source });
-
-  await incrementUsage(db, orgId, { messagesIn: 1 });
+  if (!resumed) await incrementUsage(db, orgId, { messagesIn: 1 });
 
   const channelAllowsBot =
     !options.initialConversationStatus || isBotQueueStatus(options.initialConversationStatus);
@@ -205,6 +216,7 @@ export async function ingestInboundMessage(
       conversationId: conversation.id,
       status: conversation.status,
     });
+    await markEventProcessed(db, eventId, input.source);
     return;
   }
 
@@ -213,10 +225,18 @@ export async function ingestInboundMessage(
     payload: {
       orgId: toOrgId(orgId),
       conversationId: toConversationId(conversation.id),
-      messageId: toMessageId(insertedMsg.id),
+      messageId: toMessageId(messageId as string),
       correlationId,
     },
   });
 
-  logger.info("Inbound message enqueued (workflow)", { ...ctx, conversationId: conversation.id });
+  await markEventProcessed(db, eventId, input.source);
+
+  logger.info("Inbound message enqueued (workflow)", { ...ctx, conversationId: conversation.id, messageId });
+}
+
+async function markEventProcessed(db: SupabaseClient, eventId: string, source: string): Promise<void> {
+  const { error } = await db.from("processed_webhook_events").insert({ event_id: eventId, source });
+  // 23505: a concurrent delivery got there first. Anything else is harmless here (the message row dedups).
+  if (error && error.code !== "23505") logger.warn("Could not mark inbound event processed", { eventId, error: error.message });
 }

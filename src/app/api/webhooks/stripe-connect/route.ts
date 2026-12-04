@@ -9,6 +9,7 @@ import { sendEmail } from "@/lib/send-email";
 import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
+import { recordWebhookFailure, runWebhookEventOnce } from "@/application/services/webhook-events";
 
 export async function POST(request: Request) {
   scheduleTelemetryFlush();
@@ -34,22 +35,11 @@ export async function POST(request: Request) {
   const db = getAdminClient();
   const eventId = `stripe_connect:${event.id}`;
 
-  const { data: existing } = await db
-    .from("processed_webhook_events")
-    .select("event_id")
-    .eq("event_id", eventId)
-    .maybeSingle();
-
-  if (existing) {
-    return NextResponse.json({ status: "already_processed" });
-  }
-
-  await db.from("processed_webhook_events").insert({ event_id: eventId, source: "stripe_connect" });
-
   try {
-    await handleConnectEvent(db, event);
+    const run = await runWebhookEventOnce(db, { eventId, source: "stripe_connect" }, () => handleConnectEvent(db, event));
+    if (run.status === "duplicate") return NextResponse.json({ status: "already_processed" });
   } catch (error) {
-    logger.error("Stripe connect webhook handler error", { eventId, error: String(error) });
+    await recordWebhookFailure(db, "stripe_connect", error, { eventId, type: event.type });
     return NextResponse.json({ error: "Handler error" }, { status: 500 });
   }
 

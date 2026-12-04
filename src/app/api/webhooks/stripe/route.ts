@@ -7,6 +7,7 @@ import type { PlanId } from "@/lib/plans";
 import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
+import { recordWebhookFailure, runWebhookEventOnce } from "@/application/services/webhook-events";
 
 export async function POST(request: Request) {
   scheduleTelemetryFlush();
@@ -32,22 +33,11 @@ export async function POST(request: Request) {
   const db = getAdminClient();
   const eventId = `stripe_billing:${event.id}`;
 
-  const { data: existing } = await db
-    .from("processed_webhook_events")
-    .select("event_id")
-    .eq("event_id", eventId)
-    .maybeSingle();
-
-  if (existing) {
-    return NextResponse.json({ status: "already_processed" });
-  }
-
-  await db.from("processed_webhook_events").insert({ event_id: eventId, source: "stripe_billing" });
-
   try {
-    await handleBillingEvent(db, event);
+    const run = await runWebhookEventOnce(db, { eventId, source: "stripe_billing" }, () => handleBillingEvent(db, event));
+    if (run.status === "duplicate") return NextResponse.json({ status: "already_processed" });
   } catch (error) {
-    logger.error("Stripe billing webhook handler error", { eventId, error: String(error) });
+    await recordWebhookFailure(db, "stripe_billing", error, { eventId, type: event.type });
     return NextResponse.json({ error: "Handler error" }, { status: 500 });
   }
 

@@ -1,7 +1,9 @@
 import { RetryableError, getStepMetadata } from "workflow";
 import { runProcessIncomingMessageJobSafe } from "@/application/services/process-message-job";
 import { tryLockAgentRun, unlockAgentRun } from "@/application/services/agent-run-lock";
+import { escalateUnprocessedMessage } from "@/application/services/unprocessed-message";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
+import { logger } from "@/lib/logger";
 import { captureServerException } from "@/lib/posthog-server";
 import { flushPostHogTelemetry } from "@/lib/posthog-telemetry";
 import { requestLeadClassification, scheduleSilenceFollowup } from "./start";
@@ -17,7 +19,12 @@ export interface ProcessMessageInput {
 export async function processMessageWorkflow(input: ProcessMessageInput) {
   "use workflow";
 
-  await lockConversationStep(input.conversationId);
+  try {
+    await lockConversationStep(input.conversationId);
+  } catch (error) {
+    await recordFailureStep(input, `lock: ${error instanceof Error ? error.message : String(error)}`);
+    return { ok: false };
+  }
   try {
     await runAgentStep(input);
   } catch (error) {
@@ -30,14 +37,14 @@ export async function processMessageWorkflow(input: ProcessMessageInput) {
   return { ok: true };
 }
 
-/** Waits (up to ~5 min) while another run answers the same conversation. */
+/** Waits while another run answers the same conversation: longer than the lock's own expiry (330 s). */
 async function lockConversationStep(conversationId: string) {
   "use step";
   if (!(await tryLockAgentRun(getAdminClient(), conversationId))) {
     throw new RetryableError("conversation busy", { retryAfter: 5_000 });
   }
 }
-lockConversationStep.maxRetries = 60;
+lockConversationStep.maxRetries = 80;
 
 async function runAgentStep(input: ProcessMessageInput) {
   "use step";
@@ -51,10 +58,14 @@ async function unlockConversationStep(conversationId: string) {
   await unlockAgentRun(getAdminClient(), conversationId);
 }
 
+/** Every retry failed: make it visible (PostHog, /admin) and hand the conversation to a person. */
 async function recordFailureStep(input: ProcessMessageInput, message: string) {
   "use step";
+  const db = getAdminClient();
+  logger.error("Message processing gave up", { ...input, error: message });
   captureServerException(new Error(message), { ...input });
-  await getAdminClient().from("webhook_failures").insert({ payload: input, error: message });
+  await db.from("webhook_failures").insert({ payload: { source: "process_message", ...input }, error: message });
+  await escalateUnprocessedMessage(db, { ...input, error: message });
   await flushPostHogTelemetry();
 }
 

@@ -3,6 +3,7 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { AesSecretStore, isValidEncryptionKeyHex } from "@/infrastructure/crypto/aes-secret-store";
 import { createPaymentProvider } from "@/infrastructure/adapters/payment-provider-factory";
 import { applyPaymentEvent, decryptConnection, type PaymentConnectionRow } from "@/application/services/chat-payments";
+import { recordWebhookFailure } from "@/application/services/webhook-events";
 import { logger } from "@/lib/logger";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
@@ -48,6 +49,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ con
   }
   if (!parsed.value) return NextResponse.json({ status: "ignored" });
 
-  const result = await applyPaymentEvent(db, conn, parsed.value);
-  return NextResponse.json({ status: result });
+  try {
+    const result = await applyPaymentEvent(db, conn, parsed.value);
+    return NextResponse.json({ status: result });
+  } catch (error) {
+    await recordWebhookFailure(db, "payments", error, {
+      connectionId,
+      orgId: conn.organization_id,
+      eventId: parsed.value.eventId,
+    });
+    return NextResponse.json({ error: "Processing failed" }, { status: 500 });
+  }
 }

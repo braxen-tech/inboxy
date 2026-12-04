@@ -63,7 +63,15 @@ function slugify(name: string) {
     .slice(0, 50);
 }
 
-export function CompaniesAdmin({ companies, adminEmail }: { companies: CompanyRow[]; adminEmail: string }) {
+export function CompaniesAdmin({
+  companies,
+  adminEmail,
+  healthSlot,
+}: {
+  companies: CompanyRow[];
+  adminEmail: string;
+  healthSlot?: React.ReactNode;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [filter, setFilter] = useState<"all" | CompanyStatus>("all");
@@ -109,6 +117,7 @@ export function CompaniesAdmin({ companies, adminEmail }: { companies: CompanyRo
       </Box>
 
       <Box sx={{ maxWidth: 1200, mx: "auto", px: { xs: 2, sm: 3 }, py: 3 }}>
+        {healthSlot}
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ mb: 2, alignItems: { sm: "center" } }}>
           <Box sx={{ flex: 1 }}>
             <Typography variant="h5">Empresas</Typography>

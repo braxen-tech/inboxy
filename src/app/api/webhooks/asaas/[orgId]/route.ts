@@ -9,6 +9,7 @@ import { AesSecretStore, isValidEncryptionKeyHex } from "@/infrastructure/crypto
 import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
+import { recordWebhookFailure, runWebhookEventOnce } from "@/application/services/webhook-events";
 
 // Asaas payment events that mean the order is confirmed
 const CONFIRMED_EVENTS = new Set([
@@ -91,59 +92,56 @@ export async function POST(
   }
 
   const eventId = `asaas:${payment.id}:${event}`;
+  const externalReference = payment.externalReference;
 
-  const { data: existing } = await db
-    .from("processed_webhook_events")
-    .select("event_id")
-    .eq("event_id", eventId)
-    .maybeSingle();
+  try {
+    const run = await runWebhookEventOnce(db, { eventId, source: "asaas" }, async () => {
+      const digitalPurchaseId = parseDigitalPurchaseReference(externalReference);
 
-  if (existing) {
-    return NextResponse.json({ status: "already_processed" });
-  }
+      if (digitalPurchaseId) {
+        if (CONFIRMED_EVENTS.has(event)) {
+          await handleDigitalPurchaseConfirmed(db, org, digitalPurchaseId, payment, ctx);
+        } else if (event === "PAYMENT_OVERDUE" || event === "PAYMENT_DELETED") {
+          await db
+            .from("digital_product_purchases")
+            .update({ status: "canceled" })
+            .eq("id", digitalPurchaseId);
+          logger.info("Digital purchase canceled", { ...ctx, digitalPurchaseId });
+        } else {
+          logger.info("Asaas webhook: unhandled digital purchase event", ctx);
+        }
+        return;
+      }
 
-  await db.from("processed_webhook_events").insert({ event_id: eventId, source: "asaas" });
+      const courseEnrollmentId = parseCourseEnrollmentReference(externalReference);
 
-  const digitalPurchaseId = parseDigitalPurchaseReference(payment.externalReference);
+      if (courseEnrollmentId) {
+        if (CONFIRMED_EVENTS.has(event)) {
+          await handleCourseEnrollmentConfirmed(db, org, courseEnrollmentId, payment, ctx);
+        } else if (event === "PAYMENT_OVERDUE" || event === "PAYMENT_DELETED") {
+          await db
+            .from("course_enrollments")
+            .update({ status: "canceled" })
+            .eq("id", courseEnrollmentId);
+          logger.info("Course enrollment canceled", { ...ctx, courseEnrollmentId });
+        } else {
+          logger.info("Asaas webhook: unhandled course enrollment event", ctx);
+        }
+        return;
+      }
 
-  if (digitalPurchaseId) {
-    if (CONFIRMED_EVENTS.has(event)) {
-      await handleDigitalPurchaseConfirmed(db, org, digitalPurchaseId, payment, ctx);
-    } else if (event === "PAYMENT_OVERDUE" || event === "PAYMENT_DELETED") {
-      await db
-        .from("digital_product_purchases")
-        .update({ status: "canceled" })
-        .eq("id", digitalPurchaseId);
-      logger.info("Digital purchase canceled", { ...ctx, digitalPurchaseId });
-    } else {
-      logger.info("Asaas webhook: unhandled digital purchase event", ctx);
-    }
-    return NextResponse.json({ status: "ok" });
-  }
-
-  const courseEnrollmentId = parseCourseEnrollmentReference(payment.externalReference);
-
-  if (courseEnrollmentId) {
-    if (CONFIRMED_EVENTS.has(event)) {
-      await handleCourseEnrollmentConfirmed(db, org, courseEnrollmentId, payment, ctx);
-    } else if (event === "PAYMENT_OVERDUE" || event === "PAYMENT_DELETED") {
-      await db
-        .from("course_enrollments")
-        .update({ status: "canceled" })
-        .eq("id", courseEnrollmentId);
-      logger.info("Course enrollment canceled", { ...ctx, courseEnrollmentId });
-    } else {
-      logger.info("Asaas webhook: unhandled course enrollment event", ctx);
-    }
-    return NextResponse.json({ status: "ok" });
-  }
-
-  if (CONFIRMED_EVENTS.has(event)) {
-    await handlePaymentConfirmed(db, org, payment.externalReference, payment, ctx);
-  } else if (event === "PAYMENT_OVERDUE" || event === "PAYMENT_DELETED") {
-    await handlePaymentFailed(db, payment.externalReference, event, ctx);
-  } else {
-    logger.info("Asaas webhook: unhandled event", ctx);
+      if (CONFIRMED_EVENTS.has(event)) {
+        await handlePaymentConfirmed(db, org, externalReference, payment, ctx);
+      } else if (event === "PAYMENT_OVERDUE" || event === "PAYMENT_DELETED") {
+        await handlePaymentFailed(db, externalReference, event, ctx);
+      } else {
+        logger.info("Asaas webhook: unhandled event", ctx);
+      }
+    });
+    if (run.status === "duplicate") return NextResponse.json({ status: "already_processed" });
+  } catch (error) {
+    await recordWebhookFailure(db, "asaas", error, { eventId, ...ctx });
+    return NextResponse.json({ error: "Processing failed" }, { status: 500 });
   }
 
   return NextResponse.json({ status: "ok" });

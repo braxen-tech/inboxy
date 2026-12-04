@@ -72,7 +72,8 @@ Cada conexão tem URL própria: `POST /api/webhooks/channel/<connectionId>`.
 - Agente vê **Minhas** e **Não atribuídas** e clica em **Assumir**. Admin vê tudo e usa **Atribuir a**.
 - Responder pelo Inbox tira a conversa da IA (vira `open` e atribuída a quem respondeu). **Devolver para a IA** volta para `pending`. **Nota interna** nunca vai para o cliente nem para a IA.
 - **WhatsApp — janela de 24h:** depois de 24h sem mensagem do cliente, o envio é bloqueado (a Meta exige template).
-- Se a IA falhar 3 vezes seguidas na mesma mensagem, a conversa vai para a fila humana com nota interna e o cliente recebe "um atendente vai continuar".
+- Se a IA falhar 3 vezes seguidas na mesma mensagem, ou devolver uma resposta vazia, a conversa vai para a fila humana com nota interna e o cliente recebe "um atendente vai continuar".
+- Se a IA respondeu mas o envio falhou (bot bloqueado, canal desconectado, janela de 24h), a conversa vai para a fila humana e a nota interna traz a resposta que não chegou, para alguém enviar.
 - Atualização da tela: polling a cada 5 s.
 
 ### Contexto da IA em conversas longas
@@ -191,8 +192,8 @@ curl https://your-domain.vercel.app/api/health
 ### Message processing (Vercel Workflow)
 Inbound messages and KB uploads go through `EventBus` → `WorkflowEventBus` (`src/workflows/`), which starts durable runs:
 1. Webhook persists message → `message.received` → `processMessageWorkflow`
-2. One run at a time per conversation (`conversations.agent_lock_until`, waits up to ~5 min), agent step with 2 retries
-3. Failures after retries land in `webhook_failures` (DLQ)
+2. One run at a time per conversation (`conversations.agent_lock_until`, waits up to ~7 min, longer than the lock's 330 s expiry), agent step with 2 retries
+3. Failures after retries land in `webhook_failures` (DLQ) **and** the conversation goes to the human queue with an internal note (`escalateUnprocessedMessage`)
 
 Workflows: `processMessageWorkflow`, `ingestKbDocumentWorkflow`, `classifyLeadWorkflow` (debounce of 30 min per conversation via a hook, max 6h), `silenceFollowupWorkflow` (started/woken after each AI reply; sleeps until `last_inbound_at + followup_idle_minutes`, re-checks the rules, sends one automatic nudge) and `manualFollowupWorkflow` (follow-ups scheduled by the AI; sleeps until `scheduled_at`, woken when the AI moves it). Rules live in `src/application/use-cases/dispatch-followups.ts`.
 Vercel Cron (`vercel.json`, daily 09:00 UTC) calls `/api/cron/workflows` with `CRON_SECRET`: a safety-net sweep that sends any follow-up the workflows missed (e.g. a run lost during a deploy). Run it by hand: `curl -H "Authorization: Bearer $CRON_SECRET" https://inboxy.braxentech.com/api/cron/workflows`.
@@ -210,7 +211,7 @@ Regras completas: README → "Follow-up automático". Resumo do que olhar:
 
 ### Workflows dashboard
 - Vercel → project → Observability → Workflows: runs, steps, retries and failures
-- Failed messages go to `webhook_failures` table for manual replay
+- Failed messages go to `webhook_failures` table, shown in **/admin → Saúde da operação**
 
 ### Stripe Billing (staging)
 - Webhook de prod aponta para `inboxy.braxentech.com/api/webhooks/stripe` — **staging não recebe eventos**
@@ -270,8 +271,29 @@ Integrações → reconecte o canal (WhatsApp: confira token e app secret; Teleg
 
 ## Incident Response
 
+### Painel "Saúde da operação" (/admin)
+Primeiro lugar para olhar. Mostra os últimos 7 dias:
+- **Clientes sem resposta:** mensagem do cliente sem nenhuma resposta (da IA ou de uma pessoa) há mais de 10 min, em conversa
+  não encerrada. Uma por conversa, com link para o Inbox. Notas internas não contam como resposta.
+- **Falhas registradas:** linhas abertas de `webhook_failures`, com a origem (`payload.source`), a empresa e o erro.
+  Depois de tratar, clique em **Resolvida** (grava `resolved_at`).
+O detalhe de cada erro (stack, contexto, `correlationId`) está no PostHog: Error tracking e Logs.
+
+### O que acontece quando algo falha
+| Falha | Comportamento |
+|---|---|
+| Banco ou workflow indisponível ao receber mensagem (WhatsApp, Telegram, chat do site) | O webhook responde 500 e o provedor reenvia. A mensagem já gravada é retomada sem contar uso duas vezes, e o evento só vira "processado" depois de a IA ser acionada. |
+| IA com erro temporário (limite, timeout) | Até 3 tentativas. Na última, fila humana + nota + aviso ao cliente. |
+| Erro inesperado no processamento (bug, configuração) | Depois das tentativas: `webhook_failures`, PostHog e fila humana com nota. |
+| Envio da resposta falhou | 3 tentativas HTTP para rede e 5xx. Depois, fila humana e nota com a resposta não entregue. A IA não roda de novo, para não repetir agendamento ou cobrança. |
+| Webhook de pagamento ou assinatura (Asaas, Stripe) com erro | O evento só fica marcado se o processamento terminar. Se falhar, a marca é desfeita, a rota responde 500 e o provedor reenvia (`runWebhookEventOnce`). |
+| Pagamento confirmado mas o aviso na conversa falhou | O pedido continua pago; a falha aparece no painel como "Aviso de pagamento na conversa". |
+
 ### Failed webhook
-Falhas de processamento ficam em `webhook_failures` (payload + erro). A Meta e o Telegram reenviam webhooks que não recebem 200; o Inboxy deduplica por id da mensagem.
+Falhas ficam em `webhook_failures` (`payload.source` diz onde) e aparecem no painel. A Meta, o Telegram, o Asaas e o Stripe
+reenviam webhooks que não recebem 2xx; o Inboxy deduplica pela tabela `processed_webhook_events`.
+Se uma função morrer no meio (timeout) depois de marcar um evento de pagamento, a marca fica: reenvie o evento pelo painel do
+provedor depois de apagar a linha do `event_id` em `processed_webhook_events`.
 
 ### Token/secret rotation
 1. Generate new `ENCRYPTION_KEY`

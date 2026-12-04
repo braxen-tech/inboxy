@@ -229,4 +229,29 @@ describe("processIncomingMessage (native channels)", () => {
     await processIncomingMessage(last.deps, { ...input, isFinalAttempt: true });
     expect(last.run).toHaveBeenCalledOnce();
   });
+
+  it("hands off with the undelivered reply in a note when the send fails", async () => {
+    const { deps, calls } = setup();
+    sendMock.mockResolvedValueOnce({ ok: false, code: "SEND_FAILED", message: "Forbidden: bot was blocked" });
+
+    await processIncomingMessage(deps, input);
+
+    expect(handoffMock).toHaveBeenCalledTimes(1);
+    expect(sendMock).toHaveBeenCalledTimes(1); // no fallback through a failing channel
+    const note = calls.find((c) => c.table === "messages" && c.op === "insert" && c.payload?.is_internal_note);
+    expect(String(note?.payload?.content)).toContain("Olá!");
+    expect(calls.some((c) => c.table === "messages" && c.op === "insert" && c.payload?.sender_type === "ai")).toBe(false);
+  });
+
+  it("hands off instead of staying silent when the AI returns an empty reply", async () => {
+    const { deps, run } = setup({
+      agent: async () => Ok({ reply: "  ", inputTokens: 1, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 }),
+    });
+
+    await processIncomingMessage(deps, input);
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(handoffMock).toHaveBeenCalledTimes(1);
+    expect(sendMock).toHaveBeenCalledWith(expect.anything(), expect.anything(), AGENT_FAILURE_CUSTOMER_MESSAGE);
+  });
 });
