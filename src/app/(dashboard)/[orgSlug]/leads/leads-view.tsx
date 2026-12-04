@@ -142,7 +142,7 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
           sx={{
             display: "grid",
             gap: 1.5,
-            gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", lg: "2fr repeat(4, 1fr) auto" },
+            gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", lg: board ? "2fr repeat(3, 1fr) auto" : "2fr repeat(4, 1fr) auto" },
             alignItems: "center",
           }}
         >
@@ -167,6 +167,8 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
               },
             }}
           />
+          {/* On the board the columns already are the status. */}
+          {!board && (
           <TextField
             select
             size="small"
@@ -181,6 +183,7 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
               </MenuItem>
             ))}
           </TextField>
+          )}
           <TextField
             select
             size="small"

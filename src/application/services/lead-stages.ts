@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { defaultStages, MAX_STAGES, movePatch, type LeadStage } from "@/lib/lead-stages";
 import { isLeadStatus } from "@/lib/leads";
+import { logger } from "@/lib/logger";
 
 function toStage(r: Record<string, unknown>): LeadStage {
   return {
@@ -11,20 +12,28 @@ function toStage(r: Record<string, unknown>): LeadStage {
   };
 }
 
-/** The company's funnel columns, in order. Creates the default ones the first time. */
+/**
+ * The company's funnel columns, in order. Makes sure the five automatic stages exist (creates the missing ones),
+ * so the board never comes up without columns.
+ */
 export async function listLeadStages(db: SupabaseClient, orgId: string): Promise<LeadStage[]> {
   const read = () =>
     db.from("lead_stages").select("id, name, position, system_status").eq("organization_id", orgId).order("position").order("created_at");
-  const { data } = await read();
-  if (data && data.length > 0) return data.map((r) => toStage(r as Record<string, unknown>));
-  await db
-    .from("lead_stages")
-    .upsert(
-      defaultStages().map((s) => ({ organization_id: orgId, name: s.name, position: s.position, system_status: s.systemStatus })),
-      { onConflict: "organization_id,system_status", ignoreDuplicates: true },
-    );
-  const { data: seeded } = await read();
-  return (seeded ?? []).map((r) => toStage(r as Record<string, unknown>));
+  const first = await read();
+  if (first.error) logger.error("listLeadStages read failed", { orgId, error: first.error.message });
+  const stages = (first.data ?? []).map((r) => toStage(r as Record<string, unknown>));
+  const missing = defaultStages().filter((d) => !stages.some((s) => s.systemStatus === d.systemStatus));
+  if (missing.length === 0) return stages;
+
+  const offset = stages.length;
+  const { error } = await db.from("lead_stages").upsert(
+    missing.map((s, i) => ({ organization_id: orgId, name: s.name, position: offset + i, system_status: s.systemStatus })),
+    { onConflict: "organization_id,system_status", ignoreDuplicates: true },
+  );
+  if (error) logger.error("listLeadStages seed failed", { orgId, error: error.message });
+  const again = await read();
+  if (again.error) logger.error("listLeadStages reread failed", { orgId, error: again.error.message });
+  return (again.data ?? []).map((r) => toStage(r as Record<string, unknown>));
 }
 
 export interface StageInput {
@@ -46,9 +55,13 @@ export async function saveLeadStages(
   const current = await listLeadStages(db, orgId);
   const byId = new Map(current.map((s) => [s.id, s]));
   for (const s of input) if (s.id && !byId.has(s.id)) return { ok: false, error: "Etapa inválida." };
+  const names = input.map((s) => s.name.trim().toLowerCase());
+  if (new Set(names).size !== names.length) return { ok: false, error: "Há duas etapas com o mesmo nome. Use nomes diferentes." };
   const kept = new Set(input.map((s) => s.id).filter(Boolean));
-  const removedSystem = current.filter((s) => s.systemStatus && !kept.has(s.id));
-  if (removedSystem.length) return { ok: false, error: "As etapas automáticas não podem ser removidas, só renomeadas." };
+  // Automatic stages can't be removed: any left out of the list are kept, at the end.
+  const keptSystem = current.filter((s) => s.systemStatus && !kept.has(s.id)).map((s) => ({ id: s.id, name: s.name }));
+  if (input.length + keptSystem.length > MAX_STAGES) return { ok: false, error: `No máximo ${MAX_STAGES} etapas.` };
+  input = [...input, ...keptSystem];
 
   const removed = current.filter((s) => !s.systemStatus && !kept.has(s.id)).map((s) => s.id);
   if (removed.length) await db.from("lead_stages").delete().eq("organization_id", orgId).in("id", removed);

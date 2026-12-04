@@ -36,6 +36,15 @@ function relative(iso: string | null): string {
   return `há ${days} dias`;
 }
 
+/** Sparkle that stays inside a line of text (global CSS makes svg block-level). */
+function InlineSparkle() {
+  return (
+    <Box component="span" sx={{ display: "inline-flex", verticalAlign: "-2px", mx: 0.25, color: "primary.main" }}>
+      <Sparkles size={13} />
+    </Box>
+  );
+}
+
 /** Funnel board: one column per company stage; drag a card to move the lead. */
 export function LeadsBoard({
   orgSlug,
@@ -91,8 +100,9 @@ export function LeadsBoard({
     <Stack spacing={1.5}>
       <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
         <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
-          Arraste os cards entre as colunas. As etapas com <Sparkles size={12} style={{ verticalAlign: "-1px" }} /> são
+          Arraste os cards entre as colunas. As etapas com <InlineSparkle /> são
           atualizadas sozinhas pela IA e pelos pagamentos.
+          {rows.length === 0 ? " Ainda não há leads: cada pessoa que conversar com você aparece aqui." : ""}
           {truncated ? " Mostrando os 500 leads com contato mais recente; use a busca para achar os outros." : ""}
         </Typography>
         {isAdmin && (
@@ -102,6 +112,22 @@ export function LeadsBoard({
         )}
       </Stack>
       {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
+
+      {stages.length === 0 && (
+        <Paper variant="outlined" sx={{ p: 4, textAlign: "center" }}>
+          <Typography sx={{ fontWeight: 600 }}>O funil ainda não tem colunas</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2, maxWidth: 520, mx: "auto" }}>
+            {isAdmin
+              ? "Clique em \"Editar etapas\" para criar as colunas do seu funil (ex.: Novo, Em negociação, Proposta enviada, Cliente). As etapas automáticas da IA entram sozinhas."
+              : "Peça a um administrador da empresa para configurar as etapas do funil."}
+          </Typography>
+          {isAdmin && (
+            <Button variant="contained" startIcon={<Settings2 size={16} />} onClick={() => setEditing(true)}>
+              Editar etapas
+            </Button>
+          )}
+        </Paper>
+      )}
 
       <Box sx={{ display: "flex", gap: 1.5, overflowX: "auto", pb: 1, alignItems: "flex-start" }}>
         {stages.map((stage) => {
@@ -230,7 +256,7 @@ function StagesDialog({ orgSlug, stages, onClose }: { orgSlug: string; stages: L
       <DialogTitle>Etapas do funil</DialogTitle>
       <DialogContent>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Dê os nomes que a sua equipe usa e arrume a ordem. As etapas com <Sparkles size={12} style={{ verticalAlign: "-1px" }} /> são
+          Dê os nomes que a sua equipe usa e arrume a ordem. As etapas com <InlineSparkle /> são
           automáticas: a IA e os pagamentos colocam os leads nelas, então podem ser renomeadas mas não removidas. As etapas
           que você criar (ex.: &quot;Proposta enviada&quot;) só a equipe move, e a IA não tira o lead de lá.
         </Typography>
