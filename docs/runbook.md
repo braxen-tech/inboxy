@@ -8,7 +8,31 @@
 3. `PLATFORM_ADMIN_EMAILS` and Resend configured (invites)
 4. Environment variables set in Vercel
 
-## Pilot mode (acesso gratuito)
+## Planos, trial e fim do piloto
+
+### Stripe (sandbox e produção)
+Cada plano tem 2 preços recorrentes em BRL com lookup key `inboxy_{starter|professional|business|byok}_{monthly|annual}`
+(anual = 10× o mensal). O código acha o preço pela lookup key, então os IDs podem mudar entre sandbox e produção.
+Webhook `https://<domínio>/api/webhooks/stripe` com `customer.subscription.created`, `customer.subscription.updated`,
+`customer.subscription.deleted`, `customer.subscription.trial_will_end`, `invoice.payment_succeeded`,
+`invoice.payment_failed` e `checkout.session.completed`; o segredo vai em `STRIPE_WEBHOOK_SECRET`. No portal do
+cliente (Stripe → Settings → Billing → Customer portal), libere troca entre esses preços, atualização de cartão e
+cancelamento.
+
+### O que acontece
+- Empresa nova nasce com `subscription_status = 'incomplete'` e só usa o painel depois de escolher um plano.
+- Trial de 14 dias (uma vez por empresa), 300 respostas de IA no trial (sem limite no Conecte sua IA).
+- Conecte sua IA sem chave ou com chave recusada: a IA não responde e as conversas vão para a equipe.
+- Pagamento falhou → `past_due` → painel bloqueado até o cartão ser atualizado em Gerenciar assinatura.
+
+### Encerrar o piloto (ordem)
+1. Preços e webhook criados na Stripe de produção; `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET` de produção.
+2. Aplicar `00057_plans_trial_byok.sql` (aditiva) e fazer o deploy.
+3. Tirar `INBOXY_PILOT_MODE` da Vercel e fazer o redeploy.
+4. Aplicar `00058_end_pilot.sql`: empresas do piloto passam a `incomplete` e escolhem o plano no próximo login.
+   Canais, conversas e instruções continuam como estão.
+
+## Pilot mode (acesso gratuito, legado)
 
 Durante o piloto, novos usuários entram sem Stripe Checkout. A org recebe plano **Business** no banco com `subscription_id = 'pilot'`.
 
@@ -69,6 +93,8 @@ Cada conexão tem URL própria: `POST /api/webhooks/channel/<connectionId>`.
 | `closed` | ninguém | **Resolvidas** (admin) |
 
 - A IA transfere com a tool `transfer_to_human` quando o cliente pede uma pessoa ou quando o prompt define o gatilho. Com `assignee_name` (ex.: "financeiro → Ana Silva" no prompt), atribui direto ao membro da equipe.
+- O prompt também pode definir o momento (antes ou depois de agendar, depois de enviar um link): a IA faz as ações que vêm antes, manda a mensagem pedida e transfere no mesmo turno.
+- **E-mail de handoff** (`src/application/services/handoff-notifications.ts`, via Resend): vai para o membro atribuído ou, sem atribuição, para toda a equipe; também quando o admin atribui a outra pessoa. Não repete se a conversa já estava aberta com a mesma pessoa. Sem `RESEND_API_KEY`/`RESEND_FROM_EMAIL` o envio é pulado com aviso no log.
 - Agente vê **Minhas** e **Não atribuídas** e clica em **Assumir**. Admin vê tudo e usa **Atribuir a**.
 - Responder pelo Inbox tira a conversa da IA (vira `open` e atribuída a quem respondeu). **Devolver para a IA** volta para `pending`. **Nota interna** nunca vai para o cliente nem para a IA.
 - **WhatsApp — janela de 24h:** depois de 24h sem mensagem do cliente, o envio é bloqueado (a Meta exige template).
@@ -385,3 +411,20 @@ curl https://whatsapp-ai-agent-git-staging-tiago-rochas-projects-16ddf7f9.vercel
   - Modelos novos aparecem sozinhos em "Outros modelos da sua conta" quando a empresa clica em "Atualizar modelos".
   - Filtro do que é modelo de chat: `filterLiveModels` (exclui áudio, imagem, embeddings, snapshots datados).
 - Sem chave própria, nada muda: chave da plataforma (`ANTHROPIC_API_KEY`) e `organizations.model`.
+
+## Modelos de IA da plataforma e cache
+- Padrão: **Claude Sonnet 5.5** (`DEFAULT_AGENT_MODEL` em `src/lib/agent-models.ts`). Empresas sem chave própria
+  que ainda têm Sonnet 4.6 ou Haiku 4.5 no banco rodam no 5.5 equivalente (`PLATFORM_MODEL_UPGRADES`); a migração
+  `00059_platform_model_sonnet_5_5.sql` atualiza a coluna. Quem usa a própria chave mantém o modelo escolhido.
+- A classificação de leads roda no Haiku 5.5 (`BACKGROUND_AGENT_MODEL`), mais barato.
+- O agente e o follow-up usam esforço baixo (`effort: "low"`) nos modelos que pensam por padrão (`supportsEffort`):
+  o pensamento é cobrado como saída.
+- O AI Gateway tenta a Anthropic primeiro (`order: ["anthropic"]`), porque o cache de prompt é por provedor; se
+  ela cair, o Gateway passa para Bedrock/Vertex e depois para `openai/gpt-5-mini`.
+- **Métrica de cache:** `ai_metadata.cacheReadTokens` vem de `usage.inputTokenDetails.cacheReadTokens` (AI SDK 6).
+  Até dez/2026 era lido de `providerMetadata.anthropic.cacheReadInputTokens`, que o `@ai-sdk/anthropic` v3 não
+  preenche: por isso o histórico mostra 0 leituras mesmo com o cache funcionando (as gravações pequenas, de dezenas
+  de tokens, depois de uma grande são o sinal de que a leitura acontecia). `inputTokens` inclui os tokens lidos
+  do cache.
+- Conferir: duas mensagens seguidas na mesma conversa (com menos de 5 minutos entre elas) → a segunda deve ter
+  `cacheReadTokens` > 0.

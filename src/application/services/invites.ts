@@ -3,6 +3,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import type { MemberRole } from "@/lib/authz";
 import { getAppUrl } from "@/lib/app-url";
 import { sendEmail } from "@/lib/send-email";
+import { canAddMember, getPlan } from "@/lib/plans";
 import { logger } from "@/lib/logger";
 
 export const INVITE_TTL_DAYS = 7;
@@ -34,12 +35,47 @@ export interface InviteRow {
   created_at: string;
 }
 
+/**
+ * People allowed by the plan (owner included): current members plus pending invites to other e-mails
+ * must leave room for one more.
+ */
+async function seatCheck(db: SupabaseClient, orgId: string, email: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const [org, members, pending] = await Promise.all([
+    db.from("organizations").select("subscription_plan, owner_user_id").eq("id", orgId).maybeSingle(),
+    db.from("organization_members").select("user_id").eq("organization_id", orgId),
+    db
+      .from("organization_invites")
+      .select("email")
+      .eq("organization_id", orgId)
+      .is("accepted_at", null)
+      .is("revoked_at", null)
+      .gt("expires_at", new Date().toISOString()),
+  ]);
+  if (org.error || members.error || pending.error) {
+    return { ok: false, error: "Não foi possível verificar o limite de usuários. Tente de novo." };
+  }
+  const people = new Set((members.data ?? []).map((m) => m.user_id as string));
+  if (org.data?.owner_user_id) people.add(org.data.owner_user_id as string);
+  const otherInvites = (pending.data ?? []).filter((i) => i.email !== email).length;
+  const plan = getPlan(org.data?.subscription_plan as string | null);
+  if (!canAddMember(org.data?.subscription_plan as string | null, people.size + otherInvites)) {
+    return {
+      ok: false,
+      error: `Seu plano ${plan.name} permite até ${plan.maxMembers} pessoas, contando com você e os convites pendentes. Troque de plano em Assinatura para convidar mais.`,
+    };
+  }
+  return { ok: true };
+}
+
 /** Creates (or replaces) the pending invite for this e-mail. Returns the raw token: it is only stored hashed. */
 export async function createInvite(
   db: SupabaseClient,
   p: { orgId: string; email: string; role: MemberRole; displayName?: string | null; invitedBy: string | null },
 ): Promise<{ ok: true; token: string; link: string; inviteId: string } | { ok: false; error: string }> {
   const email = normalizeEmail(p.email);
+
+  const seats = await seatCheck(db, p.orgId, email);
+  if (!seats.ok) return seats;
 
   // Only one pending invite per e-mail per org: revoke the previous one (re-send = new link).
   await db

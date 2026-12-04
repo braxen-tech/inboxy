@@ -15,13 +15,25 @@ type AuthUser = {
 };
 
 export function slugFromEmail(email: string): string {
-  const local = email.split("@")[0] ?? "org";
-  let slug = local.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return slugify(email.split("@")[0] ?? "org");
+}
+
+/** "Clínica Bem-Estar Ltda." → "clinica-bem-estar-ltda" (accents removed, max 40 chars). */
+export function slugify(text: string): string {
+  let slug = text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 40)
+    .replace(/-$/, "");
   if (slug.length < 2) slug = "org";
   return slug;
 }
 
-async function uniqueSlug(baseSlug: string): Promise<string> {
+/** A free slug based on `baseSlug` (appends a short suffix when taken). */
+export async function uniqueSlug(baseSlug: string): Promise<string> {
   const db = getAdminClient();
   let slug = baseSlug;
 

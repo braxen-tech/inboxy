@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { cancelPendingFollowups } from "@/application/services/cancel-pending-followups";
+import { isRoutingChange, notifyHandoff, readConversationRouting } from "@/application/services/handoff-notifications";
 
 export interface HandoffToHumanParams {
   db: SupabaseClient;
@@ -11,6 +12,8 @@ export interface HandoffToHumanParams {
   assigneeUserId?: string | null;
   assigneeName?: string;
   logContext?: Record<string, string>;
+  /** E-mail the assignee (or the team, for the unassigned queue). Default true. */
+  notify?: boolean;
 }
 
 /**
@@ -20,7 +23,8 @@ export interface HandoffToHumanParams {
 export async function handoffConversationToHuman(
   params: HandoffToHumanParams,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const { db, orgId, conversationId, assigneeUserId, assigneeName, logContext = {} } = params;
+  const { db, orgId, conversationId, assigneeUserId, assigneeName, logContext = {}, notify = true } = params;
+  const before = notify ? await readConversationRouting(db, orgId, conversationId) : null;
 
   const { error: dbError } = await db
     .from("conversations")
@@ -47,5 +51,16 @@ export async function handoffConversationToHuman(
     assignee_id: assigneeUserId ?? undefined,
     assignee_name: assigneeName,
   });
+
+  const finalAssignee = assigneeUserId !== undefined ? (assigneeUserId ?? null) : (before?.assignedTo ?? null);
+  if (notify && isRoutingChange(before, finalAssignee)) {
+    await notifyHandoff(db, {
+      orgId,
+      conversationId,
+      assigneeUserId: finalAssignee,
+      trigger: logContext.trigger ?? "ai_tool",
+      reason: logContext.reason,
+    });
+  }
   return { ok: true };
 }

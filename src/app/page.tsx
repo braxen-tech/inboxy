@@ -64,11 +64,14 @@ export default async function HomePage() {
   const target = orgs.find((o) => o.role === "admin") ?? orgs[0]!;
 
   if (target.role === "admin") {
-    await ensureUserOrganization(user); // keeps pilot grant for owners; never creates in invite-only mode
+    await ensureUserOrganization(user); // never creates in invite-only mode
     const fullOrg = await getOrgBySlug(target.slug);
+    // Signup isn't finished until the company is described and a plan (with its trial) is chosen.
     if (fullOrg && fullOrg.owner_user_id === user.id && needsBillingSetup(fullOrg)) {
-      redirect(`/${target.slug}/billing?setup=required`);
+      redirect(`/onboarding?org=${encodeURIComponent(target.slug)}`);
     }
+    // Admins still setting up the AI land on "Primeiros passos" (the org root decides).
+    if (target.modules.includes("atendimento")) redirect(`/${target.slug}`);
   }
 
   redirect(homePathFor(target.slug, target.role, target.modules));

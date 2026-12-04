@@ -7,7 +7,7 @@ describe("slugFromEmail", () => {
   });
 
   it("normalizes invalid characters", () => {
-    expect(slugFromEmail("João Silva+tag@example.com")).toBe("jo-o-silva-tag");
+    expect(slugFromEmail("João Silva+tag@example.com")).toBe("joao-silva-tag");
   });
 
   it("falls back when local part is too short", () => {

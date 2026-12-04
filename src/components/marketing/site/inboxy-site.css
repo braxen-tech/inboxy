@@ -332,3 +332,17 @@ html.lenis,html.lenis body{height:auto}
 
 }
 
+/* Pricing */
+.ibx-site .pricing{padding:96px var(--gutter)}
+.ibx-site .pricing__lead{max-width:640px;color:var(--ink-muted);margin:0 0 32px}
+.ibx-site .pricing__grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.ibx-site .pricing__card{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:8px;position:relative}
+.ibx-site .pricing__card--featured{border:2px solid var(--ink);box-shadow:0 8px 0 var(--ink)}
+.ibx-site .pricing__badge{position:absolute;top:-12px;left:24px;background:var(--yellow);padding:4px 10px;border-radius:99px}
+.ibx-site .pricing__card h3{margin:0;font-size:22px}
+.ibx-site .pricing__tag{margin:0;color:var(--ink-muted);font-size:14px}
+.ibx-site .pricing__price{font:800 36px/1.1 var(--font-sans);margin:12px 0 4px}
+.ibx-site .pricing__price small{font:500 14px var(--font-sans);color:var(--ink-muted)}
+.ibx-site .pricing__card ul{list-style:none;margin:8px 0 20px;padding:0;flex:1;font-size:14px;display:grid;gap:8px}
+.ibx-site .pricing__card li::before{content:"✓ ";font-weight:700;color:var(--blue-text)}
+.ibx-site .pricing__card .btn{justify-content:center}

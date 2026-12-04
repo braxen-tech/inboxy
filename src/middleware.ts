@@ -12,13 +12,13 @@ import {
   type MemberRole,
 } from "@/lib/authz";
 import { creatorMarketingEnabled } from "@/lib/features";
+import { isPlanId } from "@/lib/plans";
 import {
   getAuthCallbackRedirectTarget,
   isAuthPublicPath,
   isReservedAppSlug,
+  SIGNUP_PLAN_COOKIE,
 } from "@/lib/auth-routes";
-
-const DASHBOARD_SECTIONS = new Set(["kb", "agent", "integrations", "settings", "store", "products"]);
 
 function withLocale(response: ReturnType<typeof NextResponse.next>, request: NextRequest) {
   const locale = request.cookies.get("NEXT_LOCALE")?.value ?? "pt";
@@ -30,7 +30,7 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Creator marketing page is off unless explicitly enabled.
-  if (pathname === "/criadores" && !creatorMarketingEnabled()) {
+  if (pathname === "/creators" && !creatorMarketingEnabled()) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
@@ -55,7 +55,12 @@ export async function middleware(request: NextRequest) {
   }
 
   if (isAuthPublicPath(pathname)) {
-    return withLocale(NextResponse.next(), request);
+    const res = withLocale(NextResponse.next(), request);
+    const plan = request.nextUrl.searchParams.get("plan");
+    if (pathname === "/login" && plan && isPlanId(plan)) {
+      res.cookies.set(SIGNUP_PLAN_COOKIE, plan, { maxAge: 60 * 60 * 24 * 7, sameSite: "lax", path: "/" });
+    }
+    return res;
   }
 
   if (pathname === "/") {
@@ -145,8 +150,12 @@ export async function middleware(request: NextRequest) {
             return NextResponse.redirect(new URL(decision.to, request.url));
           }
 
-          const needsBillingCheck = !section || DASHBOARD_SECTIONS.has(section);
-          if (needsBillingCheck && section !== "billing" && org.owner_user_id === user.id && needsBillingSetup(org)) {
+          // No plan, nothing works: the owner finishes signup (company + plan), everyone else sees
+          // "assinatura pendente" on the billing page. Braxen staff can still open the company to help.
+          if (section !== "billing" && needsBillingSetup(org) && !isPlatformAdminEmail(user.email)) {
+            if (org.owner_user_id === user.id) {
+              return NextResponse.redirect(new URL(`/onboarding?org=${encodeURIComponent(orgSlug)}`, request.url));
+            }
             const billingUrl = new URL(`/${orgSlug}/billing`, request.url);
             billingUrl.searchParams.set("setup", "required");
             return NextResponse.redirect(billingUrl);

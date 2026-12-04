@@ -13,6 +13,7 @@ export interface OrgSummary {
   owner_user_id: string;
   subscription_plan: string | null;
   subscription_status: string | null;
+  trial_ends_at: string | null;
   suspended_at: string | null;
   modules: OrgModule[];
 }
@@ -54,7 +55,7 @@ export async function resolveMemberRole(
 export async function getActiveOrgBySlug(orgSlug: string): Promise<OrgSummary | null> {
   const { data } = await getAdminClient()
     .from("organizations")
-    .select("id, slug, name, owner_user_id, subscription_plan, subscription_status, suspended_at, modules")
+    .select("id, slug, name, owner_user_id, subscription_plan, subscription_status, trial_ends_at, suspended_at, modules")
     .eq("slug", orgSlug)
     .is("deleted_at", null)
     .maybeSingle();

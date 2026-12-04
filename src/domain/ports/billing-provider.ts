@@ -1,8 +1,9 @@
 import type { Result } from "../errors";
 import type { OrgId } from "../value-objects";
-import type { PlanId } from "@/lib/plans";
+import type { BillingInterval, PlanId } from "@/lib/plans";
 
 export type SubscriptionStatus =
+  | "incomplete"
   | "trialing"
   | "active"
   | "past_due"
@@ -26,7 +27,7 @@ export type BillingError = {
 
 /**
  * Platform billing gateway — charges orgs for their Inboxy subscription
- * (Starter/Professional/Business). Implemented today by AsaasBillingAdapter;
+ * (Essencial/Profissional/Negócio/Conecte sua IA). Implemented today by StripeBillingAdapter;
  * swappable for Stripe/PagarMe/Iugu/etc without touching call sites.
  */
 export interface BillingProvider {
@@ -34,6 +35,7 @@ export interface BillingProvider {
     orgId: OrgId,
     plan: PlanId,
     customerEmail: string,
+    options?: { interval?: BillingInterval; orgSlug?: string },
   ): Promise<Result<string, BillingError>>;
   getSubscription(orgId: OrgId): Promise<Result<Subscription, BillingError>>;
   createPortalSession(orgId: OrgId): Promise<Result<string, BillingError>>;

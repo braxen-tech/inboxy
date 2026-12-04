@@ -2,13 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
+import { PLAN_IDS, type PlanId } from "@/lib/plans";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requirePlatformAdmin } from "@/lib/authz-server";
 import { ALL_MODULES, MODULE_PRESETS } from "@/lib/authz";
 import { inviteCompany, resendCompanyInvite } from "@/application/services/platform-admin";
 import { resolveWebhookFailure } from "@/application/services/operational-health";
 
-const planSchema = z.enum(["starter", "professional", "business"]);
+const planSchema = z.enum(PLAN_IDS as [PlanId, ...PlanId[]]);
 
 const inviteSchema = z.object({
   name: z.string().trim().min(2, "Informe o nome da empresa.").max(120),

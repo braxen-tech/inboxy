@@ -142,7 +142,7 @@ export function StorePage({
         )}
 
         <p className="s-made">
-          Loja feita com <a href="/criadores"><b>i</b>Inboxy</a> · Crie a sua grátis
+          Loja feita com <a href="/creators"><b>i</b>Inboxy</a> · Crie a sua grátis
         </p>
       </main>
 

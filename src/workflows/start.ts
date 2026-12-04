@@ -7,6 +7,7 @@ import {
   silenceFollowupWorkflow,
   silenceHookToken,
 } from "./followups";
+import { trialEmailsWorkflow } from "./trial-emails";
 
 /** Fire-and-forget: lead tracking must never fail message processing. */
 export async function requestLeadClassification(orgId: string, conversationId: string): Promise<void> {
@@ -54,4 +55,13 @@ export async function scheduleSilenceFollowup(orgId: string, conversationId: str
 /** When the AI schedules (or moves) a follow-up. */
 export async function scheduleManualFollowup(followupId: string): Promise<void> {
   await startOrWake(manualFollowupHookToken(followupId), () => start(manualFollowupWorkflow, [followupId]), { followupId });
+}
+
+/** When a company's trial starts (Stripe webhook): welcome now, then the day-3 and day-7 e-mails. */
+export async function scheduleTrialEmails(orgId: string, trialStartedAtMs: number): Promise<void> {
+  try {
+    await start(trialEmailsWorkflow, [orgId, trialStartedAtMs]);
+  } catch (err) {
+    logger.warn("Could not start trial e-mails", { orgId, error: err instanceof Error ? err.message : String(err) });
+  }
 }

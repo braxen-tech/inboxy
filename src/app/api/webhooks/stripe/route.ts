@@ -3,7 +3,9 @@ import type Stripe from "stripe";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getStripe } from "@/infrastructure/adapters/stripe";
 import { PLANS } from "@/lib/plans";
-import type { PlanId } from "@/lib/plans";
+import { planFromSubscription, subscriptionPeriodEnd } from "@/lib/stripe-plan";
+import { sendTrialEndingEmail } from "@/application/services/trial-emails";
+import { scheduleTrialEmails } from "@/workflows/start";
 import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
@@ -44,31 +46,52 @@ export async function POST(request: Request) {
   return NextResponse.json({ status: "ok" });
 }
 
-async function handleBillingEvent(
-  db: ReturnType<typeof getAdminClient>,
-  event: Stripe.Event,
-) {
+type Db = ReturnType<typeof getAdminClient>;
+
+async function updateOrg(db: Db, match: { column: string; value: string }, fields: Record<string, unknown>) {
+  const { error } = await db.from("organizations").update(fields).eq(match.column, match.value);
+  // Throwing releases the event claim, so Stripe's retry runs it again.
+  if (error) throw new Error(`organizations update failed: ${error.message}`);
+}
+
+function customerIdOf(value: string | { id: string } | null | undefined): string | null {
+  if (!value) return null;
+  return typeof value === "string" ? value : value.id;
+}
+
+async function handleBillingEvent(db: Db, event: Stripe.Event) {
   switch (event.type) {
     case "customer.subscription.created":
     case "customer.subscription.updated": {
       const sub = event.data.object as Stripe.Subscription;
       const orgId = sub.metadata?.orgId;
-      const plan = (sub.metadata?.plan ?? "starter") as PlanId;
       if (!orgId) break;
 
-      const status = sub.status === "active" || sub.status === "trialing" ? sub.status : sub.status;
-
-      await db.from("organizations").update({
+      const { plan, interval } = planFromSubscription(sub);
+      const periodEnd = subscriptionPeriodEnd(sub as unknown as Parameters<typeof subscriptionPeriodEnd>[0]);
+      const fields: Record<string, unknown> = {
         stripe_subscription_id: sub.id,
-        stripe_customer_id: typeof sub.customer === "string" ? sub.customer : sub.customer.id,
-        subscription_status: status,
+        stripe_customer_id: customerIdOf(sub.customer),
+        subscription_status: sub.status,
         subscription_plan: plan,
-        message_quota: PLANS[plan]?.messageQuota ?? PLANS.starter.messageQuota,
-        subscription_current_period_end: new Date((sub as unknown as { current_period_end: number }).current_period_end * 1000).toISOString(),
-      }).eq("id", orgId);
+        billing_interval: interval,
+        message_quota: PLANS[plan].messageQuota,
+        trial_ends_at: sub.trial_end ? new Date(sub.trial_end * 1000).toISOString() : null,
+      };
+      if (periodEnd) fields.subscription_current_period_end = new Date(periodEnd).toISOString();
+      if (sub.trial_start) fields.trial_started_at = new Date(sub.trial_start * 1000).toISOString();
+      await updateOrg(db, { column: "id", value: orgId }, fields);
 
-      logger.info("Stripe billing: subscription updated", { orgId, plan, status: sub.status });
-      captureServerEvent("platform_subscription_updated", { orgId, plan, status: sub.status });
+      logger.info("Stripe billing: subscription updated", { orgId, plan, interval, status: sub.status });
+      captureServerEvent("platform_subscription_updated", { orgId, plan, interval, status: sub.status });
+      if (event.type === "customer.subscription.created") {
+        captureServerEvent("checkout_completed", { orgId, plan, interval, status: sub.status });
+        if (sub.status === "trialing" && sub.trial_start) await scheduleTrialEmails(orgId, sub.trial_start * 1000);
+      }
+      const previous = (event.data.previous_attributes ?? {}) as { status?: string };
+      if (previous.status === "trialing" && sub.status === "active") {
+        captureServerEvent("trial_converted", { orgId, plan, interval });
+      }
       break;
     }
 
@@ -77,35 +100,43 @@ async function handleBillingEvent(
       const orgId = sub.metadata?.orgId;
       if (!orgId) break;
 
-      await db.from("organizations").update({
-        subscription_status: "canceled",
-        message_quota: 0,
-      }).eq("id", orgId);
-
+      await updateOrg(db, { column: "id", value: orgId }, { subscription_status: "canceled", message_quota: 0 });
       logger.info("Stripe billing: subscription canceled", { orgId });
+      captureServerEvent("platform_subscription_canceled", { orgId });
+      break;
+    }
+
+    case "customer.subscription.trial_will_end": {
+      const sub = event.data.object as Stripe.Subscription;
+      const orgId = sub.metadata?.orgId;
+      if (!orgId || !sub.trial_end) break;
+      await sendTrialEndingEmail(db, orgId, new Date(sub.trial_end * 1000));
       break;
     }
 
     case "invoice.payment_succeeded": {
       const invoice = event.data.object as Stripe.Invoice;
-      const customerId = typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id;
-      if (!customerId) break;
+      const customerId = customerIdOf(invoice.customer);
+      // The R$ 0 invoice at the start of a trial must not flip "trialing" to "active".
+      if (!customerId || invoice.amount_paid <= 0) break;
 
-      await db.from("organizations").update({ subscription_status: "active" })
+      const { error } = await db
+        .from("organizations")
+        .update({ subscription_status: "active" })
         .eq("stripe_customer_id", customerId)
-        .neq("subscription_status", "active");
+        .in("subscription_status", ["past_due", "unpaid", "incomplete"]);
+      if (error) throw new Error(`organizations update failed: ${error.message}`);
       break;
     }
 
     case "invoice.payment_failed": {
       const invoice = event.data.object as Stripe.Invoice;
-      const customerId = typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id;
+      const customerId = customerIdOf(invoice.customer);
       if (!customerId) break;
 
-      await db.from("organizations").update({ subscription_status: "past_due" })
-        .eq("stripe_customer_id", customerId);
-
+      await updateOrg(db, { column: "stripe_customer_id", value: customerId }, { subscription_status: "past_due" });
       logger.warn("Stripe billing: payment failed", { customerId });
+      captureServerEvent("platform_payment_failed", { customerId });
       break;
     }
 

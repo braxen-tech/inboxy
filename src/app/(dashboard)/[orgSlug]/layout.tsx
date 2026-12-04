@@ -9,6 +9,7 @@ import { countUnassignedConversations } from "@/application/services/inbox";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getOnboardingState } from "@/application/services/onboarding";
 import { pendingRequiredSteps } from "@/lib/onboarding";
+import { trialDaysLeft } from "@/lib/plans";
 import { SuspendedNotice } from "@/components/dashboard/suspended-notice";
 
 interface LayoutProps {
@@ -61,6 +62,7 @@ export default async function DashboardLayout({ children, params }: LayoutProps)
           unassignedCount={unassignedCount}
           setupPending={setupPending}
           isPlatformAdmin={isPlatformAdminEmail(user.email)}
+          trialDaysLeft={trialDaysLeft(org)}
         >
           {children}
         </DashboardShell>

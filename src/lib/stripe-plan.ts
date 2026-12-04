@@ -1,0 +1,33 @@
+import { isPlanId, type BillingInterval, type PlanId } from "@/lib/plans";
+
+/** Reads plan and interval from a price lookup key like "inboxy_professional_annual". */
+export function parseLookupKey(key: string | null | undefined): { plan: PlanId; interval: BillingInterval } | null {
+  const match = /^inboxy_([a-z]+)_(monthly|annual)$/.exec(key ?? "");
+  if (!match || !isPlanId(match[1])) return null;
+  return { plan: match[1], interval: match[2] as BillingInterval };
+}
+
+/**
+ * The plan a Stripe subscription is on. The price's lookup key wins over the metadata set at checkout,
+ * because a plan change in the customer portal swaps the price but keeps the old metadata.
+ */
+export function planFromSubscription(sub: {
+  metadata?: Record<string, string> | null;
+  items?: { data: { price?: { lookup_key?: string | null; recurring?: { interval?: string } | null } | null }[] };
+}): { plan: PlanId; interval: BillingInterval } {
+  const price = sub.items?.data[0]?.price;
+  const fromKey = parseLookupKey(price?.lookup_key);
+  if (fromKey) return fromKey;
+  const plan = isPlanId(sub.metadata?.plan) ? sub.metadata.plan : "starter";
+  const interval: BillingInterval = price?.recurring?.interval === "year" ? "annual" : "monthly";
+  return { plan, interval };
+}
+
+/** Period end in ms: on the subscription item in current API versions, on the subscription in older ones. */
+export function subscriptionPeriodEnd(sub: {
+  items?: { data: { current_period_end?: number }[] };
+  current_period_end?: number;
+}): number | null {
+  const seconds = sub.items?.data[0]?.current_period_end ?? sub.current_period_end;
+  return typeof seconds === "number" ? seconds * 1000 : null;
+}

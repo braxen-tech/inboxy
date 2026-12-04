@@ -14,7 +14,7 @@ import { logger } from "@/lib/logger";
 export function effectiveModelId(model: string, ai?: AiCredentials | null): string {
   const provider: AiProvider = ai?.provider ?? "anthropic";
   if (providerOfModel(model) !== provider) return ai ? recommendedModel(provider) : DEFAULT_AGENT_MODEL;
-  return provider === "anthropic" ? resolveAgentModel(model) : model;
+  return provider === "anthropic" ? resolveAgentModel(model, { platform: !ai }) : model;
 }
 
 /** Tried in order when the primary model fails on every provider the gateway routes it to. */
@@ -43,11 +43,29 @@ export function createLanguageModel(model: string, ai?: AiCredentials | null): R
   if (ai?.provider === "openai") return createOpenAI({ apiKey: ai.apiKey })(id);
   if (ai?.provider === "anthropic") return createAnthropic({ apiKey: ai.apiKey })(id);
   if (!isAiGatewayEnabled()) return anthropic(id);
+  const direct = process.env.ANTHROPIC_API_KEY?.trim() ? anthropic(id) : null;
   return wrapLanguageModel({
     model: gateway(toGatewayModelId(id)),
-    middleware: defaultSettingsMiddleware({
-      settings: { providerOptions: { gateway: { models: GATEWAY_FALLBACK_MODELS } } },
-    }),
+    middleware: [
+      defaultSettingsMiddleware({
+        // Anthropic first: the prompt cache lives per provider, so hopping to Bedrock/Vertex on every
+        // call would write the cache again each time. The gateway still fails over when Anthropic is down.
+        settings: { providerOptions: { gateway: { order: ["anthropic"], models: GATEWAY_FALLBACK_MODELS } } },
+      }),
+      {
+        specificationVersion: "v3",
+        // Gateway itself unavailable (billing, auth, outage): answer with the direct Anthropic key.
+        wrapGenerate: async ({ doGenerate, params }) => {
+          try {
+            return await doGenerate();
+          } catch (err) {
+            if (!direct) throw err;
+            logger.warn("AI Gateway failed, using direct Anthropic key", { error: err instanceof Error ? err.message : String(err) });
+            return direct.doGenerate(params);
+          }
+        },
+      },
+    ],
   });
 }
 

@@ -2,7 +2,12 @@ import { MarketingHeader } from "@/components/marketing/marketing-header";
 import { LoginForm } from "./login-form";
 import { publicSignupEnabled } from "@/lib/features";
 
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ plan?: string; mode?: string }>;
+}) {
+  const { plan, mode } = await searchParams;
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 
@@ -31,6 +36,7 @@ export default function LoginPage() {
       supabaseUrl={supabaseUrl.trim()}
       supabaseAnonKey={supabaseAnonKey.trim()}
       allowSignup={publicSignupEnabled()}
+      startInSignup={Boolean(plan) || mode === "signup"}
     />
   );
 }

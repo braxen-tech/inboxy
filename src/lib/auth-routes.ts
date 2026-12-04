@@ -18,6 +18,9 @@ export const AUTH_PUBLIC_PATH_PREFIXES = [
   "/api/widget",
 ] as const;
 
+/** Landing → /login?plan=professional: keeps the plan through e-mail confirmation and Google sign-in. */
+export const SIGNUP_PLAN_COOKIE = "inboxy_signup_plan";
+
 /** Top-level routes that must not be treated as organization slugs. */
 export const AUTH_RESERVED_SLUGS = new Set([
   "login",
@@ -29,8 +32,10 @@ export const AUTH_RESERVED_SLUGS = new Set([
   "checkout",
   "portal",
   "download",
+  "creators",
   "criadores",
   "empresas",
+  "onboarding",
   "admin",
   "invite",
   "sem-empresa",
@@ -40,7 +45,7 @@ export const AUTH_RESERVED_SLUGS = new Set([
 ]);
 
 /** Public marketing pages (exact match, so org slugs like `/criadores-x` stay protected). */
-export const MARKETING_PUBLIC_PATHS = new Set(["/criadores", "/privacy", "/terms"]);
+export const MARKETING_PUBLIC_PATHS = new Set(["/creators", "/privacy", "/terms"]);
 
 export function isAuthPublicPath(pathname: string): boolean {
   if (MARKETING_PUBLIC_PATHS.has(pathname)) return true;

@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 import { withWorkflow } from "workflow/next";
 
+import { LEGACY_ROUTE_REDIRECTS } from "./src/lib/legacy-routes";
+
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
@@ -14,6 +16,10 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "",
     NEXT_PUBLIC_DEPLOYMENT_ENV: process.env.NEXT_PUBLIC_DEPLOYMENT_ENV ?? "",
     DEPLOYMENT_ENV: process.env.DEPLOYMENT_ENV ?? "",
+  },
+  // Routes are named in English; old Portuguese URLs (saved links, sent e-mails) keep working.
+  async redirects() {
+    return LEGACY_ROUTE_REDIRECTS;
   },
   async rewrites() {
     return [

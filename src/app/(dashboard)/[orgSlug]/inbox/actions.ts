@@ -2,6 +2,7 @@
 
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
+import { notifyHandoff } from "@/application/services/handoff-notifications";
 import { AesSecretStore } from "@/infrastructure/crypto/aes-secret-store";
 import { createMessagingChannel } from "@/infrastructure/adapters/messaging-channel-factory";
 import { requireOrgMemberWithModule } from "@/lib/authz-server";
@@ -235,6 +236,16 @@ export async function assignConversationAction(orgSlug: string, conversationId: 
     .eq("id", conv.id);
   if (error) return { error: "Não foi possível atribuir." };
   await cancelPendingFollowups(db, conv.id, "human_handoff");
+  // The member receiving the conversation gets an e-mail (not the admin assigning it to themselves).
+  if (userId && userId !== auth.user.id && userId !== conv.assigned_to) {
+    await notifyHandoff(db, {
+      orgId: auth.org.id,
+      conversationId: conv.id,
+      assigneeUserId: userId,
+      trigger: "admin_assign",
+      assignedByUserId: auth.user.id,
+    });
+  }
   return { success: true as const };
 }
 

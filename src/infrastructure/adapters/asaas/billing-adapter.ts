@@ -102,7 +102,7 @@ export class AsaasBillingAdapter implements BillingProvider {
     return Ok({
       id: org.asaas_subscription_id ?? "",
       plan,
-      status: (org.subscription_status ?? "trialing") as Subscription["status"],
+      status: (org.subscription_status ?? "incomplete") as Subscription["status"],
       messageQuota: org.message_quota ?? PLANS[plan].messageQuota,
       currentPeriodEnd: org.subscription_current_period_end
         ? new Date(org.subscription_current_period_end)

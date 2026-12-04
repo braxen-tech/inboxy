@@ -462,7 +462,7 @@ export function StoreEditor({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const isAllowedPlan = subscriptionPlan === "professional" || subscriptionPlan === "business";
+  const isAllowedPlan = subscriptionPlan === "professional" || subscriptionPlan === "business" || subscriptionPlan === "byok";
 
   function showMessage(type: "ok" | "err", text?: string) {
     setMessage({ type, text: text ?? "Erro inesperado." });
@@ -644,7 +644,7 @@ export function StoreEditor({
         <h1 className="text-2xl font-bold">Minha Loja</h1>
         <Card className="p-8 text-center">
           <ShoppingBag className="mx-auto size-12 text-muted-foreground/50" />
-          <h2 className="mt-4 text-lg font-semibold">Disponível no plano Professional</h2>
+          <h2 className="mt-4 text-lg font-semibold">Disponível no plano Profissional</h2>
           <p className="mt-2 text-sm text-muted-foreground">
             Crie sua página de vendas com produtos, mentorias e chat com IA.
           </p>

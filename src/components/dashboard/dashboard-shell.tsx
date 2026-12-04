@@ -82,6 +82,8 @@ interface DashboardShellProps {
   setupPending?: number;
   /** Braxen staff: shows a shortcut to /admin. */
   isPlatformAdmin?: boolean;
+  /** Whole days left in the free trial (null when not trialing). */
+  trialDaysLeft?: number | null;
   children: React.ReactNode;
 }
 
@@ -104,7 +106,7 @@ function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOp
       label: t("attendance"),
       items: [
         atendimento && isAdmin && {
-          href: "primeiros-passos",
+          href: "getting-started",
           label: t("gettingStarted"),
           icon: ListChecks,
           badge: nav.setupPending,
@@ -573,6 +575,7 @@ export function DashboardShell({
   unassignedCount = 0,
   setupPending = 0,
   isPlatformAdmin = false,
+  trialDaysLeft = null,
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
@@ -648,6 +651,24 @@ export function DashboardShell({
         </AppBar>
 
         <Box component="main" sx={{ flex: 1, overflow: "auto" }}>
+          {/* Not on the Inbox: its two panes are sized to the full viewport height. */}
+          {trialDaysLeft != null && !fullWidth && (
+            <Box
+              role="status"
+              sx={{ px: { xs: 2, sm: 3 }, py: 1, bgcolor: "primary.50", borderBottom: 1, borderColor: "divider", fontSize: 14, display: "flex", gap: 1.5, alignItems: "center", flexWrap: "wrap" }}
+            >
+              <span>
+                {trialDaysLeft <= 0
+                  ? "Seu teste grátis termina hoje."
+                  : `Seu teste grátis termina em ${trialDaysLeft} ${trialDaysLeft === 1 ? "dia" : "dias"}.`}
+              </span>
+              {isOwner && (
+                <Link href={`/${orgSlug}/billing`} style={{ fontWeight: 600, textDecoration: "underline" }}>
+                  Ver assinatura
+                </Link>
+              )}
+            </Box>
+          )}
           <Box
             sx={
               fullWidth

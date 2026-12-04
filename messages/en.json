@@ -297,7 +297,7 @@
     "activateAccount": "Activate your account",
     "choosePlan": "Choose a plan to start using Inboxy.",
     "managePlanUsage": "Manage your plan and track agent message usage",
-    "choosePlanToContinue": "Choose a plan to continue using Inboxy. The Free plan is free forever; paid plans are billed via Stripe (credit card).",
+    "choosePlanToContinue": "Choose a plan to keep using Inboxy. Every plan comes with a 14-day free trial on the first subscription.",
     "paymentConfirmPending": "Subscription confirmed as soon as payment is approved (seconds to minutes, depending on payment method).",
     "summary": "Summary",
     "plan": "Plan",
@@ -311,14 +311,15 @@
     "currentPlan": "Current plan",
     "upgrade": "Upgrade",
     "manage": "Manage subscription",
-    "starter": "Starter",
-    "professional": "Professional",
-    "business": "Business",
+    "starter": "Essencial",
+    "professional": "Profissional",
+    "business": "Negócio",
     "trialing": "Trial period",
     "activeStatus": "Active",
     "pastDue": "Payment past due",
     "canceledStatus": "Canceled",
-    "unpaid": "Unpaid"
+    "unpaid": "Unpaid",
+    "byok": "Conecte sua IA"
   },
   "finances": {
     "title": "Finances",

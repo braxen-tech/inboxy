@@ -2,9 +2,11 @@ import { describe, it, expect } from "vitest";
 import { needsBillingSetup } from "@/lib/billing-setup";
 
 describe("needsBillingSetup", () => {
-  it("defaults missing subscription_status to trialing (no setup required)", () => {
-    expect(needsBillingSetup({})).toBe(false);
-    expect(needsBillingSetup({ subscription_status: null })).toBe(false);
+  it("treats a missing subscription_status as no plan yet (setup required)", () => {
+    expect(needsBillingSetup({})).toBe(true);
+    expect(needsBillingSetup({ subscription_status: null })).toBe(true);
+    expect(needsBillingSetup({ subscription_status: "incomplete" })).toBe(true);
+    expect(needsBillingSetup({ subscription_status: "trialing" })).toBe(false);
   });
 
   it("is complete when subscription is active or trialing", () => {

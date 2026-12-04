@@ -31,6 +31,7 @@ import type { CompanyRow, CompanyStatus } from "@/application/services/platform-
 import type { ModulePreset, OrgModule } from "@/lib/authz";
 import { CopyField } from "@/components/mui/copy-field";
 import { SignOutButton } from "@/components/sign-out-button";
+import { PLANS, PLAN_IDS, type PlanId } from "@/lib/plans";
 import {
   companyLifecycleAction,
   inviteCompanyAction,
@@ -51,7 +52,7 @@ const PRESET_LABEL: Record<ModulePreset, string> = {
   influencer: "Influencer (criador)",
   completo: "Completo (os dois)",
 };
-const PLAN_LABEL: Record<string, string> = { starter: "Starter", professional: "Professional", business: "Business" };
+const PLAN_LABEL: Record<string, string> = Object.fromEntries(PLAN_IDS.map((id) => [id, PLANS[id].name]));
 
 function slugify(name: string) {
   return name
@@ -312,14 +313,14 @@ function InviteCompanyDialog(props: {
   open: boolean;
   pending: boolean;
   onClose: () => void;
-  onSubmit: (v: { name: string; slug: string; adminEmail: string; preset: ModulePreset; plan: "starter" | "professional" | "business" }) => void;
+  onSubmit: (v: { name: string; slug: string; adminEmail: string; preset: ModulePreset; plan: PlanId }) => void;
 }) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
   const [adminEmail, setAdminEmail] = useState("");
   const [preset, setPreset] = useState<ModulePreset>("empresa");
-  const [plan, setPlan] = useState<"starter" | "professional" | "business">("business");
+  const [plan, setPlan] = useState<PlanId>("business");
 
   return (
     <Dialog open={props.open} onClose={props.onClose} fullWidth maxWidth="sm">
@@ -365,7 +366,7 @@ function InviteCompanyDialog(props: {
               label="Plano"
               value={plan}
               onChange={(e) => setPlan(e.target.value as typeof plan)}
-              helperText="Agendamento (Google Agenda) exige Professional ou Business."
+              helperText="Cobrança pelo chat e loja exigem Profissional ou superior."
             >
               {Object.entries(PLAN_LABEL).map(([v, l]) => (
                 <MenuItem key={v} value={v}>
@@ -390,10 +391,10 @@ function EditCompanyDialog(props: {
   company: CompanyRow;
   pending: boolean;
   onClose: () => void;
-  onSave: (modules: OrgModule[], plan: "starter" | "professional" | "business") => void;
+  onSave: (modules: OrgModule[], plan: PlanId) => void;
 }) {
   const [modules, setModules] = useState<OrgModule[]>(props.company.modules);
-  const [plan, setPlan] = useState(props.company.plan as "starter" | "professional" | "business");
+  const [plan, setPlan] = useState(props.company.plan as PlanId);
   const toggle = (m: OrgModule) => setModules((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m]));
 
   return (

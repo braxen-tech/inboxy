@@ -1,62 +1,172 @@
-export type PlanId = "free" | "starter" | "professional" | "business";
+/**
+ * Internal plan ids stay as they were stored (starter/professional/business) so existing rows keep working;
+ * only names, prices and limits changed. "byok" is "Conecte sua IA": the company's own AI key.
+ */
+export type PlanId = "starter" | "professional" | "business" | "byok";
 export type PlanIntegration = "cal" | "store";
+export type BillingInterval = "monthly" | "annual";
 
-export const PLANS = {
-  free: {
-    name: "Free",
-    price: 0,
-    messageQuota: 50,
-    allowedIntegrations: [] as PlanIntegration[],
-    features: [
-      "50 mensagens de saída/mês",
-      "Loja básica (1 produto)",
-      "Suporte por email",
-    ],
-  },
+export const PLAN_IDS: PlanId[] = ["starter", "professional", "business", "byok"];
+
+/** Free trial on every plan; the card is collected up front by Stripe Checkout. */
+export const TRIAL_DAYS = 14;
+/** AI replies allowed while trialing (not on byok, where the AI runs on the company's key). */
+export const TRIAL_MESSAGE_QUOTA = 300;
+/** Annual billing: pay 10 months, get 12. */
+export const ANNUAL_MONTHS_CHARGED = 10;
+
+export interface PlanDefinition {
+  name: string;
+  /** Monthly price in BRL. */
+  price: number;
+  /** AI replies per month. For byok this is the fair-use ceiling, not a sold limit. */
+  messageQuota: number;
+  /** People in the company, owner included. */
+  maxMembers: number;
+  /** false = the AI runs on the company's own Anthropic/OpenAI key. */
+  aiIncluded: boolean;
+  /** "Cobrança pelo chat" (Asaas payment links sent by the AI). */
+  chatPayments: boolean;
+  allowedIntegrations: PlanIntegration[];
+  tagline: string;
+  features: string[];
+}
+
+export const PLANS: Record<PlanId, PlanDefinition> = {
   starter: {
-    name: "Starter",
-    price: 97,
-    messageQuota: 500,
-    allowedIntegrations: [] as PlanIntegration[],
+    name: "Essencial",
+    price: 197,
+    messageQuota: 1000,
+    maxMembers: 2,
+    aiIncluded: true,
+    chatPayments: false,
+    // The creator store (Stripe Connect) stays a Profissional+ feature, as before.
+    allowedIntegrations: ["cal"],
+    tagline: "Para começar a atender com IA",
     features: [
-      "Agente IA com base de conhecimento",
-      "Inbox via Chatwoot (canais no Chatwoot)",
-      "500 mensagens de saída/mês",
+      "1.000 respostas de IA por mês",
+      "2 usuários",
+      "WhatsApp, Telegram e chat do site",
+      "Inbox com transferência para a sua equipe",
+      "Google Agenda, base de conhecimento e follow-up",
+      "Leads",
     ],
   },
   professional: {
-    name: "Professional",
-    price: 297,
-    messageQuota: 2000,
-    allowedIntegrations: ["cal", "store"] as PlanIntegration[],
+    name: "Profissional",
+    price: 397,
+    messageQuota: 2500,
+    maxMembers: 5,
+    aiIncluded: true,
+    chatPayments: true,
+    allowedIntegrations: ["cal", "store"],
+    tagline: "Para quem atende e vende pelo chat",
     features: [
-      "Tudo do Starter",
-      "Google Agenda (agendamento)",
-      "Loja e pagamentos (Stripe)",
-      "2.000 mensagens de saída/mês",
+      "2.500 respostas de IA por mês",
+      "5 usuários",
+      "Tudo do Essencial",
+      "Cobrança pelo chat (Pix, boleto e cartão)",
+      "Exportação de Leads",
     ],
   },
   business: {
-    name: "Business",
-    price: 697,
-    messageQuota: 10000,
-    allowedIntegrations: ["cal", "store"] as PlanIntegration[],
+    name: "Negócio",
+    price: 797,
+    messageQuota: 5000,
+    maxMembers: 15,
+    aiIncluded: true,
+    chatPayments: true,
+    allowedIntegrations: ["cal", "store"],
+    tagline: "Para equipes com muito volume",
     features: [
-      "Tudo do Professional",
-      "10.000 mensagens de saída/mês",
+      "5.000 respostas de IA por mês",
+      "15 usuários",
+      "Tudo do Profissional",
       "Suporte prioritário",
+      "Onboarding assistido",
     ],
   },
-} as const satisfies Record<
-  PlanId,
-  {
-    name: string;
-    price: number;
-    messageQuota: number;
-    allowedIntegrations: PlanIntegration[];
-    features: string[];
+  byok: {
+    name: "Conecte sua IA",
+    price: 147,
+    messageQuota: 20000,
+    maxMembers: 5,
+    aiIncluded: false,
+    chatPayments: true,
+    allowedIntegrations: ["cal", "store"],
+    tagline: "Use a sua própria chave de IA",
+    features: [
+      "Respostas sem limite (uso justo de 20.000/mês)",
+      "5 usuários",
+      "Recursos do Profissional",
+      "A IA roda na sua chave Anthropic ou OpenAI",
+    ],
+  },
+};
+
+export function isPlanId(value: unknown): value is PlanId {
+  return typeof value === "string" && (PLAN_IDS as string[]).includes(value);
+}
+
+/** Unknown or legacy values (e.g. an old "free") fall back to Essencial. */
+export function getPlan(plan: string | null | undefined): PlanDefinition {
+  return isPlanId(plan) ? PLANS[plan] : PLANS.starter;
+}
+
+/** Price charged per billing cycle, in BRL. */
+export function planCyclePrice(plan: PlanId, interval: BillingInterval): number {
+  const monthly = PLANS[plan].price;
+  return interval === "annual" ? monthly * ANNUAL_MONTHS_CHARGED : monthly;
+}
+
+/** Stable Stripe price lookup key, the same in sandbox and live: inboxy_{plan}_{monthly|annual}. */
+export function stripeLookupKey(plan: PlanId, interval: BillingInterval): string {
+  return `inboxy_${plan}_${interval}`;
+}
+
+/**
+ * AI replies allowed this period. Trialing companies get TRIAL_MESSAGE_QUOTA, except on byok where the
+ * AI runs on their own key.
+ */
+export function effectiveMessageQuota(org: {
+  subscription_plan?: string | null;
+  subscription_status?: string | null;
+  message_quota?: number | null;
+}): number {
+  const planId = isPlanId(org.subscription_plan) ? org.subscription_plan : "starter";
+  const base = org.message_quota ?? PLANS[planId].messageQuota;
+  if (org.subscription_status === "trialing" && PLANS[planId].aiIncluded) {
+    return Math.min(base, TRIAL_MESSAGE_QUOTA);
   }
->;
+  return base;
+}
+
+/**
+ * "Conecte sua IA" runs only on the company's own key: without a working key the AI stays off and every
+ * conversation goes to the human queue (never onto the platform's AI).
+ */
+export function isMissingOwnAiKey(org: {
+  subscription_plan?: string | null;
+  ai_api_key_enc?: string | null;
+  ai_key_status?: string | null;
+}): boolean {
+  if (getPlan(org.subscription_plan).aiIncluded) return false;
+  return !org.ai_api_key_enc || org.ai_key_status === "invalid";
+}
+
+/** Whole days left in the free trial (0 on the last day); null when the company isn't trialing. */
+export function trialDaysLeft(
+  org: { subscription_status?: string | null; trial_ends_at?: string | null },
+  now: number = Date.now(),
+): number | null {
+  if (org.subscription_status !== "trialing" || !org.trial_ends_at) return null;
+  return Math.max(0, Math.ceil((new Date(org.trial_ends_at).getTime() - now) / 86_400_000));
+}
+
+/** True when another person can join (owner counts). */
+export function canAddMember(plan: string | null | undefined, currentMembers: number): boolean {
+  return currentMembers < getPlan(plan).maxMembers;
+}
 
 /** Always available (not plan-gated): the AI can hand the conversation to the human queue. */
 export const HANDOFF_TOOL = "transfer_to_human";
@@ -99,8 +209,7 @@ export function resolveEnabledToolsForOrg(org: {
   /** Active payment connection and at least one active service. */
   chatPaymentsReady?: boolean;
 }): string[] {
-  const planId = (org.subscription_plan ?? "starter") as PlanId;
-  const plan = PLANS[planId] ?? PLANS.starter;
+  const plan = getPlan(org.subscription_plan);
   const toolNamesFromPlan = resolveAllowedTools(plan.allowedIntegrations);
 
   const fromPlan = toolNamesFromPlan.filter((name) => {
@@ -129,7 +238,7 @@ export function resolveEnabledToolsForOrg(org: {
     base.push(SCHEDULE_FOLLOWUP_TOOL);
   }
 
-  if (org.chatPaymentsReady) {
+  if (org.chatPaymentsReady && plan.chatPayments) {
     for (const name of CHAT_PAYMENT_TOOL_NAMES) if (!base.includes(name)) base.push(name);
   }
 

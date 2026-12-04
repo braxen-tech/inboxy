@@ -3,12 +3,12 @@ import { createLanguageModel, orgAiCredentials } from "@/infrastructure/adapters
 import { z } from "zod/v4";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseLeadClassification } from "@/lib/leads";
-import { DEFAULT_AGENT_MODEL } from "@/lib/agent-models";
+import { BACKGROUND_AGENT_MODEL } from "@/lib/agent-models";
 import { logger } from "@/lib/logger";
 import { applyLeadClassification } from "./leads";
 
 /** Cheap platform model: the job runs once per conversation after it goes quiet. */
-const CLASSIFIER_MODEL = DEFAULT_AGENT_MODEL;
+const CLASSIFIER_MODEL = BACKGROUND_AGENT_MODEL;
 const MAX_MESSAGES = 40;
 const TIMEOUT_MS = 30_000;
 

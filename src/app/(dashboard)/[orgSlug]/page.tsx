@@ -14,7 +14,7 @@ export default async function OrgRootPage({ params }: Props) {
   const access = await getOrgAccess(orgSlug);
   if (access?.role === "admin" && access.org.modules.includes("atendimento")) {
     const state = await getOnboardingState(getAdminClient(), access.org.id, access.org.owner_user_id);
-    if (pendingRequiredSteps(state) > 0) redirect(`/${orgSlug}/primeiros-passos`);
+    if (pendingRequiredSteps(state) > 0) redirect(`/${orgSlug}/getting-started`);
   }
   redirect(`/${orgSlug}/inbox`);
 }

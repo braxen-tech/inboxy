@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeModules, type OrgModule } from "@/lib/authz";
 import { isReservedAppSlug } from "@/lib/auth-routes";
 import { isPilotMode, pilotSubscriptionFields } from "@/lib/billing-setup";
+import type { PlanId } from "@/lib/plans";
 import {
   createInvite,
   findAuthUserByEmail,
@@ -87,7 +88,7 @@ export interface InviteCompanyInput {
   slug: string;
   adminEmail: string;
   modules: OrgModule[];
-  plan: "starter" | "professional" | "business";
+  plan: PlanId;
   invitedBy: string;
 }
 

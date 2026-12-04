@@ -5,11 +5,12 @@ import { getServerClientFromCookies } from "@/infrastructure/repositories/supaba
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { StripeBillingAdapter } from "@/infrastructure/adapters/stripe";
 import { toOrgId } from "@/domain/value-objects";
-import { PLANS, type PlanId } from "@/lib/plans";
+import { PLAN_IDS, type PlanId } from "@/lib/plans";
 import { needsBillingSetup } from "@/lib/billing-setup";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
-const planSchema = z.enum(["free", "starter", "professional", "business"]);
+const planSchema = z.enum(PLAN_IDS as [PlanId, ...PlanId[]]);
+const intervalSchema = z.enum(["monthly", "annual"]);
 
 async function getOwnedOrg(orgSlug: string, userId: string) {
   const db = getAdminClient();
@@ -23,10 +24,11 @@ async function getOwnedOrg(orgSlug: string, userId: string) {
   return org;
 }
 
-export async function createCheckoutSessionAction(orgSlug: string, plan: string) {
+export async function createCheckoutSessionAction(orgSlug: string, plan: string, interval: string = "monthly") {
   scheduleTelemetryFlush();
   const parsed = planSchema.safeParse(plan);
-  if (!parsed.success) {
+  const parsedInterval = intervalSchema.safeParse(interval);
+  if (!parsed.success || !parsedInterval.success) {
     return { error: "Plano inválido." };
   }
 
@@ -43,22 +45,23 @@ export async function createCheckoutSessionAction(orgSlug: string, plan: string)
     return { error: "Organização não encontrada ou sem permissão." };
   }
 
-  const planId = parsed.data as PlanId;
+  const adapter = new StripeBillingAdapter(getAdminClient());
 
-  // Free plan — activate directly without a Stripe checkout.
-  if (planId === "free") {
-    const db = getAdminClient();
-    const plan = PLANS.free;
-    await db.from("organizations").update({
-      subscription_plan: "free",
-      subscription_status: "active",
-      message_quota: plan.messageQuota,
-    }).eq("id", org.id);
-    return { url: null };
+  // Already subscribed: plan changes go through the Stripe portal, never a second subscription.
+  const { data: current } = await getAdminClient()
+    .from("organizations")
+    .select("subscription_status, stripe_subscription_id")
+    .eq("id", org.id)
+    .single();
+  if (current && !needsBillingSetup(current) && current.stripe_subscription_id?.startsWith("sub_")) {
+    const portal = await adapter.createPortalSession(toOrgId(org.id));
+    return portal.ok ? { url: portal.value } : { error: portal.error.message };
   }
 
-  const adapter = new StripeBillingAdapter(getAdminClient());
-  const result = await adapter.createCheckoutSession(toOrgId(org.id), planId, user.email);
+  const result = await adapter.createCheckoutSession(toOrgId(org.id), parsed.data, user.email, {
+    interval: parsedInterval.data,
+    orgSlug: org.slug,
+  });
 
   if (!result.ok) {
     return { error: result.error.message };
@@ -67,7 +70,41 @@ export async function createCheckoutSessionAction(orgSlug: string, plan: string)
   return { url: result.value };
 }
 
-/** Re-reads billing state from the DB — the Asaas webhook updates it asynchronously after checkout. */
+/** "Gerenciar assinatura": Stripe's customer portal (change plan, card, invoices, cancel). */
+export async function createPortalSessionAction(orgSlug: string) {
+  scheduleTelemetryFlush();
+  const supabase = await getServerClientFromCookies();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Não autenticado." };
+
+  const org = await getOwnedOrg(orgSlug, user.id);
+  if (!org) return { error: "Só o dono da empresa pode gerenciar a assinatura." };
+
+  const result = await new StripeBillingAdapter(getAdminClient()).createPortalSession(toOrgId(org.id));
+  if (!result.ok) return { error: result.error.message };
+  return { url: result.value };
+}
+
+/** "Assine agora": ends the free trial so the full plan quota applies right away. */
+export async function endTrialNowAction(orgSlug: string) {
+  scheduleTelemetryFlush();
+  const supabase = await getServerClientFromCookies();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Não autenticado." };
+
+  const org = await getOwnedOrg(orgSlug, user.id);
+  if (!org) return { error: "Só o dono da empresa pode assinar." };
+
+  const result = await new StripeBillingAdapter(getAdminClient()).endTrialNow(toOrgId(org.id));
+  if (!result.ok) return { error: result.error.message };
+  return { ok: true };
+}
+
+/** Re-reads billing state from the DB — the Stripe webhook updates it asynchronously after checkout. */
 export async function syncBillingStatusAction(orgSlug: string) {
   scheduleTelemetryFlush();
   const supabase = await getServerClientFromCookies();

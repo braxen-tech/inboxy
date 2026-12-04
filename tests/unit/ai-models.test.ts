@@ -69,6 +69,7 @@ describe("effectiveModelId", () => {
   });
 
   it("keeps mapping retired Anthropic ids", () => {
-    expect(effectiveModelId("claude-3-haiku-20240307", null)).toBe("claude-haiku-4-5-20251001");
+    expect(effectiveModelId("claude-3-haiku-20240307", null)).toBe("claude-haiku-5-5");
+    expect(effectiveModelId("claude-3-haiku-20240307", { provider: "anthropic", apiKey: "k" })).toBe("claude-haiku-4-5-20251001");
   });
 });

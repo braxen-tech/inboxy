@@ -17,6 +17,7 @@ import { requireOrgAdmin } from "@/lib/authz-server";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { buildChannelWebhookUrl } from "@/application/use-cases/connect-channel";
 import { hasAgentInstructions, isIntegrationsLocked } from "@/lib/onboarding";
+import { getPlan } from "@/lib/plans";
 import { IntegrationsLocked } from "./integrations-locked";
 
 interface ConnectionRow {
@@ -140,6 +141,7 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
     .maybeSingle();
   const isPayActive = payConn?.status === "active";
 
+  const plan = getPlan(org.subscription_plan);
   const aiProvider: AiProvider | null = isAiProvider(org.ai_provider) && org.ai_api_key_enc ? org.ai_provider : null;
   const calendar = await getCalendarConnection(getAdminClient(), org.id);
   const isStripeActive = org.stripe_account_status === "active";
@@ -221,12 +223,34 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
         </IntegrationCard>
 
         <IntegrationCard
+          name="Pagamentos (Asaas)"
+          description="Cobre seus clientes pelo WhatsApp e Telegram com Pix, boleto ou cartão"
+          summary={isPayActive ? "Ativo" : t("pending")}
+          icon={<PaymentsIcon />}
+          status={isPayActive ? "active" : "pending"}
+        >
+          {plan.chatPayments ? (
+            <AsaasPaymentsForm orgSlug={orgSlug} connection={payConn ?? null} />
+          ) : (
+            <Typography variant="body2" color="text.secondary">
+              A cobrança pelo chat faz parte do plano Profissional ou superior. Troque de plano em Assinatura para liberar.
+            </Typography>
+          )}
+        </IntegrationCard>
+        </>
+        )}
+
+        {/* The own AI key never talks to customers, so it isn't locked: on "Conecte sua IA" it comes first. */}
+        {atendimento && (
+        <IntegrationCard
           name="IA própria (OpenAI / Anthropic)"
           description="Use sua chave de API: o consumo de tokens vai para a sua conta"
           summary={
             aiProvider
               ? `${AI_PROVIDER_LABEL[aiProvider]} · ${org.model}${org.ai_key_status === "invalid" ? " · chave recusada" : ""}`
-              : "Usando a IA da plataforma"
+              : plan.aiIncluded
+                ? "Usando a IA da plataforma"
+                : "Obrigatória no seu plano: conecte sua chave"
           }
           icon={<AiIcon />}
           status={aiProvider && org.ai_key_status !== "invalid" ? "active" : "pending"}
@@ -244,17 +268,6 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
             }}
           />
         </IntegrationCard>
-
-        <IntegrationCard
-          name="Pagamentos (Asaas)"
-          description="Cobre seus clientes pelo WhatsApp e Telegram com Pix, boleto ou cartão"
-          summary={isPayActive ? "Ativo" : t("pending")}
-          icon={<PaymentsIcon />}
-          status={isPayActive ? "active" : "pending"}
-        >
-          <AsaasPaymentsForm orgSlug={orgSlug} connection={payConn ?? null} />
-        </IntegrationCard>
-        </>
         )}
 
         {!locked && (

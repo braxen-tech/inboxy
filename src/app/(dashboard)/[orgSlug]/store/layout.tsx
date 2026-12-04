@@ -22,7 +22,7 @@ export default async function StoreLayout({ params, children }: Props) {
   if (!org) notFound();
 
   const isAllowedPlan =
-    org.subscription_plan === "professional" || org.subscription_plan === "business";
+    org.subscription_plan === "professional" || org.subscription_plan === "business" || org.subscription_plan === "byok";
 
   if (!isAllowedPlan) {
     return (

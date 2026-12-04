@@ -2,7 +2,7 @@
  * Global product flags (env-driven, server side). Per-company access is decided by
  * `organizations.modules` (see src/lib/authz.ts), not by these flags.
  *
- * - CREATOR_MARKETING_ENABLED: public marketing page for creators (/criadores) and its links.
+ * - CREATOR_MARKETING_ENABLED: public marketing page for creators (/creators) and its links.
  * - PUBLIC_SIGNUP_ENABLED: self-service signup on /login (creates a company).
  *   Off = companies only join through a platform-admin invite.
  */

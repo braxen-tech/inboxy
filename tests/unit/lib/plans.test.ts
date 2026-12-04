@@ -8,8 +8,8 @@ import {
 } from "@/lib/plans";
 
 describe("plans", () => {
-  it("starter has no integrations", () => {
-    expect(PLANS.starter.allowedIntegrations).toEqual([]);
+  it("Essencial has the calendar but not the creator store", () => {
+    expect(PLANS.starter.allowedIntegrations).toEqual(["cal"]);
     expect(resolveAllowedTools([])).toEqual([]);
   });
 
@@ -57,5 +57,68 @@ describe("plans", () => {
       hasKbDocuments: true,
     });
     expect(tools).toContain(LOOKUP_KNOWLEDGE_TOOL);
+  });
+});
+
+describe("new plans (Essencial, Profissional, Negócio, Conecte sua IA)", () => {
+  it("prices, quotas and seats", async () => {
+    const { PLANS } = await import("@/lib/plans");
+    expect([PLANS.starter.price, PLANS.professional.price, PLANS.business.price, PLANS.byok.price]).toEqual([197, 397, 797, 147]);
+    expect([PLANS.starter.messageQuota, PLANS.professional.messageQuota, PLANS.business.messageQuota]).toEqual([1000, 2500, 5000]);
+    expect([PLANS.starter.maxMembers, PLANS.professional.maxMembers, PLANS.business.maxMembers, PLANS.byok.maxMembers]).toEqual([2, 5, 15, 5]);
+    expect(PLANS.byok.aiIncluded).toBe(false);
+  });
+
+  it("hands off to a human on every plan", async () => {
+    const { PLAN_IDS, resolveEnabledToolsForOrg, HANDOFF_TOOL } = await import("@/lib/plans");
+    for (const plan of PLAN_IDS) expect(resolveEnabledToolsForOrg({ subscription_plan: plan })).toContain(HANDOFF_TOOL);
+  });
+
+  it("trial quota is 300 replies, except on byok", async () => {
+    const { effectiveMessageQuota } = await import("@/lib/plans");
+    expect(effectiveMessageQuota({ subscription_plan: "business", subscription_status: "trialing", message_quota: 5000 })).toBe(300);
+    expect(effectiveMessageQuota({ subscription_plan: "business", subscription_status: "active", message_quota: 5000 })).toBe(5000);
+    expect(effectiveMessageQuota({ subscription_plan: "byok", subscription_status: "trialing", message_quota: 20000 })).toBe(20000);
+    expect(effectiveMessageQuota({ subscription_plan: "starter", subscription_status: "active" })).toBe(1000);
+  });
+
+  it("byok without a working key keeps the AI off", async () => {
+    const { isMissingOwnAiKey } = await import("@/lib/plans");
+    expect(isMissingOwnAiKey({ subscription_plan: "byok" })).toBe(true);
+    expect(isMissingOwnAiKey({ subscription_plan: "byok", ai_api_key_enc: "x", ai_key_status: "invalid" })).toBe(true);
+    expect(isMissingOwnAiKey({ subscription_plan: "byok", ai_api_key_enc: "x", ai_key_status: "active" })).toBe(false);
+    expect(isMissingOwnAiKey({ subscription_plan: "starter" })).toBe(false);
+  });
+
+  it("member limit counts the owner", async () => {
+    const { canAddMember } = await import("@/lib/plans");
+    expect(canAddMember("starter", 1)).toBe(true);
+    expect(canAddMember("starter", 2)).toBe(false);
+    expect(canAddMember("business", 14)).toBe(true);
+  });
+
+  it("unknown or legacy plan values fall back to Essencial", async () => {
+    const { getPlan, isPlanId } = await import("@/lib/plans");
+    expect(getPlan("free").name).toBe("Essencial");
+    expect(getPlan(null).name).toBe("Essencial");
+    expect(isPlanId("byok")).toBe(true);
+    expect(isPlanId("free")).toBe(false);
+  });
+
+  it("annual price is 10 months and lookup keys are stable", async () => {
+    const { planCyclePrice, stripeLookupKey } = await import("@/lib/plans");
+    expect(planCyclePrice("professional", "annual")).toBe(3970);
+    expect(planCyclePrice("professional", "monthly")).toBe(397);
+    expect(stripeLookupKey("byok", "annual")).toBe("inboxy_byok_annual");
+  });
+});
+
+describe("trialDaysLeft", () => {
+  it("counts whole days and is null outside the trial", async () => {
+    const { trialDaysLeft } = await import("@/lib/plans");
+    const now = Date.parse("2026-12-04T12:00:00Z");
+    expect(trialDaysLeft({ subscription_status: "trialing", trial_ends_at: "2026-12-18T12:00:00Z" }, now)).toBe(14);
+    expect(trialDaysLeft({ subscription_status: "trialing", trial_ends_at: "2026-12-01T00:00:00Z" }, now)).toBe(0);
+    expect(trialDaysLeft({ subscription_status: "active", trial_ends_at: "2026-12-18T12:00:00Z" }, now)).toBeNull();
   });
 });

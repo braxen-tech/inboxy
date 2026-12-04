@@ -5,7 +5,7 @@ import {
   Loader, Nav, Quotes, Statement, Steps, StorePhone,
 } from "./parts";
 
-/** /criadores — store for content creators (courses, digital products, mentoring). */
+/** /creators — store for content creators (courses, digital products, mentoring). */
 export function CreatorsLanding() {
   const whatsapp = buildBraxenWhatsAppUrl();
 

@@ -7,6 +7,25 @@ import { logger } from "@/lib/logger";
 import { logAgentToolCall } from "@/lib/operational-telemetry";
 import { buildHandoffSystemInstructions } from "@/lib/handoff";
 import { wrapAgentModelForPostHog } from "@/lib/agent-telemetry";
+import { supportsEffort } from "@/lib/agent-models";
+
+type UsageLike = {
+  inputTokenDetails?: { cacheReadTokens?: number; cacheWriteTokens?: number };
+  cachedInputTokens?: number;
+};
+type MetadataLike = Record<string, Record<string, unknown> | undefined> | undefined;
+
+/**
+ * Cache tokens read/written. AI SDK 6 reports them in usage.inputTokenDetails (also through the AI Gateway);
+ * @ai-sdk/anthropic v3 no longer puts cacheReadInputTokens on providerMetadata, which is why every reply
+ * used to be logged with 0 cache reads even when the cache hit.
+ */
+export function cacheTokens(usage: UsageLike, metadata: MetadataLike): { read: number; write: number } {
+  const anthropic = metadata?.anthropic;
+  const read = usage.inputTokenDetails?.cacheReadTokens ?? usage.cachedInputTokens ?? (anthropic?.cacheReadInputTokens as number | undefined);
+  const write = usage.inputTokenDetails?.cacheWriteTokens ?? (anthropic?.cacheCreationInputTokens as number | undefined);
+  return { read: read ?? 0, write: write ?? 0 };
+}
 
 const AGENT_TIMEOUT_MS = 45_000;
 const AGENT_TIMEOUT_WITH_TOOLS_MS = 60_000;
@@ -191,6 +210,10 @@ export class ClaudeAdapter implements AgentRunner {
 
     logger.info("ClaudeAdapter run", { orgId: params.orgId, hasTools, toolNames: tools.map((t) => t.name) });
 
+    // Sonnet/Opus 5.x think adaptively by default; low effort keeps a chat reply fast and cheap
+    // (thinking is billed as output). Ignored by the OpenAI fallback.
+    const providerOptions = supportsEffort(resolvedModel) ? { anthropic: { effort: "low" as const } } : undefined;
+
     const tracedModel = wrapAgentModelForPostHog(createLanguageModel(model, ai), {
       orgId: params.orgId,
       conversationId: toolContext.conversationId,
@@ -205,6 +228,7 @@ export class ClaudeAdapter implements AgentRunner {
           system: [cachedSystem, dateTimeSystem],
           messages,
           ...(hasTools ? { tools: aiTools, stopWhen: stepCountIs(MAX_STEPS_WITH_TOOLS) } : {}),
+          ...(providerOptions ? { providerOptions } : {}),
           maxOutputTokens: 1024,
         }),
         new Promise<never>((_, reject) =>
@@ -215,10 +239,9 @@ export class ClaudeAdapter implements AgentRunner {
       let reply = result.text;
       let inputTokens = result.totalUsage.inputTokens ?? 0;
       let outputTokens = result.totalUsage.outputTokens ?? 0;
-      let cacheReadTokens =
-        (result.providerMetadata?.anthropic?.cacheReadInputTokens as number) ?? 0;
-      let cacheCreationTokens =
-        (result.providerMetadata?.anthropic?.cacheCreationInputTokens as number) ?? 0;
+      const firstCache = cacheTokens(result.totalUsage, result.providerMetadata as MetadataLike);
+      let cacheReadTokens = firstCache.read;
+      let cacheCreationTokens = firstCache.write;
 
       logger.info("ClaudeAdapter result", {
         orgId: params.orgId,
@@ -249,6 +272,7 @@ export class ClaudeAdapter implements AgentRunner {
               },
             ],
             messages: [...messages, ...result.response.messages],
+            ...(providerOptions ? { providerOptions } : {}),
             maxOutputTokens: 1024,
           }),
           new Promise<never>((_, reject) =>
@@ -259,10 +283,9 @@ export class ClaudeAdapter implements AgentRunner {
         reply = fallback.text;
         inputTokens += fallback.totalUsage.inputTokens ?? 0;
         outputTokens += fallback.totalUsage.outputTokens ?? 0;
-        cacheReadTokens +=
-          (fallback.providerMetadata?.anthropic?.cacheReadInputTokens as number) ?? 0;
-        cacheCreationTokens +=
-          (fallback.providerMetadata?.anthropic?.cacheCreationInputTokens as number) ?? 0;
+        const fallbackCache = cacheTokens(fallback.totalUsage, fallback.providerMetadata as MetadataLike);
+        cacheReadTokens += fallbackCache.read;
+        cacheCreationTokens += fallbackCache.write;
 
         logger.info("ClaudeAdapter fallback result", {
           orgId: params.orgId,

@@ -13,7 +13,13 @@ import { needsBillingSetup } from "@/lib/billing-setup";
 import { isBotQueueStatus } from "@/lib/conversation-status";
 import { isChatPaymentsReady } from "@/application/services/chat-payments";
 import { calendarContextFromRow, getCalendarConnection, listSchedulableServices } from "@/application/services/scheduling";
-import { QUOTA_HANDOFF_MESSAGE, resolveEnabledToolsForOrg, HANDOFF_TOOL } from "@/lib/plans";
+import {
+  QUOTA_HANDOFF_MESSAGE,
+  resolveEnabledToolsForOrg,
+  HANDOFF_TOOL,
+  effectiveMessageQuota,
+  isMissingOwnAiKey,
+} from "@/lib/plans";
 import { handoffConversationToHuman } from "@/application/services/conversation-handoff";
 import { sendToConversation, type SendableConversation } from "@/application/services/conversation-sender";
 import { listAssignableMembers } from "@/application/services/team";
@@ -127,7 +133,7 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       return;
     }
 
-    const subscriptionStatus = org.subscription_status ?? "trialing";
+    const subscriptionStatus = org.subscription_status ?? "incomplete";
     if (!BILLING_ACTIVE_STATUSES.has(subscriptionStatus)) {
       reportPipelineAbort("subscription_inactive", { ...ctx, subscriptionStatus });
       return;
@@ -136,7 +142,15 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
     const sendDeps = { db, secretStore, resolveChannel: deps.resolveChannel };
     const sendable = conversation as SendableConversation;
 
-    const messageQuota = org.message_quota ?? 500;
+    if (isMissingOwnAiKey(org)) {
+      await handoffConversationToHuman({ db, orgId, conversationId, logContext: { ...ctx, trigger: "own_ai_key_missing" } });
+      const keySend = await sendToConversation(sendDeps, sendable, QUOTA_HANDOFF_MESSAGE);
+      if (!keySend.ok) reportMessageSendFailed(ctx, { code: "API_ERROR", message: keySend.message });
+      reportPipelineAbort("own_ai_key_missing", ctx);
+      return;
+    }
+
+    const messageQuota = effectiveMessageQuota(org);
     const monthlyUsage = await getMonthlyUsage(db, orgId);
     if (monthlyUsage.messagesOut >= messageQuota) {
       await handoffConversationToHuman({ db, orgId, conversationId, logContext: { ...ctx, trigger: "quota" } });

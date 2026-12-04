@@ -317,13 +317,38 @@ export function Footer({ id, title, text, primary, secondary }: { id: string; ti
         </div>
       </div>
       <div className="foot">
-        <div><h5 className="label">Produto</h5><Link href="/">Para empresas</Link><Link href="/criadores">Para criadores</Link><Link href="/login">Entrar</Link></div>
+        <div><h5 className="label">Produto</h5><Link href="/">Para empresas</Link><Link href="/creators">Para criadores</Link><Link href="/login">Entrar</Link></div>
         <div><h5 className="label">Empresas</h5><Link href="/#painel">Inbox e leads</Link><Link href="/#agente">Agente IA</Link><Link href="/#como-funciona">Como funciona</Link></div>
-        <div><h5 className="label">Criadores</h5><Link href="/criadores#recursos">Loja</Link><Link href="/criadores#recursos">Cursos</Link><Link href="/criadores#precos">Preços</Link></div>
+        <div><h5 className="label">Criadores</h5><Link href="/creators#recursos">Loja</Link><Link href="/creators#recursos">Cursos</Link><Link href="/creators#precos">Preços</Link></div>
         <div><h5 className="label">Inboxy</h5><span style={{ color: "#a3a09a", lineHeight: "30px", fontSize: 15 }}>Um produto Braxen Tech</span></div>
       </div>
       <div className="legal"><span>© {new Date().getFullYear()} Inboxy · Braxen Tech</span><span><Link href="/privacy">Privacidade</Link> · <Link href="/terms">Termos de uso</Link></span></div>
       <div className="mega" aria-hidden="true" id="mega">Inboxy</div>
     </footer>
+  );
+}
+
+export type PricingPlan = { id: string; name: string; tagline: string; price: number; features: string[]; featured?: boolean };
+/** Plans with a "start trial" link that keeps the chosen plan through signup (/login?plan=). */
+export function Pricing({ id, title, lead, plans, trialDays }: { id: string; title: ReactNode; lead: string; plans: PricingPlan[]; trialDays: number }) {
+  return (
+    <section className="pricing" id={id} aria-label="Planos e preços">
+      <div className="steps__head"><h2>{title}</h2><span className="label">Planos</span></div>
+      <p className="pricing__lead">{lead}</p>
+      <div className="pricing__grid">
+        {plans.map((p) => (
+          <article key={p.id} className={`pricing__card${p.featured ? " pricing__card--featured" : ""}`}>
+            {p.featured && <span className="label pricing__badge">Mais escolhido</span>}
+            <h3>{p.name}</h3>
+            <p className="pricing__tag">{p.tagline}</p>
+            <div className="pricing__price">R$ {p.price}<small>/mês</small></div>
+            <ul>{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
+            <a className={`btn ${p.featured ? "btn--ink" : "btn--secondary"}`} href={`/login?plan=${p.id}`}>
+              Testar {trialDays} dias grátis <span className="arr">→</span>
+            </a>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }

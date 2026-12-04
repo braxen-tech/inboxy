@@ -26,7 +26,7 @@ export function IntegrationsLocked({ orgSlug }: { orgSlug: string }) {
         <Button component={NextLink} href={`/${orgSlug}/agent`} variant="contained" color="secondary">
           Preencher instruções da IA
         </Button>
-        <Button component={NextLink} href={`/${orgSlug}/primeiros-passos`} color="inherit">
+        <Button component={NextLink} href={`/${orgSlug}/getting-started`} color="inherit">
           Ver primeiros passos
         </Button>
       </Stack>

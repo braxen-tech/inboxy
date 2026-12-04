@@ -8,6 +8,7 @@ import { getMonthlyUsage } from "../services/monthly-usage";
 import { incrementUsage } from "../services/usage-tracker";
 import { generateNudgeReply } from "../services/generate-nudge-reply";
 import { needsBillingSetup } from "@/lib/billing-setup";
+import { effectiveMessageQuota, isMissingOwnAiKey } from "@/lib/plans";
 import { isBotQueueStatus } from "@/lib/conversation-status";
 import { sendToConversation, type SendableConversation } from "@/application/services/conversation-sender";
 import { HISTORY_FETCH_LIMIT, selectHistoryWindow, type HistoryRow } from "@/application/services/agent-history";
@@ -100,12 +101,17 @@ export async function sendFollowupMessage(deps: Deps, input: SendFollowupInput):
       return;
     }
 
-    const subscriptionStatus = org.subscription_status ?? "trialing";
+    const subscriptionStatus = org.subscription_status ?? "incomplete";
     if (!BILLING_ACTIVE_STATUSES.has(subscriptionStatus)) {
       return;
     }
 
-    const messageQuota = org.message_quota ?? 500;
+    if (isMissingOwnAiKey(org)) {
+      logger.info("Follow-up skipped: own AI key missing", ctx);
+      return;
+    }
+
+    const messageQuota = effectiveMessageQuota(org);
     const monthlyUsage = await getMonthlyUsage(db, input.orgId);
     if (monthlyUsage.messagesOut >= messageQuota) {
       logger.info("Follow-up skipped: quota exceeded", ctx);

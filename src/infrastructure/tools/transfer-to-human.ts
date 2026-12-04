@@ -24,7 +24,8 @@ export class TransferToHumanTool implements AgentTool {
   name = "transfer_to_human";
   description =
     "Transfere a conversa para um atendente humano no Inbox. Obrigatório quando o cliente pedir explicitamente por uma pessoa/atendente. " +
-    "Também use quando o prompt da organização definir outras situações de handoff ou roteamento para um atendente específico (assignee_name).";
+    "Também use quando o prompt da organização definir outras situações ou momentos de handoff (ex.: antes ou depois de agendar) " +
+    "ou roteamento para um atendente específico (assignee_name).";
   inputSchema = inputSchema;
 
   constructor(private db: SupabaseClient) {}
@@ -82,8 +83,8 @@ export class TransferToHumanTool implements AgentTool {
       : "A conversa está na fila de atendentes humanos.";
     return Ok(
       `Transferência concluída. ${target} ` +
-        "Confirme ao cliente de forma cordial que um atendente assumirá em breve e encerre sua participação — " +
-        "não continue resolvendo o assunto como bot.",
+        "Responda ao cliente como o prompt da organização mandar para este momento (sem instrução, confirme de forma cordial " +
+        "que um atendente assumirá em breve) e encerre sua participação — não continue resolvendo o assunto como bot.",
     );
   }
 }

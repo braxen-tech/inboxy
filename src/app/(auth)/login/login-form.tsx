@@ -25,6 +25,8 @@ interface LoginFormProps {
   supabaseAnonKey: string;
   /** Self-service signup (PUBLIC_SIGNUP_ENABLED). Off: companies join by invite only. */
   allowSignup?: boolean;
+  /** Opens on "Criar conta" (came from a plan on the landing page, or ?mode=signup). */
+  startInSignup?: boolean;
 }
 
 /** Same-origin path from ?next= (e.g. back to an invite link after logging in). */
@@ -44,7 +46,7 @@ function GoogleIcon() {
   );
 }
 
-export function LoginForm({ supabaseUrl, supabaseAnonKey, allowSignup = false }: LoginFormProps) {
+export function LoginForm({ supabaseUrl, supabaseAnonKey, allowSignup = false, startInSignup = false }: LoginFormProps) {
   const router = useRouter();
   const t = useTranslations("auth");
   const tc = useTranslations("common");
@@ -53,7 +55,7 @@ export function LoginForm({ supabaseUrl, supabaseAnonKey, allowSignup = false }:
     [supabaseUrl, supabaseAnonKey],
   );
 
-  const [mode, setMode] = useState<Mode>("login");
+  const [mode, setMode] = useState<Mode>(startInSignup && allowSignup ? "signup" : "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -77,7 +79,7 @@ export function LoginForm({ supabaseUrl, supabaseAnonKey, allowSignup = false }:
         setError(signUpError.message);
         if (track) posthog.captureException(signUpError, { mode: "signup" });
       } else {
-        if (track) posthog.capture("user_signed_up", { mode: "signup" });
+        if (track) posthog.capture("signup_completed", { mode: "signup" });
         setConfirmMsg(t("confirmEmailSent"));
       }
     } else {

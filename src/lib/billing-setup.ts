@@ -17,7 +17,8 @@ export function isPilotSubscription(subscriptionId: string | null | undefined): 
 export function needsBillingSetup(org: {
   subscription_status?: string | null;
 }): boolean {
-  return !BILLING_ACTIVE_STATUSES.has(org.subscription_status ?? "trialing");
+  // No status means no subscription yet: the company still has to choose a plan.
+  return !BILLING_ACTIVE_STATUSES.has(org.subscription_status ?? "incomplete");
 }
 
 export function pilotSubscriptionFields() {

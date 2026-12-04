@@ -1,6 +1,7 @@
 import { generateText } from "ai";
 import { createLanguageModel, effectiveModelId } from "@/infrastructure/adapters/ai/language-model";
 import type { Message } from "@/domain/entities";
+import { supportsEffort } from "@/lib/agent-models";
 import type { Result } from "@/domain/errors";
 import { Ok, Err } from "@/domain/errors";
 import type { AgentError, AgentOutput, AiCredentials } from "@/domain/ports";
@@ -73,6 +74,7 @@ export async function generateNudgeReply(
         model: tracedModel,
         system: systemContent,
         prompt: "Gere a mensagem de retomada agora.",
+        ...(supportsEffort(resolvedModel) ? { providerOptions: { anthropic: { effort: "low" as const } } } : {}),
         maxOutputTokens: 512,
       }),
       new Promise<never>((_, reject) =>

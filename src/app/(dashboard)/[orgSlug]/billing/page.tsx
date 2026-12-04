@@ -1,8 +1,10 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getOrgBySlug } from "@/lib/get-org";
-import { needsBillingSetup, isPilotMode } from "@/lib/billing-setup";
-import { PLANS, QUOTA_WARNING_RATIO, type PlanId } from "@/lib/plans";
+import { needsBillingSetup } from "@/lib/billing-setup";
+import { PLANS, PLAN_IDS, QUOTA_WARNING_RATIO, TRIAL_MESSAGE_QUOTA, effectiveMessageQuota, getPlan, isPlanId } from "@/lib/plans";
+import { formatDatePtBr } from "@/lib/trial-email-content";
+import { getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
 import { getMonthlyUsage } from "@/application/services/monthly-usage";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import Alert from "@mui/material/Alert";
@@ -11,7 +13,8 @@ import LinearProgress from "@mui/material/LinearProgress";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { BillingPlanCards } from "./billing-plan-cards";
+import { PlanCards } from "@/components/billing/plan-cards";
+import { SubscriptionActions } from "./subscription-actions";
 import { BillingAutoSync } from "./billing-auto-sync";
 
 interface Props {
@@ -23,10 +26,6 @@ export default async function BillingPage({ params, searchParams }: Props) {
   const { orgSlug } = await params;
   const { checkout, setup } = await searchParams;
 
-  if (isPilotMode()) {
-    redirect(`/${orgSlug}/inbox`);
-  }
-
   const [org, t] = await Promise.all([
     getOrgBySlug(orgSlug),
     getTranslations("billing"),
@@ -34,6 +33,12 @@ export default async function BillingPage({ params, searchParams }: Props) {
   if (!org) notFound();
 
   const billingSetupRequired = needsBillingSetup(org);
+  const supabase = await getServerClientFromCookies();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const isOwner = !!user && user.id === org.owner_user_id;
+  const trialing = org.subscription_status === "trialing";
 
   const STATUS_LABELS: Record<string, string> = {
     trialing: t("trialing"),
@@ -41,33 +46,38 @@ export default async function BillingPage({ params, searchParams }: Props) {
     past_due: t("pastDue"),
     canceled: t("canceledStatus"),
     unpaid: t("unpaid"),
+    incomplete: "Sem plano",
   };
 
   const db = getAdminClient();
   const usage = await getMonthlyUsage(db, org.id);
-  const quota = org.message_quota ?? 500;
-  const planId = (org.subscription_plan ?? "starter") as PlanId;
+  const quota = effectiveMessageQuota(org);
+  const planId = isPlanId(org.subscription_plan) ? org.subscription_plan : "starter";
   const usageRatio = quota > 0 ? usage.messagesOut / quota : 0;
   const showQuotaWarning = usageRatio >= QUOTA_WARNING_RATIO && usageRatio < 1;
   const quotaExceeded = usage.messagesOut >= quota;
 
-  const planCards = (Object.keys(PLANS) as PlanId[]).map((id) => ({
+  const planCards = PLAN_IDS.map((id) => ({
     id,
     name: PLANS[id].name,
+    tagline: PLANS[id].tagline,
     price: PLANS[id].price,
-    messageQuota: PLANS[id].messageQuota,
     features: [...PLANS[id].features],
     isCurrent: id === planId,
   }));
 
   const summary: { label: string; value: string }[] = [
-    { label: t("plan"), value: PLANS[planId]?.name ?? planId },
-    { label: t("statusLabel"), value: STATUS_LABELS[org.subscription_status ?? "trialing"] ?? org.subscription_status },
+    { label: t("plan"), value: `${getPlan(planId).name}${org.billing_interval === "annual" ? " (anual)" : ""}` },
+    { label: t("statusLabel"), value: STATUS_LABELS[org.subscription_status ?? "incomplete"] ?? org.subscription_status },
+    ...(trialing && org.trial_ends_at
+      ? [{ label: "Teste grátis até", value: formatDatePtBr(new Date(org.trial_ends_at)) }]
+      : []),
     { label: t("outMessages"), value: `${usage.messagesOut.toLocaleString()} / ${quota.toLocaleString()}` },
     ...(org.subscription_current_period_end
       ? [{ label: t("nextRenewal"), value: new Date(org.subscription_current_period_end).toLocaleDateString("pt-BR") }]
       : []),
   ];
+  const trialQuotaHit = trialing && getPlan(planId).aiIncluded && usage.messagesOut >= TRIAL_MESSAGE_QUOTA;
 
   return (
     <Stack spacing={4}>
@@ -110,9 +120,14 @@ export default async function BillingPage({ params, searchParams }: Props) {
           )}
           {quotaExceeded && (
             <Alert severity="error" sx={{ mt: 2 }}>
-              {t("quotaExceeded")}
+              {trialQuotaHit
+                ? `O teste grátis inclui ${TRIAL_MESSAGE_QUOTA} respostas da IA e elas acabaram. Assine agora para liberar o plano completo; enquanto isso, as conversas vão para a sua equipe.`
+                : t("quotaExceeded")}
             </Alert>
           )}
+          <Box sx={{ mt: 2 }}>
+            <SubscriptionActions orgSlug={orgSlug} trialing={trialing} canManage={isOwner && !!org.stripe_customer_id} />
+          </Box>
         </Paper>
       )}
 
@@ -120,7 +135,17 @@ export default async function BillingPage({ params, searchParams }: Props) {
         <Typography variant="h6" sx={{ mb: 2 }}>
           {billingSetupRequired ? t("choosePlanLabel") : t("plans")}
         </Typography>
-        <BillingPlanCards orgSlug={orgSlug} plans={planCards} needsBillingSetup={billingSetupRequired} />
+        {isOwner ? (
+          <PlanCards
+            orgSlug={orgSlug}
+            plans={planCards}
+            needsBillingSetup={billingSetupRequired}
+            trialUsed={!!org.trial_started_at}
+            source="billing"
+          />
+        ) : (
+          <Alert severity="info">Só o dono da empresa pode escolher ou trocar o plano.</Alert>
+        )}
       </Box>
     </Stack>
   );

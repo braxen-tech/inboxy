@@ -3,6 +3,8 @@
  * Pure rules; the data comes from src/application/services/onboarding.ts.
  */
 
+import { TEMPLATE_PLACEHOLDER } from "@/lib/business-segments";
+
 export interface OnboardingState {
   /** The company told the AI something (instructions or business info). */
   hasInstructions: boolean;
@@ -13,9 +15,15 @@ export interface OnboardingState {
   teamSize: number;
   /** Set in the browser after the first answer on the "Testar" tab. */
   hasTested?: boolean;
+  /** Plan "Conecte sua IA": the AI only runs on the company's own key. */
+  needsOwnAiKey?: boolean;
+  /** A working own key is saved (status not "invalid"). */
+  hasOwnAiKey?: boolean;
+  /** People allowed by the plan, owner included. */
+  maxMembers?: number;
 }
 
-export type OnboardingStepId = "instructions" | "test" | "channel" | "calendar" | "team";
+export type OnboardingStepId = "ai_key" | "instructions" | "test" | "channel" | "calendar" | "team";
 
 export interface OnboardingStep {
   id: OnboardingStepId;
@@ -31,13 +39,19 @@ export interface OnboardingStep {
 }
 
 const NEEDS_INSTRUCTIONS = "Primeiro, ensine a IA sobre o seu negócio.";
+const NEEDS_AI_KEY = "Primeiro, conecte a sua chave de IA.";
 
-/** True when the AI has something to go on: custom instructions or business information. */
+/**
+ * True when the AI has something to go on: custom instructions or business information. The starter
+ * instructions from signup don't count until the "Preencha aqui:" part is replaced with real details.
+ */
 export function hasAgentInstructions(org: {
   system_prompt?: string | null;
   knowledge_base?: string | null;
 }): boolean {
-  return Boolean(org.system_prompt?.trim() || org.knowledge_base?.trim());
+  const prompt = org.system_prompt?.trim() ?? "";
+  const promptFilled = prompt.length > 0 && !prompt.includes(TEMPLATE_PLACEHOLDER);
+  return Boolean(promptFilled || org.knowledge_base?.trim());
 }
 
 /**
@@ -50,7 +64,23 @@ export function isIntegrationsLocked(state: Pick<OnboardingState, "hasInstructio
 
 export function onboardingSteps(state: OnboardingState): OnboardingStep[] {
   const locked = isIntegrationsLocked(state) ? NEEDS_INSTRUCTIONS : null;
+  const keyMissing = Boolean(state.needsOwnAiKey && !state.hasOwnAiKey);
+  const keyStep: OnboardingStep[] = state.needsOwnAiKey
+    ? [
+        {
+          id: "ai_key",
+          title: "Conecte sua chave de IA",
+          description: "No plano Conecte sua IA, a IA roda na sua conta da Anthropic ou da OpenAI. Sem a chave, ela não responde.",
+          href: "integrations",
+          cta: "Conectar chave",
+          optional: false,
+          done: !keyMissing,
+          lockedReason: null,
+        },
+      ]
+    : [];
   return [
+    ...keyStep,
     {
       id: "instructions",
       title: "Ensine a IA sobre o seu negócio",
@@ -69,7 +99,7 @@ export function onboardingSteps(state: OnboardingState): OnboardingStep[] {
       cta: "Testar a IA",
       optional: false,
       done: Boolean(state.hasTested) || state.hasActiveChannel,
-      lockedReason: state.hasInstructions ? null : NEEDS_INSTRUCTIONS,
+      lockedReason: keyMissing ? NEEDS_AI_KEY : state.hasInstructions ? null : NEEDS_INSTRUCTIONS,
     },
     {
       id: "channel",
@@ -94,7 +124,9 @@ export function onboardingSteps(state: OnboardingState): OnboardingStep[] {
     {
       id: "team",
       title: "Convide sua equipe",
-      description: "Quem vai assumir as conversas quando o cliente pedir para falar com uma pessoa.",
+      description: state.maxMembers
+        ? `Quem vai assumir as conversas quando o cliente pedir para falar com uma pessoa. Seu plano permite até ${state.maxMembers} pessoas, contando com você.`
+        : "Quem vai assumir as conversas quando o cliente pedir para falar com uma pessoa.",
       href: "team",
       cta: "Convidar pessoas",
       optional: true,

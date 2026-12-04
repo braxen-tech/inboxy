@@ -2,8 +2,9 @@ import { buildBraxenWhatsAppUrl } from "@/lib/braxen-contact";
 import { SiteRoot } from "./site-root";
 import {
   Bridge, ChatPhone, Chip, Float, Footer, GiantWord, Hero, HorizontalCards, IconCalendar, IconCheck,
-  Loader, Nav, Statement, Steps, StickyDashboard,
+  Loader, Nav, Pricing, Statement, Steps, StickyDashboard,
 } from "./parts";
+import { PLANS, PLAN_IDS, TRIAL_DAYS } from "@/lib/plans";
 
 /**
  * Home page — focused on companies (AI agent + Inbox).
@@ -20,8 +21,9 @@ export function BusinessLanding() {
           { href: "#painel", label: "Inbox e leads" },
           { href: "#agente", label: "Agente IA" },
           { href: "#como-funciona", label: "Como funciona" },
+          { href: "#precos", label: "Preços" },
         ]}
-        switchLink={{ href: "/criadores", label: "Para criadores" }}
+        switchLink={{ href: "/creators", label: "Para criadores" }}
         cta={{ href: "#comecar", label: "Falar com especialista" }}
       />
       <main id="top">
@@ -115,13 +117,28 @@ export function BusinessLanding() {
           ]}
         />
 
+        <Pricing
+          id="precos"
+          title={`Teste ${TRIAL_DAYS} dias grátis. Cancele quando quiser.`}
+          lead="Todos os planos incluem WhatsApp, Telegram, chat do site e transferência da IA para a sua equipe. Anual: pague 10 meses e leve 12."
+          trialDays={TRIAL_DAYS}
+          plans={PLAN_IDS.map((id) => ({
+            id,
+            name: PLANS[id].name,
+            tagline: PLANS[id].tagline,
+            price: PLANS[id].price,
+            features: PLANS[id].features,
+            featured: id === "professional",
+          }))}
+        />
+
         <Bridge
           color="yellow"
           shape="blue"
           label="É criador de conteúdo?"
           title={<>Tem uma loja<br />pra você também.</>}
           text="Venda cursos, e-books e mentorias com seu próprio link — com pagamento e entrega automáticos."
-          href="/criadores"
+          href="/creators"
           cta="Conhecer o Inboxy para criadores"
         />
 
@@ -130,7 +147,7 @@ export function BusinessLanding() {
           title={<>Pronto pra<br /><span className="y">atender sozinho?</span></>}
           text="Fale com um especialista e coloque o agente da sua empresa no ar."
           primary={{ href: whatsapp, label: "Falar no WhatsApp", external: true }}
-          secondary={{ href: "/login", label: "Começar no painel" }}
+          secondary={{ href: "/login?mode=signup", label: `Testar ${TRIAL_DAYS} dias grátis` }}
         />
       </main>
     </SiteRoot>

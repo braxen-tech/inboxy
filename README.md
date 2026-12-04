@@ -44,6 +44,8 @@ Os três seguem a mesma porta, `MessagingChannel`. Um canal novo é só um adapt
 ### 3. Inbox e handoff IA ↔ humano
 - Inbox único com abas (fila, minhas, IA, encerradas), chip do canal e prévia.
 - **Assumir / devolver para IA:** quando um humano assume, a IA para de responder naquela conversa.
+- **Handoff pelo prompt:** a empresa define no prompt quando a IA transfere (ex.: "depois de agendar, diga que está pendente e passe para a equipe") e para quem.
+- **E-mail de aviso:** a cada handoff, quem vai atender recebe um e-mail com o link da conversa (o membro atribuído ou, na fila "Não atribuídas", toda a equipe). Quando o admin usa **Atribuir a**, o membro escolhido também recebe.
 - **Nota interna:** visível só para a equipe e nunca enviada ao cliente.
 - **Cobrar:** o atendente gera um link de pagamento a partir da tabela de serviços.
 - **Janela de 24h do WhatsApp** respeitada no envio.
@@ -115,16 +117,38 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
 `src/application/use-cases/dispatch-followups.ts` e `send-followup-message.ts`.
 
 ### 8. Empresas, equipe e acesso
-- **Acesso por convite** (sem cadastro aberto), com papéis *admin* e *agente*.
+- **Acesso:** cadastro aberto com `PUBLIC_SIGNUP_ENABLED` (senão só por convite), com papéis *admin* e *agente*.
+  O número de pessoas segue o plano (o dono conta).
 - **Módulos por empresa:** `atendimento` (tudo acima) e `criador` (loja, cursos e mentorias para influenciadores:
   catálogo, produtos digitais, cursos com vídeo Mux, aulas ao vivo LiveKit, clientes e broadcasts por e-mail).
 - **Master admin** (`/admin`, e-mails em `PLATFORM_ADMIN_EMAILS`): cria empresas, liga módulos, suspende e remove.
 
 ### 9. Assinatura do Inboxy (como cobramos os clientes)
-- **Planos** em `src/lib/plans.ts`: Free, Starter, Professional e Business, com cota mensal de **mensagens da IA**.
-  Ao estourar a cota, a conversa vai para humano e a empresa recebe aviso.
-- **Checkout** pela Stripe (Price IDs nas variáveis `STRIPE_PRICE_ID_*`).
-- **Modo piloto** (`INBOXY_PILOT_MODE=true`): todos usam o plano Business de graça.
+- **Planos** em `src/lib/plans.ts` (o id interno entre parênteses):
+
+  | Plano | Preço/mês | Respostas de IA | Usuários | Extras |
+  |---|---|---|---|---|
+  | Essencial (`starter`) | R$ 197 | 1.000 | 2 | Canais, Inbox com transferência para humano, Google Agenda, base de conhecimento, follow-up, Leads |
+  | Profissional (`professional`) | R$ 397 | 2.500 | 5 | + cobrança pelo chat, loja do Criador |
+  | Negócio (`business`) | R$ 797 | 5.000 | 15 | + suporte prioritário |
+  | Conecte sua IA (`byok`) | R$ 147 | uso justo de 20.000 | 5 | Recursos do Profissional; a IA roda só na chave da empresa |
+
+  Anual: paga 10 meses, leva 12. A transferência da IA para humano existe em todos os planos.
+- **Trial de 14 dias com cartão**, uma vez por empresa (`trial_started_at`), com 300 respostas de IA durante o
+  trial (sem limite no Conecte sua IA). "Assinar agora" encerra o trial e libera o plano completo.
+- **Cadastro:** criar conta → `/onboarding` (nome, segmento e WhatsApp da empresa; o segmento preenche um modelo de
+  instruções) → escolha do plano → Stripe Checkout → `/{empresa}/getting-started?welcome=1`. Um plano escolhido na
+  landing (`/login?plan=professional`) fica num cookie e vem marcado.
+- **Sem plano, nada funciona:** o middleware manda o dono para `/onboarding` e os membros para Assinatura
+  ("assinatura pendente"); a IA não responde.
+- **Ao estourar a cota**, a conversa vai para humano e a empresa recebe aviso. No Conecte sua IA sem chave válida,
+  idem.
+- **Checkout pela Stripe**: o preço é achado pela lookup key `inboxy_{plano}_{monthly|annual}` (ou por
+  `STRIPE_PRICE_ID_{PLANO}` / `STRIPE_PRICE_ID_{PLANO}_ANNUAL`, se definidos). Troca de plano, cartão e cancelamento
+  pelo portal do Stripe ("Gerenciar assinatura").
+- **E-mails do trial** (Resend): boas-vindas, lembrete no dia 3 se não houver canal, resumo do dia 7 (workflow
+  `src/workflows/trial-emails.ts`) e aviso 3 dias antes da cobrança (`customer.subscription.trial_will_end`).
+- **Modo piloto** (`INBOXY_PILOT_MODE=true`): legado; para encerrar o piloto, veja o runbook.
 
 ---
 
@@ -190,11 +214,11 @@ Por funcionalidade:
 | `ASAAS_API_KEY`, `ASAAS_API_BASE_URL`, `ASAAS_PLATFORM_WALLET_ID` | Cobrança pelo chat e split |
 | `PLATFORM_FEE_PERCENT` | % da plataforma em cada cobrança. **Ainda não definida em produção**: hoje o split sai 0%. |
 | `ASAAS_BILLING_WEBHOOK_SECRET` | Webhook de cobrança da assinatura via Asaas |
-| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_*`, `STRIPE_PLATFORM_FEE_PERCENT` | Planos do Inboxy e loja do Criador |
+| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_*` (opcional: o preço é achado pela lookup key), `STRIPE_PLATFORM_FEE_PERCENT` | Planos do Inboxy e loja do Criador |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Cliente OAuth do Google Cloud (o mesmo do login com Google) para conectar o Google Agenda |
 | `INBOXY_PILOT_MODE` | Piloto gratuito |
 | `PUBLIC_SIGNUP_ENABLED` | Cadastro aberto no `/login`. Desligado: empresa só entra por convite. |
-| `CREATOR_MARKETING_ENABLED` | Página pública `/criadores` |
+| `CREATOR_MARKETING_ENABLED` | Página pública `/creators` |
 | `ADMIN_SECRET` | Header `x-admin-secret` da API `/api/admin/organizations` |
 | `META_GRAPH_API_VERSION` | Opcional: versão da Graph API da Meta. Token, app secret e verify token do WhatsApp são **por conexão**, informados no card do canal em Integrações, e não variáveis de ambiente. |
 | `NEXT_PUBLIC_POSTHOG_*`, `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID` | Observabilidade |

@@ -86,7 +86,9 @@ describe("Asaas parseWebhook", () => {
 
 describe("resolveEnabledToolsForOrg payments", () => {
   it("enables payment tools only when ready", () => {
-    expect(resolveEnabledToolsForOrg({ chatPaymentsReady: true })).toContain("create_payment_link");
-    expect(resolveEnabledToolsForOrg({ chatPaymentsReady: false })).not.toContain("create_payment_link");
+    expect(resolveEnabledToolsForOrg({ subscription_plan: "professional", chatPaymentsReady: true })).toContain("create_payment_link");
+    expect(resolveEnabledToolsForOrg({ subscription_plan: "professional", chatPaymentsReady: false })).not.toContain("create_payment_link");
+    // Cobrança pelo chat is Profissional and up.
+    expect(resolveEnabledToolsForOrg({ subscription_plan: "starter", chatPaymentsReady: true })).not.toContain("create_payment_link");
   });
 });
