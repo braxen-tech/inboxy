@@ -17,9 +17,16 @@ export function SubscriptionActions({ orgSlug, trialing, canManage }: { orgSlug:
 
   if (!canManage) return null;
 
+  function reloadAfterUpdate() {
+    // A page opened before a new version of the app went live: its server actions no longer exist.
+    setError("O Inboxy foi atualizado. Recarregando a página…");
+    window.setTimeout(() => window.location.reload(), 1200);
+  }
+
   function openPortal() {
     startTransition(async () => {
-      const r = await createPortalSessionAction(orgSlug);
+      const r = await createPortalSessionAction(orgSlug).catch(() => null);
+      if (!r) return reloadAfterUpdate();
       if ("error" in r && r.error) return setError(r.error);
       if ("url" in r && r.url) window.location.href = r.url;
     });
@@ -28,7 +35,8 @@ export function SubscriptionActions({ orgSlug, trialing, canManage }: { orgSlug:
   function endTrial() {
     if (!window.confirm("A primeira cobrança será feita agora no cartão cadastrado e o limite completo do plano é liberado. Continuar?")) return;
     startTransition(async () => {
-      const r = await endTrialNowAction(orgSlug);
+      const r = await endTrialNowAction(orgSlug).catch(() => null);
+      if (!r) return reloadAfterUpdate();
       if ("error" in r && r.error) return setError(r.error);
       router.refresh();
     });

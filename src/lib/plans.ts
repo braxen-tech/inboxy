@@ -147,7 +147,8 @@ export const PLAN_COMPARISON: { section: string; rows: PlanComparisonRow[] }[] =
       },
       {
         label: "Inteligência artificial",
-        values: { starter: "Inclusa", professional: "Inclusa", business: "Inclusa", byok: "Sua chave Anthropic ou OpenAI" },
+        hint: "No Conecte sua IA, a IA roda na chave Anthropic ou OpenAI da sua empresa.",
+        values: { starter: "Inclusa", professional: "Inclusa", business: "Inclusa", byok: "Sua chave" },
       },
     ],
   },
@@ -163,8 +164,8 @@ export const PLAN_COMPARISON: { section: string; rows: PlanComparisonRow[] }[] =
     section: "Atendimento",
     rows: [
       { label: "Inbox da equipe", values: sameForAll(true) },
-      { label: "Transferência da IA para uma pessoa", hint: "Quando o cliente pede ou quando as suas instruções mandam.", values: sameForAll(true) },
-      { label: "Aviso por e-mail a cada transferência", values: sameForAll(true) },
+      { label: "Transferência da IA para a equipe", hint: "Quando o cliente pede ou quando as suas instruções mandam.", values: sameForAll(true) },
+      { label: "Aviso por e-mail na transferência", values: sameForAll(true) },
       { label: "Agendamento no Google Agenda", values: sameForAll(true) },
       { label: "Base de conhecimento", values: sameForAll(true) },
       { label: "Follow-up automático", values: sameForAll(true) },
@@ -175,7 +176,8 @@ export const PLAN_COMPARISON: { section: string; rows: PlanComparisonRow[] }[] =
     section: "Vendas",
     rows: [
       {
-        label: "Cobrança pelo chat (Pix, boleto e cartão)",
+        label: "Cobrança pelo chat",
+        hint: "A IA envia o link de pagamento por Pix, boleto ou cartão.",
         values: {
           starter: PLANS.starter.chatPayments,
           professional: PLANS.professional.chatPayments,

@@ -50,8 +50,9 @@ interface Props {
 }
 
 const RECOMMENDED: PlanId = "professional";
-const LABEL_COL = 240;
-const PLAN_COL = 190;
+/** Minimum widths: the table only scrolls sideways below ~780px (4 plans). */
+const LABEL_COL = 180;
+const PLAN_COL = 150;
 
 function formatBrl(value: number): string {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
@@ -66,19 +67,19 @@ function Cell({ value }: { value: PlanComparisonValue }) {
   if (value === true) {
     return (
       <Box component="span" sx={{ color: "success.main", display: "inline-flex" }} aria-label="Incluído">
-        <Check size={18} />
+        <Check size={16} />
       </Box>
     );
   }
   if (value === false) {
     return (
       <Box component="span" sx={{ color: "text.disabled", display: "inline-flex" }} aria-label="Não incluído">
-        <Minus size={18} />
+        <Minus size={16} />
       </Box>
     );
   }
   return (
-    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+    <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
       {value}
     </Typography>
   );
@@ -103,7 +104,16 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
     setError(null);
     setPendingPlan(planId);
     startTransition(async () => {
-      const r = await createCheckoutSessionAction(orgSlug, planId, interval);
+      let r: Awaited<ReturnType<typeof createCheckoutSessionAction>>;
+      try {
+        r = await createCheckoutSessionAction(orgSlug, planId, interval);
+      } catch {
+        // Usually a page opened before a new version of the app went live: its server action no longer exists.
+        setError("O Inboxy foi atualizado. Recarregando a página…");
+        setPendingPlan(null);
+        window.setTimeout(() => window.location.reload(), 1200);
+        return;
+      }
       if ("error" in r && r.error) {
         if (process.env.NEXT_PUBLIC_POSTHOG_KEY) {
           posthog.captureException(new Error(r.error), { org_slug: orgSlug, plan_id: planId });
@@ -117,21 +127,22 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
   }
 
   function ctaLabel(plan: PlanCardData): string {
-    if (pendingPlan === plan.id) return subscribed ? "Abrindo…" : "Abrindo pagamento…";
-    if (subscribed) return "Mudar para este plano";
-    return trialUsed ? "Assinar" : `Começar ${TRIAL_DAYS} dias grátis`;
+    if (pendingPlan === plan.id) return "Abrindo…";
+    if (subscribed) return "Mudar de plano";
+    return trialUsed ? "Assinar" : "Começar grátis";
   }
 
   const columnSx = (planId: PlanId) => (theme: Theme) =>
     planId === featured && !subscribed ? { bgcolor: alpha(theme.palette.primary.main, 0.06) } : {};
   const stickySx = { position: "sticky", left: 0, zIndex: 1, bgcolor: "background.paper" } as const;
-  const cellSx = { px: 2, py: 1.25, borderBottom: 1, borderColor: "divider", textAlign: "center" } as const;
-  const gridColumns = `${LABEL_COL}px repeat(${plans.length}, minmax(${PLAN_COL}px, 1fr))`;
+  const cellSx = { px: 1.5, py: 1, borderBottom: 1, borderColor: "divider", textAlign: "center" } as const;
+  const gridColumns = `minmax(${LABEL_COL}px, 1.5fr) repeat(${plans.length}, minmax(${PLAN_COL}px, 1fr))`;
 
   return (
     <Stack spacing={2}>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}>
-        <Typography variant="body2" color="text.secondary">
+        {/* The trial end date depends on the browser's clock and time zone. */}
+        <Typography variant="body2" color="text.secondary" suppressHydrationWarning>
           {subscribed
             ? "Ao mudar de plano, o Stripe mostra o valor ajustado antes de você confirmar."
             : trialUsed
@@ -159,9 +170,9 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
       <Box sx={{ overflowX: "auto", border: 1, borderColor: "divider", borderRadius: 2 }}>
         <Box role="table" aria-label="Comparação de planos" sx={{ display: "grid", gridTemplateColumns: gridColumns, minWidth: LABEL_COL + plans.length * PLAN_COL }}>
           {/* Header: name, price and button per plan */}
-          <Box role="columnheader" sx={{ ...stickySx, ...cellSx, textAlign: "left", display: "flex", alignItems: "flex-end" }}>
-            <Typography variant="body2" color="text.secondary">
-              Preço por mês{interval === "annual" ? ", no plano anual" : ""}
+          <Box role="columnheader" sx={{ ...stickySx, ...cellSx, textAlign: "left", display: "flex", alignItems: "flex-end", pb: 2 }}>
+            <Typography variant="caption" color="text.secondary">
+              {interval === "annual" ? "Valor por mês no plano anual" : "Valor por mês"}
             </Typography>
           </Box>
           {plans.map((plan) => {
@@ -171,24 +182,22 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
               <Box
                 key={plan.id}
                 role="columnheader"
-                sx={[{ ...cellSx, display: "flex", flexDirection: "column", gap: 0.75, pt: 2.5, pb: 2 }, columnSx(plan.id)]}
+                sx={[{ ...cellSx, display: "flex", flexDirection: "column", alignItems: "center", gap: 0.5, pt: 2, pb: 2 }, columnSx(plan.id)]}
               >
-                <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", minHeight: 26 }}>
-                  <Typography variant="h6" component="span">
-                    {plan.name}
-                  </Typography>
-                </Stack>
-                <Box sx={{ minHeight: 24 }}>
+                <Typography component="span" sx={{ fontSize: 17, fontWeight: 700, lineHeight: 1.3 }}>
+                  {plan.name}
+                </Typography>
+                <Box sx={{ minHeight: 24, display: "flex", alignItems: "center" }}>
                   {plan.isCurrent && subscribed ? (
                     <Chip size="small" color="success" label="Seu plano" />
                   ) : plan.id === featured ? (
                     <Chip size="small" color="primary" label={highlightPlan ? "Escolhido" : "Mais escolhido"} />
                   ) : null}
                 </Box>
-                <Typography variant="body2" color="text.secondary" sx={{ minHeight: 40 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ minHeight: 36, lineHeight: 1.4 }}>
                   {plan.tagline}
                 </Typography>
-                <Typography sx={{ fontSize: 28, fontWeight: 800, fontFamily: "var(--font-bricolage), sans-serif", lineHeight: 1.1 }}>
+                <Typography sx={{ fontSize: 24, fontWeight: 800, fontFamily: "var(--font-bricolage), sans-serif", lineHeight: 1.1, mt: 0.5 }}>
                   {formatBrl(Math.round(monthly))}
                   <Typography component="span" variant="body2" color="text.secondary">
                     /mês
@@ -198,7 +207,7 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
                   {interval === "annual" ? `${formatBrl(plan.price * ANNUAL_MONTHS_CHARGED)} por ano` : "cobrado todo mês"}
                 </Typography>
                 {isCurrentHere ? (
-                  <Button variant="outlined" disabled sx={{ mt: 1 }}>
+                  <Button variant="outlined" size="small" fullWidth disabled sx={{ mt: 1 }}>
                     Plano atual
                   </Button>
                 ) : (
@@ -206,7 +215,9 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
                     variant={plan.id === featured && !subscribed ? "contained" : "outlined"}
                     disabled={pendingPlan !== null}
                     onClick={() => choose(plan.id)}
-                    sx={{ mt: 1 }}
+                    size="small"
+                    fullWidth
+                    sx={{ mt: 1, whiteSpace: "nowrap" }}
                   >
                     {ctaLabel(plan)}
                   </Button>
@@ -224,14 +235,14 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
                   ...stickySx,
                   gridColumn: "1 / -1",
                   px: 2,
-                  pt: 2.5,
-                  pb: 1,
+                  pt: 1.5,
+                  pb: 0.5,
                   borderBottom: 1,
                   borderColor: "divider",
                   bgcolor: "action.hover",
                 }}
               >
-                <Typography variant="overline" sx={{ fontWeight: 700, letterSpacing: 0.6 }}>
+                <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700, letterSpacing: 0.6, lineHeight: 1.8 }}>
                   {group.section}
                 </Typography>
               </Box>
@@ -239,7 +250,7 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
                 <Fragment key={row.label}>
                   <Box role="rowheader" sx={{ ...stickySx, ...cellSx, textAlign: "left" }}>
                     <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
-                      <Typography variant="body2">{row.label}</Typography>
+                      <Typography sx={{ fontSize: 13.5 }}>{row.label}</Typography>
                       {row.hint && (
                         <Tooltip title={row.hint}>
                           <Box component="span" sx={{ color: "text.secondary", display: "inline-flex" }}>
