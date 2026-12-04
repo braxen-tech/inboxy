@@ -1,5 +1,6 @@
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
+import { PLAN_COMPARISON, PLAN_COMPARISON_FOOTNOTE, type PlanComparisonValue, type PlanId } from "@/lib/plans";
 
 /* ---------- Icons (Lucide-style strokes) ---------- */
 const svgProps = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
@@ -349,6 +350,48 @@ export function Pricing({ id, title, lead, plans, trialDays }: { id: string; tit
           </article>
         ))}
       </div>
+      <details className="compare">
+        <summary className="btn btn--secondary">Comparar todos os recursos <span className="arr">↓</span></summary>
+        <div className="compare__scroll">
+          <table className="compare__table">
+            <thead>
+              <tr>
+                <th scope="col"><span className="sr-only">Recurso</span></th>
+                {plans.map((p) => (
+                  <th key={p.id} scope="col" className={p.featured ? "is-featured" : undefined}>
+                    {p.name}
+                    <small>R$ {p.price}/mês</small>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {PLAN_COMPARISON.map((group) => (
+                <Fragment key={group.section}>
+                  <tr className="compare__section"><th colSpan={plans.length + 1} scope="colgroup">{group.section}</th></tr>
+                  {group.rows.map((row) => (
+                    <tr key={row.label}>
+                      <th scope="row">{row.label}{row.hint && <small>{row.hint}</small>}</th>
+                      {plans.map((p) => (
+                        <td key={p.id} className={p.featured ? "is-featured" : undefined}>
+                          <CompareValue value={row.values[p.id as PlanId]} />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="compare__note">{PLAN_COMPARISON_FOOTNOTE}</p>
+      </details>
     </section>
   );
+}
+
+function CompareValue({ value }: { value: PlanComparisonValue }) {
+  if (value === true) return <span className="compare__yes" aria-label="Incluído"><IconCheck /></span>;
+  if (value === false) return <span className="compare__no" aria-label="Não incluído">—</span>;
+  return <>{value}</>;
 }

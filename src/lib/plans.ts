@@ -66,7 +66,6 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
       "5 usuários",
       "Tudo do Essencial",
       "Cobrança pelo chat (Pix, boleto e cartão)",
-      "Exportação de Leads",
     ],
   },
   business: {
