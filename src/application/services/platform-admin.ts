@@ -144,7 +144,15 @@ export async function inviteCompany(
     .select("id, name, slug")
     .single();
   if (orgError || !org) {
-    logger.error("inviteCompany: org insert failed", { error: orgError?.message });
+    // 23505 = unique violation (double click, or the e-mail/slug was taken in the meantime).
+    if (orgError?.code === "23505") {
+      const msg = orgError.message ?? "";
+      if (msg.includes("owner_user_id")) {
+        return { ok: false, error: "Esse e-mail já é dono de outra empresa (talvez removida). Use outro e-mail." };
+      }
+      if (msg.includes("slug")) return { ok: false, error: "Esse endereço já está em uso por outra empresa." };
+    }
+    logger.error("inviteCompany: org insert failed", { error: orgError?.message, code: orgError?.code });
     return { ok: false, error: "Não foi possível criar a empresa." };
   }
 

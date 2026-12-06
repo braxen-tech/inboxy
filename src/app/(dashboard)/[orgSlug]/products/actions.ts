@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
 import { zBrl } from "@/lib/validation";
 import { randomUUID } from "node:crypto";
-import { getServerClientFromCookies, getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { getOrgBySlug } from "@/lib/get-org";
+import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
+import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { safeFileName } from "@/lib/escape-html";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
 const BUCKET = "digital-products";
@@ -22,10 +23,6 @@ const createProductSchema = z.object({
 export async function createDigitalProduct(formData: FormData) {
   scheduleTelemetryFlush();
 
-  const supabase = await getServerClientFromCookies();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: "Não autenticado." };
-
   const raw = Object.fromEntries(formData.entries());
   const file = formData.get("file") as File | null;
 
@@ -37,13 +34,14 @@ export async function createDigitalProduct(formData: FormData) {
 
   const { orgSlug, title, description, priceBrl, paymentType, billingCycle } = parsed.data;
 
-  const org = await getOrgBySlug(orgSlug);
-  if (!org) return { error: "Organização não encontrada." };
+  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  if (!auth.ok) return { error: auth.error };
+  const org = auth.org;
 
   const db = getAdminClient();
 
-  const ext = file.name.split(".").pop() ?? "";
-  const storagePath = `${org.id}/${randomUUID()}/${file.name}`;
+  const fileName = safeFileName(file.name);
+  const storagePath = `${org.id}/${randomUUID()}/${fileName}`;
 
   const fileBuffer = Buffer.from(await file.arrayBuffer());
 
@@ -63,7 +61,7 @@ export async function createDigitalProduct(formData: FormData) {
     title,
     description: description || null,
     file_path: storagePath,
-    file_name: file.name,
+    file_name: fileName,
     file_size_bytes: file.size,
     content_type: file.type || null,
     price_brl: priceBrl,
@@ -86,13 +84,11 @@ export async function updateDigitalProductPaymentType(
   paymentType: "one_time" | "recurring",
 ) {
   scheduleTelemetryFlush();
-  const supabase = await getServerClientFromCookies();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: "Não autenticado." };
-
+  if (paymentType !== "one_time" && paymentType !== "recurring") return { error: "Dados inválidos." };
+  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  if (!auth.ok) return { error: auth.error };
+  const org = auth.org;
   const db = getAdminClient();
-  const org = await (await import("@/lib/get-org")).getOrgBySlug(orgSlug);
-  if (!org) return { error: "Organização não encontrada." };
 
   await db
     .from("digital_products")
@@ -106,10 +102,9 @@ export async function updateDigitalProductPaymentType(
 
 export async function deleteDigitalProduct(orgSlug: string, productId: string) {
   scheduleTelemetryFlush();
-
-  const supabase = await getServerClientFromCookies();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: "Não autenticado." };
+  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  if (!auth.ok) return { error: auth.error };
+  const org = auth.org;
 
   const db = getAdminClient();
 
@@ -117,13 +112,14 @@ export async function deleteDigitalProduct(orgSlug: string, productId: string) {
     .from("digital_products")
     .select("file_path, organization_id")
     .eq("id", productId)
+    .eq("organization_id", org.id)
     .maybeSingle();
 
   if (!product) return { error: "Produto não encontrado." };
 
   await db.storage.from(BUCKET).remove([product.file_path]);
 
-  await db.from("digital_products").delete().eq("id", productId);
+  await db.from("digital_products").delete().eq("id", productId).eq("organization_id", org.id);
 
   revalidatePath(`/${orgSlug}/products`);
   return { success: true as const };

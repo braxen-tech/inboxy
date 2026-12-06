@@ -21,10 +21,29 @@ export interface UnansweredRow {
   createdAt: string;
 }
 
+export interface ChannelErrorRow {
+  id: string;
+  channel: string;
+  orgName: string | null;
+  orgSlug: string | null;
+  lastError: string | null;
+  updatedAt: string;
+}
+
 export interface OperationalHealth {
   failures: FailureRow[];
   unanswered: UnansweredRow[];
+  /** Connected channels that stopped working (expired token, revoked access, failed renewal). */
+  channelErrors: ChannelErrorRow[];
 }
+
+type ChannelJoined = {
+  id: string;
+  channel: string;
+  last_error: string | null;
+  updated_at: string;
+  organizations: { name: string | null; slug: string | null; deleted_at: string | null } | null;
+};
 
 type InboundJoined = {
   id: string;
@@ -41,7 +60,7 @@ type InboundJoined = {
 export async function getOperationalHealth(db: SupabaseClient, now = new Date()): Promise<OperationalHealth> {
   const since = new Date(now.getTime() - HEALTH_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
-  const [{ data: failures }, { data: inbound }] = await Promise.all([
+  const [{ data: failures }, { data: inbound }, { data: channels }] = await Promise.all([
     db
       .from("webhook_failures")
       .select("id, payload, error, created_at")
@@ -57,6 +76,12 @@ export async function getOperationalHealth(db: SupabaseClient, now = new Date())
       .gte("created_at", since)
       .order("created_at", { ascending: false })
       .limit(1000),
+    db
+      .from("channel_connections")
+      .select("id, channel, last_error, updated_at, organizations(name, slug, deleted_at)")
+      .eq("status", "error")
+      .order("updated_at", { ascending: false })
+      .limit(50),
   ]);
 
   const inboundRows = (inbound ?? []) as unknown as InboundJoined[];
@@ -100,6 +125,16 @@ export async function getOperationalHealth(db: SupabaseClient, now = new Date())
         createdAt: f.created_at as string,
       };
     }),
+    channelErrors: ((channels ?? []) as unknown as ChannelJoined[])
+      .filter((c) => !c.organizations?.deleted_at)
+      .map((c) => ({
+        id: c.id,
+        channel: c.channel,
+        orgName: c.organizations?.name ?? null,
+        orgSlug: c.organizations?.slug ?? null,
+        lastError: c.last_error,
+        updatedAt: c.updated_at,
+      })),
     unanswered: findUnansweredMessages(open, outbound, now).map((m) => ({
       messageId: m.id,
       conversationId: m.conversation_id,

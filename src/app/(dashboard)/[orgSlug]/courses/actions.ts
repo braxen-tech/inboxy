@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod/v4";
 import { zBrl } from "@/lib/validation";
 import { randomUUID } from "node:crypto";
-import { getServerClientFromCookies, getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { getOrgBySlug } from "@/lib/get-org";
+import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
+import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { courseBelongsToOrg, lessonCourseInOrg, moduleCourseInOrg } from "@/application/services/course-ownership";
+import { escapeHtml, safeExtension } from "@/lib/escape-html";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 import { createMuxLiveStream } from "@/infrastructure/adapters/mux";
 
@@ -20,16 +22,14 @@ const createCourseSchema = z.object({
   paymentType: z.enum(["one_time", "recurring"]).default("one_time"),
 });
 
+/** Admin of the company, with the Criador module. Writes then use the admin client, always scoped to `org.id`. */
 async function getAuthenticatedOrg(orgSlug: string) {
-  const supabase = await getServerClientFromCookies();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: "Não autenticado." } as const;
-
-  const org = await getOrgBySlug(orgSlug);
-  if (!org) return { error: "Organização não encontrada." } as const;
-
-  return { user, org, db: getAdminClient() } as const;
+  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  if (!auth.ok) return { error: auth.error } as const;
+  return { user: auth.user, org: auth.org, db: getAdminClient() } as const;
 }
+
+const NOT_FOUND = { error: "Conteúdo não encontrado." } as const;
 
 export async function createCourse(formData: FormData) {
   scheduleTelemetryFlush();
@@ -48,7 +48,7 @@ export async function createCourse(formData: FormData) {
   const thumbnailFile = formData.get("thumbnail") as File | null;
   if (thumbnailFile && thumbnailFile.size > 0) {
     if (thumbnailFile.size > 5 * 1024 * 1024) return { error: "Thumbnail deve ter no máximo 5 MB." };
-    const ext = thumbnailFile.name.split(".").pop() ?? "jpg";
+    const ext = safeExtension(thumbnailFile.name, "jpg");
     const storagePath = `${org.id}/${randomUUID()}.${ext}`;
     const buffer = Buffer.from(await thumbnailFile.arrayBuffer());
     const { error: uploadErr } = await db.storage
@@ -106,7 +106,7 @@ export async function updateCourseThumbnail(orgSlug: string, courseId: string, f
   if (!thumbnailFile || thumbnailFile.size === 0) return { error: "Nenhuma imagem enviada." };
   if (thumbnailFile.size > 5 * 1024 * 1024) return { error: "Imagem deve ter no máximo 5 MB." };
 
-  const ext = thumbnailFile.name.split(".").pop() ?? "jpg";
+  const ext = safeExtension(thumbnailFile.name, "jpg");
   const storagePath = `${org.id}/${randomUUID()}.${ext}`;
   const buffer = Buffer.from(await thumbnailFile.arrayBuffer());
   const { error: uploadErr } = await db.storage
@@ -136,6 +136,7 @@ export async function createModule(orgSlug: string, courseId: string, title: str
   const result = await getAuthenticatedOrg(orgSlug);
   if ("error" in result) return result;
   const { org, db } = result;
+  if (!(await courseBelongsToOrg(db, org.id, courseId))) return NOT_FOUND;
 
   const { data: last } = await db
     .from("course_modules")
@@ -161,7 +162,8 @@ export async function updateModule(orgSlug: string, moduleId: string, data: { ti
   scheduleTelemetryFlush();
   const result = await getAuthenticatedOrg(orgSlug);
   if ("error" in result) return result;
-  const { db } = result;
+  const { org, db } = result;
+  if (!(await moduleCourseInOrg(db, org.id, moduleId))) return NOT_FOUND;
 
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (data.title !== undefined) update.title = data.title;
@@ -176,7 +178,8 @@ export async function deleteModule(orgSlug: string, courseId: string, moduleId: 
   scheduleTelemetryFlush();
   const result = await getAuthenticatedOrg(orgSlug);
   if ("error" in result) return result;
-  const { db } = result;
+  const { org, db } = result;
+  if (!(await moduleCourseInOrg(db, org.id, moduleId))) return NOT_FOUND;
 
   await db.from("course_modules").delete().eq("id", moduleId);
   revalidatePath(`/${orgSlug}/courses/${courseId}`);
@@ -193,7 +196,8 @@ export async function createLesson(
   scheduleTelemetryFlush();
   const result = await getAuthenticatedOrg(orgSlug);
   if ("error" in result) return result;
-  const { db } = result;
+  const { org, db } = result;
+  if (!(await moduleCourseInOrg(db, org.id, moduleId))) return NOT_FOUND;
 
   const { data: last } = await db
     .from("course_lessons")
@@ -239,7 +243,8 @@ export async function updateLesson(
   scheduleTelemetryFlush();
   const result = await getAuthenticatedOrg(orgSlug);
   if ("error" in result) return result;
-  const { db } = result;
+  const { org, db } = result;
+  if (!(await lessonCourseInOrg(db, org.id, lessonId))) return NOT_FOUND;
 
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (data.title !== undefined) update.title = data.title;
@@ -260,18 +265,22 @@ export async function deleteLesson(orgSlug: string, courseId: string, lessonId: 
   scheduleTelemetryFlush();
   const result = await getAuthenticatedOrg(orgSlug);
   if ("error" in result) return result;
-  const { db } = result;
+  const { org, db } = result;
+  if (!(await lessonCourseInOrg(db, org.id, lessonId))) return NOT_FOUND;
 
   await db.from("course_lessons").delete().eq("id", lessonId);
   revalidatePath(`/${orgSlug}/courses/${courseId}`);
   return { success: true as const };
 }
 
-export async function scheduleLiveLesson(orgSlug: string, courseId: string, lessonId: string, scheduledAt: string) {
+export async function scheduleLiveLesson(orgSlug: string, _courseId: string, lessonId: string, scheduledAt: string) {
   scheduleTelemetryFlush();
   const result = await getAuthenticatedOrg(orgSlug);
   if ("error" in result) return result;
-  const { db } = result;
+  const { org, db } = result;
+  // The course comes from the lesson itself, never from the client: e-mails go only to this course's students.
+  const courseId = await lessonCourseInOrg(db, org.id, lessonId);
+  if (!courseId) return NOT_FOUND;
 
   const date = new Date(scheduledAt);
   if (isNaN(date.getTime()) || date <= new Date()) {
@@ -328,9 +337,9 @@ export async function scheduleLiveLesson(orgSlug: string, courseId: string, less
             to: enrollment.buyer_email,
             subject: `Nova live agendada: ${lesson.title}`,
             html: `
-              <p>Olá${enrollment.buyer_name ? `, ${enrollment.buyer_name}` : ""}!</p>
-              <p>Uma nova aula ao vivo foi agendada no curso <strong>${course.title}</strong>.</p>
-              <p><strong>Aula:</strong> ${lesson.title}<br>
+              <p>Olá${enrollment.buyer_name ? `, ${escapeHtml(enrollment.buyer_name)}` : ""}!</p>
+              <p>Uma nova aula ao vivo foi agendada no curso <strong>${escapeHtml(course.title)}</strong>.</p>
+              <p><strong>Aula:</strong> ${escapeHtml(lesson.title)}<br>
               <strong>Data:</strong> ${dateFormatted}</p>
               <p>Não perca — a gravação ficará disponível depois, mas ao vivo você pode tirar suas dúvidas.</p>
               <p><a href="${courseUrl}">Acessar curso</a></p>
@@ -349,7 +358,8 @@ export async function resetLiveStream(orgSlug: string, courseId: string, lessonI
   scheduleTelemetryFlush();
   const result = await getAuthenticatedOrg(orgSlug);
   if ("error" in result) return result;
-  const { db } = result;
+  const { org, db } = result;
+  if (!(await lessonCourseInOrg(db, org.id, lessonId))) return NOT_FOUND;
 
   const liveStream = await createMuxLiveStream();
 

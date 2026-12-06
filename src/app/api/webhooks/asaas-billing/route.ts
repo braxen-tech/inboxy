@@ -6,6 +6,7 @@ import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 import { recordWebhookFailure, runWebhookEventOnce } from "@/application/services/webhook-events";
+import { safeEqual } from "@/infrastructure/adapters/payments/shared";
 
 const CONFIRMED_EVENTS = new Set([
   "PAYMENT_CONFIRMED",
@@ -33,8 +34,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Webhook not configured" }, { status: 500 });
   }
 
-  const receivedToken = request.headers.get("asaas-access-token");
-  if (receivedToken !== expectedToken) {
+  const receivedToken = request.headers.get("asaas-access-token") ?? "";
+  if (!safeEqual(receivedToken, expectedToken)) {
     logger.warn("Asaas billing webhook: invalid token");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

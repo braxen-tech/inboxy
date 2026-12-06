@@ -49,7 +49,8 @@ export function OperationalHealthPanel({ health }: { health: OperationalHealth }
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const healthy = health.failures.length === 0 && health.unanswered.length === 0;
+  const healthy =
+    health.failures.length === 0 && health.unanswered.length === 0 && health.channelErrors.length === 0;
 
   function resolve(id: string) {
     setError(null);
@@ -68,7 +69,7 @@ export function OperationalHealthPanel({ health }: { health: OperationalHealth }
           <Typography variant="h6">Saúde da operação</Typography>
           <Typography variant="body2" color="text.secondary">
             {healthy
-              ? "Nenhuma falha aberta e nenhum cliente sem resposta nos últimos 7 dias."
+              ? "Nenhuma falha aberta, nenhum canal com erro e nenhum cliente sem resposta nos últimos 7 dias."
               : "Últimos 7 dias. Os detalhes de cada erro estão no PostHog (Logs e Error tracking)."}
           </Typography>
         </Box>
@@ -76,6 +77,11 @@ export function OperationalHealthPanel({ health }: { health: OperationalHealth }
           size="small"
           color={health.unanswered.length ? "error" : "success"}
           label={`${health.unanswered.length} sem resposta`}
+        />
+        <Chip
+          size="small"
+          color={health.channelErrors.length ? "error" : "success"}
+          label={`${health.channelErrors.length} canais com erro`}
         />
         <Chip
           size="small"
@@ -88,6 +94,38 @@ export function OperationalHealthPanel({ health }: { health: OperationalHealth }
         <Alert severity="error" sx={{ mb: 2 }}>
           {error}
         </Alert>
+      )}
+
+      {health.channelErrors.length > 0 && (
+        <Box sx={{ mb: 3 }}>
+          <Typography variant="subtitle2" sx={{ mb: 1 }}>
+            Canais com erro (a empresa precisa reconectar em Integrações)
+          </Typography>
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <TableCell>Empresa</TableCell>
+                <TableCell>Canal</TableCell>
+                <TableCell>Erro</TableCell>
+                <TableCell>Desde</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {health.channelErrors.map((c) => (
+                <TableRow key={c.id}>
+                  <TableCell>{c.orgName ?? "—"}</TableCell>
+                  <TableCell>{CHANNEL_LABEL[c.channel] ?? c.channel}</TableCell>
+                  <TableCell sx={{ maxWidth: 380 }}>
+                    <Typography variant="body2" sx={{ wordBreak: "break-word" }}>
+                      {(c.lastError ?? "—").slice(0, 240)}
+                    </Typography>
+                  </TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>{when(c.updatedAt)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Box>
       )}
 
       {health.unanswered.length > 0 && (

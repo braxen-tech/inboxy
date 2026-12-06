@@ -10,6 +10,10 @@ import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 import { recordWebhookFailure, runWebhookEventOnce } from "@/application/services/webhook-events";
+import { safeEqual } from "@/infrastructure/adapters/payments/shared";
+import { escapeHtml } from "@/lib/escape-html";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Asaas payment events that mean the order is confirmed
 const CONFIRMED_EVENTS = new Set([
@@ -42,6 +46,9 @@ export async function POST(
 ) {
   scheduleTelemetryFlush();
   const { orgId } = await params;
+  if (!UUID_RE.test(orgId)) {
+    return NextResponse.json({ status: "ignored" }, { status: 404 });
+  }
   const db = getAdminClient();
 
   const { data: org } = await db
@@ -56,22 +63,21 @@ export async function POST(
     return NextResponse.json({ status: "ignored" }, { status: 404 });
   }
 
-  if (org.asaas_webhook_token_enc) {
-    const key = process.env.ENCRYPTION_KEY?.trim() ?? "";
-    const receivedToken = request.headers.get("asaas-access-token");
-    let expectedToken: string | null = null;
-    try {
-      if (isValidEncryptionKeyHex(key)) {
-        expectedToken = new AesSecretStore(key).decrypt(org.asaas_webhook_token_enc);
-      }
-    } catch {
-      // fall through to reject below
+  // The token is mandatory: without it anyone who knows the org id could mark orders as paid.
+  const key = process.env.ENCRYPTION_KEY?.trim() ?? "";
+  const receivedToken = request.headers.get("asaas-access-token") ?? "";
+  let expectedToken: string | null = null;
+  try {
+    if (org.asaas_webhook_token_enc && isValidEncryptionKeyHex(key)) {
+      expectedToken = new AesSecretStore(key).decrypt(org.asaas_webhook_token_enc);
     }
+  } catch {
+    // fall through to reject below
+  }
 
-    if (!expectedToken || receivedToken !== expectedToken) {
-      logger.warn("Asaas webhook: invalid token", { orgId });
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  if (!expectedToken || !receivedToken || !safeEqual(receivedToken, expectedToken)) {
+    logger.warn("Asaas webhook: missing or invalid token", { orgId, tokenConfigured: !!org.asaas_webhook_token_enc });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   let payload: AsaasWebhookPayload;
@@ -102,10 +108,18 @@ export async function POST(
         if (CONFIRMED_EVENTS.has(event)) {
           await handleDigitalPurchaseConfirmed(db, org, digitalPurchaseId, payment, ctx);
         } else if (event === "PAYMENT_OVERDUE" || event === "PAYMENT_DELETED") {
-          await db
+          const { data: owned } = await db
             .from("digital_product_purchases")
-            .update({ status: "canceled" })
-            .eq("id", digitalPurchaseId);
+            .select("id, digital_products!inner(organization_id)")
+            .eq("id", digitalPurchaseId)
+            .eq("digital_products.organization_id", org.id)
+            .maybeSingle();
+          if (owned) {
+            await db
+              .from("digital_product_purchases")
+              .update({ status: "canceled" })
+              .eq("id", digitalPurchaseId);
+          }
           logger.info("Digital purchase canceled", { ...ctx, digitalPurchaseId });
         } else {
           logger.info("Asaas webhook: unhandled digital purchase event", ctx);
@@ -119,10 +133,18 @@ export async function POST(
         if (CONFIRMED_EVENTS.has(event)) {
           await handleCourseEnrollmentConfirmed(db, org, courseEnrollmentId, payment, ctx);
         } else if (event === "PAYMENT_OVERDUE" || event === "PAYMENT_DELETED") {
-          await db
+          const { data: owned } = await db
             .from("course_enrollments")
-            .update({ status: "canceled" })
-            .eq("id", courseEnrollmentId);
+            .select("id, courses!inner(organization_id)")
+            .eq("id", courseEnrollmentId)
+            .eq("courses.organization_id", org.id)
+            .maybeSingle();
+          if (owned) {
+            await db
+              .from("course_enrollments")
+              .update({ status: "canceled" })
+              .eq("id", courseEnrollmentId);
+          }
           logger.info("Course enrollment canceled", { ...ctx, courseEnrollmentId });
         } else {
           logger.info("Asaas webhook: unhandled course enrollment event", ctx);
@@ -133,7 +155,7 @@ export async function POST(
       if (CONFIRMED_EVENTS.has(event)) {
         await handlePaymentConfirmed(db, org, externalReference, payment, ctx);
       } else if (event === "PAYMENT_OVERDUE" || event === "PAYMENT_DELETED") {
-        await handlePaymentFailed(db, externalReference, event, ctx);
+        await handlePaymentFailed(db, org.id, externalReference, event, ctx);
       } else {
         logger.info("Asaas webhook: unhandled event", ctx);
       }
@@ -210,9 +232,9 @@ async function handleDigitalPurchaseConfirmed(
     to: purchase.buyer_email,
     subject: `Sua compra de "${productTitle}" foi confirmada`,
     html: `
-      <p>Olá${purchase.buyer_name ? `, ${purchase.buyer_name}` : ""}!</p>
-      <p>Seu pagamento foi confirmado e <strong>${productTitle}</strong> já está disponível.</p>
-      <p><a href="${accessLink}">${accessCta}</a></p>
+      <p>Olá${purchase.buyer_name ? `, ${escapeHtml(purchase.buyer_name)}` : ""}!</p>
+      <p>Seu pagamento foi confirmado e <strong>${escapeHtml(productTitle)}</strong> já está disponível.</p>
+      <p><a href="${escapeHtml(accessLink)}">${accessCta}</a></p>
       ${existingAccount ? "" : "<p>Use este mesmo e-mail para criar sua conta — sua compra já estará vinculada automaticamente.</p>"}
     `,
   });
@@ -250,6 +272,7 @@ async function handlePaymentConfirmed(
     .from("orders")
     .select("conversation_id")
     .eq("id", orderId)
+    .eq("organization_id", org.id)
     .maybeSingle();
 
   const { data: orderItems } = await db
@@ -304,7 +327,7 @@ async function notifyOrgOwnerOfStoreSale(
     subject: `Nova venda na sua loja${totalFormatted ? ` — ${totalFormatted}` : ""}`,
     html: `
       <p>Você recebeu um novo pedido pela sua loja Inboxy.</p>
-      <p><strong>Itens:</strong> ${itemsSummary || "não informado"}</p>
+      <p><strong>Itens:</strong> ${escapeHtml(itemsSummary || "não informado")}</p>
       ${totalFormatted ? `<p><strong>Valor:</strong> ${totalFormatted}</p>` : ""}
       <p>Combine a entrega/atendimento com o cliente pelo seu canal habitual.</p>
     `,
@@ -315,6 +338,7 @@ async function notifyOrgOwnerOfStoreSale(
 
 async function handlePaymentFailed(
   db: ReturnType<typeof getAdminClient>,
+  orgId: string,
   orderId: string,
   event: string,
   ctx: Record<string, unknown>,
@@ -324,7 +348,8 @@ async function handlePaymentFailed(
   await db
     .from("orders")
     .update({ status, updated_at: new Date().toISOString() })
-    .eq("id", orderId);
+    .eq("id", orderId)
+    .eq("organization_id", orgId);
 
   logger.info(`Order marked as ${status}`, { ...ctx, orderId });
 }
@@ -384,9 +409,9 @@ async function handleCourseEnrollmentConfirmed(
     to: enrollment.buyer_email,
     subject: `Sua matrícula em "${courseTitle}" foi confirmada`,
     html: `
-      <p>Olá${enrollment.buyer_name ? `, ${enrollment.buyer_name}` : ""}!</p>
-      <p>Seu pagamento foi confirmado e você já tem acesso ao curso <strong>${courseTitle}</strong>.</p>
-      <p><a href="${accessLink}">${accessCta}</a></p>
+      <p>Olá${enrollment.buyer_name ? `, ${escapeHtml(enrollment.buyer_name)}` : ""}!</p>
+      <p>Seu pagamento foi confirmado e você já tem acesso ao curso <strong>${escapeHtml(courseTitle)}</strong>.</p>
+      <p><a href="${escapeHtml(accessLink)}">${accessCta}</a></p>
       ${existingAccount ? "" : "<p>Use este mesmo e-mail para criar sua conta — sua matrícula já estará vinculada automaticamente.</p>"}
     `,
   });

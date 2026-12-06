@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod/v4";
 import { zBrl } from "@/lib/validation";
 import { randomUUID } from "node:crypto";
-import { getServerClientFromCookies, getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { getOrgBySlug } from "@/lib/get-org";
+import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
+import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { safeExtension } from "@/lib/escape-html";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
 const BUCKET = "course-thumbnails";
@@ -28,12 +29,9 @@ export async function createMentoring(formData: FormData) {
 
   const { orgSlug, title, description, priceBrl, bookingQuota } = parsed.data;
 
-  const supabase = await getServerClientFromCookies();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: "Não autenticado." };
-
-  const org = await getOrgBySlug(orgSlug);
-  if (!org) return { error: "Organização não encontrada." };
+  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  if (!auth.ok) return { error: auth.error };
+  const org = auth.org;
 
   const db = getAdminClient();
 
@@ -42,7 +40,7 @@ export async function createMentoring(formData: FormData) {
   const thumbnailFile = formData.get("thumbnail") as File | null;
   if (thumbnailFile && thumbnailFile.size > 0) {
     if (thumbnailFile.size > 5 * 1024 * 1024) return { error: "Thumbnail deve ter no máximo 5 MB." };
-    const ext = thumbnailFile.name.split(".").pop() ?? "jpg";
+    const ext = safeExtension(thumbnailFile.name, "jpg");
     const storagePath = `${org.id}/${randomUUID()}.${ext}`;
     const buffer = Buffer.from(await thumbnailFile.arrayBuffer());
     const { error: uploadErr } = await db.storage
@@ -104,12 +102,9 @@ export async function createMentoring(formData: FormData) {
 export async function deleteMentoring(orgSlug: string, courseId: string) {
   scheduleTelemetryFlush();
 
-  const supabase = await getServerClientFromCookies();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: "Não autenticado." };
-
-  const org = await getOrgBySlug(orgSlug);
-  if (!org) return { error: "Organização não encontrada." };
+  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  if (!auth.ok) return { error: auth.error };
+  const org = auth.org;
 
   const db = getAdminClient();
   await db.from("courses").delete().eq("id", courseId).eq("organization_id", org.id);

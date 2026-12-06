@@ -4,17 +4,21 @@ import { logger } from "@/lib/logger";
 
 const BUCKET = "digital-products";
 const SIGNED_URL_TTL_SECONDS = 60 * 60; // 1 hour
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ purchaseId: string }> },
 ) {
   const { purchaseId } = await params;
+  if (!UUID_RE.test(purchaseId)) {
+    return NextResponse.json({ error: "Compra não encontrada." }, { status: 404 });
+  }
   const db = getAdminClient();
 
   const { data: purchase } = await db
     .from("digital_product_purchases")
-    .select("id, status, product_id, buyer_email, download_count, last_downloaded_at")
+    .select("id, status, product_id, download_count, last_downloaded_at")
     .eq("id", purchaseId)
     .maybeSingle();
 
@@ -62,7 +66,6 @@ export async function GET(
   logger.info("Digital product download served", {
     purchaseId,
     productId: purchase.product_id,
-    buyerEmail: purchase.buyer_email,
   });
 
   return NextResponse.redirect(signedData.signedUrl);

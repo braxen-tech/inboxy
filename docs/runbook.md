@@ -185,6 +185,7 @@ fica em `appointments`.
 - **Serviços:** a tela **Pagamentos** tem a tabela de serviços com preço. A IA só cobra itens dessa tabela e o servidor calcula o total. As tools `list_billable_services`, `create_payment_link` e `check_payment_status` só aparecem com conexão ativa **e** pelo menos um serviço ativo.
 - **Confirmação:** o webhook marca o pedido em `orders` como pago. Com a conversa na IA, entra a mensagem sintética "[PAGAMENTO CONFIRMADO]" e a IA continua; com um humano, vira nota interna.
 - **Não confundir:** `/api/webhooks/asaas/<orgId>` é a loja do módulo Criador, e `/api/webhooks/asaas-billing` (`ASAAS_BILLING_WEBHOOK_SECRET`) é a assinatura via Asaas.
+- **Webhook da loja (Criador):** exige o header `asaas-access-token` igual ao token salvo em `organizations.asaas_webhook_token_enc`. Sem token salvo, o webhook responde 401 (antes aceitava qualquer chamada).
 
 ### Conexão MCP (Claude, ChatGPT)
 
@@ -262,9 +263,18 @@ The owner will receive a magic link email to access the dashboard.
 ### Health Check
 ```bash
 curl https://your-domain.vercel.app/api/health
-# Production also checks cron_secret
-# Returns: { "status": "healthy", "checks": { "supabase": "ok", "env": "ok", ... } }
+# Checks: supabase, storage (buckets kb-documents, course-thumbnails, digital-products), env (modelo da IA)
+# Production also checks cron_secret, encryption_key and email (Resend)
+# Returns 200 { "status": "healthy", "checks": {...} } or 503 "degraded" (logged as a warning)
 ```
+Point an uptime monitor (e.g. Better Stack, UptimeRobot) at `/api/health` and alert on non-200.
+
+### Alerta diário por e-mail
+O cron diário (`/api/cron/workflows`) monta um resumo com a mesma fonte do painel **/admin → Saúde da operação** e
+envia para cada e-mail de `PLATFORM_ADMIN_EMAILS` (Resend) quando há algo a fazer:
+- **canais com erro** (`channel_connections.status = 'error'`: token expirado, acesso removido, renovação do Gmail/Instagram falhou), repetido todo dia até alguém reconectar;
+- **clientes sem resposta** e **falhas** (`webhook_failures`) das últimas 24 horas.
+Sem nada pendente, nenhum e-mail sai. Regras em `src/lib/ops-alert.ts`.
 
 ### Message processing (Vercel Workflow)
 Inbound messages and KB uploads go through `EventBus` → `WorkflowEventBus` (`src/workflows/`), which starts durable runs:
@@ -288,7 +298,13 @@ Regras completas: README → "Follow-up automático". Resumo do que olhar:
 
 ### Workflows dashboard
 - Vercel → project → Observability → Workflows: runs, steps, retries and failures
-- Failed messages go to `webhook_failures` table, shown in **/admin → Saúde da operação**
+- Failed messages go to `webhook_failures` table, shown in **/admin → Saúde da operação** (with channels in error and customers without an answer)
+
+### Segurança (checklist)
+- Supabase → Authentication → **Leaked password protection** ligado (feito no painel, não por migração).
+- Funções `SECURITY DEFINER` e RPCs internas só executáveis pelo `service_role` (migração `00066_security_hardening.sql`).
+- Ações do módulo Criador conferem que curso, módulo, aula e produto pertencem à empresa (`src/application/services/course-ownership.ts`).
+- `npm audit`: sem críticos. Os altos que sobram vêm de ferramentas de desenvolvimento (`shadcn`, `@workflow/cli`, `@opentelemetry/sdk-node`) e pedem versão major.
 
 ### Stripe Billing (staging)
 - Webhook de prod aponta para `inboxy.braxentech.com/api/webhooks/stripe` — **staging não recebe eventos**

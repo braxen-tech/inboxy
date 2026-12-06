@@ -20,6 +20,22 @@ import {
   SIGNUP_PLAN_COOKIE,
 } from "@/lib/auth-routes";
 
+/** Constant-time string compare that also runs on the edge runtime (no node:crypto). */
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/** Drops Supabase auth cookies so a dead session stops failing on every request. */
+function clearAuthCookies(request: NextRequest, response: NextResponse) {
+  for (const c of request.cookies.getAll()) {
+    if (c.name.startsWith("sb-")) response.cookies.delete(c.name);
+  }
+  return response;
+}
+
 function withLocale(response: ReturnType<typeof NextResponse.next>, request: NextRequest) {
   const locale = request.cookies.get("NEXT_LOCALE")?.value ?? "pt";
   response.headers.set("x-next-intl-locale", locale);
@@ -68,8 +84,9 @@ export async function middleware(request: NextRequest) {
   }
 
   if (pathname.startsWith("/api/admin")) {
-    const secret = request.headers.get("x-admin-secret");
-    if (secret !== process.env.ADMIN_SECRET) {
+    const secret = request.headers.get("x-admin-secret") ?? "";
+    const expected = process.env.ADMIN_SECRET?.trim() ?? "";
+    if (!expected || !constantTimeEqual(secret, expected)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     return withLocale(NextResponse.next(), request);
@@ -78,9 +95,17 @@ export async function middleware(request: NextRequest) {
   const response = NextResponse.next();
   withLocale(response, request);
 
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseAnonKey) {
+    // Misconfigured deploy: fail closed to the login page instead of crashing every request.
+    console.error("middleware: Supabase env vars missing");
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
+
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    supabaseUrl,
+    supabaseAnonKey,
     {
       cookies: {
         getAll() {
@@ -95,12 +120,22 @@ export async function middleware(request: NextRequest) {
     },
   );
 
-  const { data: { user } } = await supabase.auth.getUser();
+  let user: Awaited<ReturnType<typeof supabase.auth.getUser>>["data"]["user"] = null;
+  let staleSession = false;
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    user = data.user;
+    // Expired/revoked refresh token: clear the cookies so the browser stops resending them.
+    staleSession = !!error && (error.code === "refresh_token_not_found" || error.code === "refresh_token_already_used");
+  } catch {
+    staleSession = true;
+  }
 
   if (!user) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(loginUrl);
+    const redirect = NextResponse.redirect(loginUrl);
+    return staleSession ? clearAuthCookies(request, redirect) : redirect;
   }
 
   const segments = pathname.split("/").filter(Boolean);
