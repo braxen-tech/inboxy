@@ -75,7 +75,8 @@
     "inbox": "Inbox",
     "leads": "Leads",
     "team": "Team",
-    "gettingStarted": "Getting started"
+    "gettingStarted": "Getting started",
+    "home": "Home"
   },
   "auth": {
     "login": "Sign in",

@@ -26,6 +26,10 @@ Todos seguem a mesma porta, `MessagingChannel`. Um canal novo é só um adaptado
 ### 2. Agente de IA
 - **Instruções e tom** definidos pela empresa (Agente de IA → Instruções).
 - **Primeiros passos**: checklist para o admin (instruções da IA, testar, conectar canal, Google Agenda, equipe).
+- **Início** (`/[org]/home`): painel do admin com o resultado dos últimos 7 ou 30 dias (conversas novas, respostas da
+  IA, horários marcados, valor recebido, cobranças sem pagamento), conversas por dia, próximos horários, funil de leads
+  e avisos (conversas esperando a equipe, canal com erro). O admin cai aqui depois de concluir os Primeiros passos;
+  atendentes continuam caindo no Inbox. Os números vêm de `getHomeDashboard` (`src/application/services/home-dashboard.ts`).
   Enquanto faltar um passo obrigatório, o admin entra por essa tela. **Integrações fica travada** até a IA ter
   instruções (exceto para quem já tem um canal ativo), na tela e nas server actions de conectar canal.
 - **Base de conhecimento:** texto livre e documentos (PDF, DOCX). Os documentos são quebrados em trechos,

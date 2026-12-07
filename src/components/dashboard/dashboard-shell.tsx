@@ -37,6 +37,7 @@ import {
   X,
   Contact,
   ListChecks,
+  House,
 } from "lucide-react";
 import AppBar from "@mui/material/AppBar";
 import Badge from "@mui/material/Badge";
@@ -105,6 +106,7 @@ function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOp
     {
       label: t("attendance"),
       items: [
+        atendimento && isAdmin && { href: "home", label: t("home"), icon: House },
         atendimento && isAdmin && {
           href: "getting-started",
           label: t("gettingStarted"),
