@@ -45,7 +45,7 @@ function toError(error: unknown): PaymentProviderError {
     if (error.status === 401 || error.status === 403) {
       return {
         code: "AUTH_FAILED",
-        message: "O Mercado Pago recusou o Access Token. Use o Access Token de produção (APP_USR-…) ou de teste (TEST-…) da sua aplicação.",
+        message: "O Mercado Pago recusou o Access Token. Use o Access Token da sua aplicação (Suas integrações → Credenciais), de produção ou de teste.",
       };
     }
     if (error.status === 400) return { code: "INVALID_PARAMS", message: `Mercado Pago recusou a cobrança: ${JSON.stringify(error.body)}` };
@@ -89,10 +89,12 @@ export class MercadoPagoPaymentProvider implements PaymentProvider {
 
   async verifyCredentials(apiKey: string): Promise<Result<VerifiedAccount, PaymentProviderError>> {
     try {
-      const me = await mp<{ id?: number; nickname?: string; first_name?: string; last_name?: string }>(apiKey, "GET", "/users/me");
+      const me = await mp<{ id?: number; nickname?: string; first_name?: string; last_name?: string; tags?: string[] }>(apiKey, "GET", "/users/me");
       const name = [me.first_name, me.last_name].filter(Boolean).join(" ") || me.nickname || null;
-      // Current Mercado Pago test credentials also start with APP_USR-, so only the legacy TEST- prefix tells them apart.
-      return Ok({ mode: apiKey.startsWith("TEST-") ? "test" : "live", accountName: name, accountId: me.id ? String(me.id) : null });
+      // Current test credentials also start with APP_USR- and belong to a test user (tagged "test_user");
+      // older ones start with TEST-.
+      const isTest = apiKey.startsWith("TEST-") || (me.tags ?? []).includes("test_user");
+      return Ok({ mode: isTest ? "test" : "live", accountName: name, accountId: me.id ? String(me.id) : null });
     } catch (error) {
       return Err(toError(error));
     }

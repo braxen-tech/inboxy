@@ -120,3 +120,20 @@ describe("Stripe", () => {
     expect(r.ok).toBe(false);
   });
 });
+
+describe("MercadoPagoPaymentProvider.verifyCredentials", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const stubMe = (me: Record<string, unknown>) =>
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(me), { status: 200 })));
+
+  it("treats an APP_USR token of a test user as test mode", async () => {
+    stubMe({ id: 1, nickname: "TESTUSER1", tags: ["test_user", "normal"] });
+    const r = await new MercadoPagoPaymentProvider().verifyCredentials("APP_USR-123");
+    expect(r.ok && r.value.mode).toBe("test");
+  });
+  it("treats a real seller's APP_USR token as live", async () => {
+    stubMe({ id: 2, nickname: "LOJA", tags: ["normal"] });
+    const r = await new MercadoPagoPaymentProvider().verifyCredentials("APP_USR-456");
+    expect(r.ok && r.value.mode).toBe("live");
+  });
+});
