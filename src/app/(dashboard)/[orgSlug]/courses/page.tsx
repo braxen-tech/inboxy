@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getOrgBySlug } from "@/lib/get-org";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { Button } from "@/components/ui/button";
+
+export const metadata: Metadata = { title: "Cursos Online · Inboxy" };
 
 interface Props {
   params: Promise<{ orgSlug: string }>;

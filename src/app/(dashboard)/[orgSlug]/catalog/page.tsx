@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
@@ -7,6 +8,8 @@ import { getOrgBySlug } from "@/lib/get-org";
 import { listCatalogItems, type CatalogItem } from "@/infrastructure/adapters/stripe/catalog-admin";
 import { logger } from "@/lib/logger";
 import { CatalogManager } from "./catalog-manager";
+
+export const metadata: Metadata = { title: "Catálogo · Inboxy" };
 
 interface Props {
   params: Promise<{ orgSlug: string }>;

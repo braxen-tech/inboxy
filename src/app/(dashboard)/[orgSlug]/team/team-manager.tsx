@@ -145,7 +145,7 @@ export function TeamManager({
               return (
                 <TableRow key={m.userId}>
                   <TableCell>
-                    <Typography sx={{ fontWeight: 600 }}>
+                    <Typography component="div" sx={{ fontWeight: 600 }}>
                       {m.displayName} {m.userId === currentUserId && <Chip size="small" label="você" sx={{ ml: 1 }} />}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">

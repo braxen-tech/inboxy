@@ -1,6 +1,7 @@
 import { orgAiCredentials } from "@/infrastructure/adapters/ai/language-model";
 import { parseLeadCapture } from "@/lib/lead-capture";
 import { isAuthErrorMessage } from "@/lib/ai-models";
+import { describeAiError } from "@/lib/ai-error-message";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AgentRunner, CalendarContext, MessagingChannel, NativeChannelKind, PaymentContext, ToolRegistry } from "@/domain/ports";
 import type { SecretStore } from "@/domain/ports";
@@ -280,7 +281,7 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       // Never leave the customer in silence: human queue + internal note + a short message.
       await escalateAfterAgentFailure(
         { db, sendDeps, sendable },
-        { ctx, reason: `${agentResult.error.code}: ${agentResult.error.message}` },
+        { ctx, reason: describeAiError(`${agentResult.error.code}: ${agentResult.error.message}`) },
       );
       return;
     }
@@ -290,7 +291,7 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       // Not retried: the run may already have used tools (booking, payment link), so a rerun could repeat them.
       reportPipelineAbort("empty_reply", ctx, "error");
       await db.from("messages").update({ status: "failed" }).eq("id", messageId);
-      await escalateAfterAgentFailure({ db, sendDeps, sendable }, { ctx, reason: "a IA não gerou uma resposta" });
+      await escalateAfterAgentFailure({ db, sendDeps, sendable }, { ctx, reason: "Ela não gerou nenhuma resposta." });
       return;
     }
 
@@ -358,7 +359,7 @@ async function escalateAfterAgentFailure(
       direction: "outbound",
       content: p.undeliveredReply
         ? `🤖 A IA respondeu, mas a mensagem não chegou ao cliente (${p.reason.slice(0, 200)}). Conversa enviada para atendimento humano. Resposta que a IA tentou enviar:\n\n${p.undeliveredReply.slice(0, 3000)}`
-        : `🤖 A IA não conseguiu responder esta mensagem (${p.reason.slice(0, 200)}). Conversa enviada para atendimento humano.`,
+        : `🤖 A IA não conseguiu responder esta mensagem. ${p.reason.slice(0, 200)} Conversa enviada para atendimento humano.`,
       status: "replied",
       sender_type: "system",
       is_internal_note: true,

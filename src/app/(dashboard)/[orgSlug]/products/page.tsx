@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getOrgBySlug } from "@/lib/get-org";
@@ -5,6 +6,8 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { ProductForm } from "./product-form";
 import { DeleteProductButton } from "./delete-product-button";
 import { PaymentTypeToggle } from "./payment-type-toggle";
+
+export const metadata: Metadata = { title: "Produtos Digitais · Inboxy" };
 
 interface Props {
   params: Promise<{ orgSlug: string }>;

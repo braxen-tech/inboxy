@@ -17,8 +17,17 @@ function toStage(r: Record<string, unknown>): LeadStage {
  * so the board never comes up without columns.
  */
 export async function listLeadStages(db: SupabaseClient, orgId: string): Promise<LeadStage[]> {
+  // Next.js memoizes identical GET fetches within one render, so re-running the same query after
+  // seeding would return the first (empty) answer. The re-read asks for one extra column: a new URL.
   const read = () =>
     db.from("lead_stages").select("id, name, position, system_status").eq("organization_id", orgId).order("position").order("created_at");
+  const reread = () =>
+    db
+      .from("lead_stages")
+      .select("id, name, position, system_status, created_at")
+      .eq("organization_id", orgId)
+      .order("position")
+      .order("created_at");
   const first = await read();
   if (first.error) logger.error("listLeadStages read failed", { orgId, error: first.error.message });
   const stages = (first.data ?? []).map((r) => toStage(r as Record<string, unknown>));
@@ -31,7 +40,7 @@ export async function listLeadStages(db: SupabaseClient, orgId: string): Promise
     { onConflict: "organization_id,system_status", ignoreDuplicates: true },
   );
   if (error) logger.error("listLeadStages seed failed", { orgId, error: error.message });
-  const again = await read();
+  const again = await reread();
   if (again.error) logger.error("listLeadStages reread failed", { orgId, error: again.error.message });
   return (again.data ?? []).map((r) => toStage(r as Record<string, unknown>));
 }

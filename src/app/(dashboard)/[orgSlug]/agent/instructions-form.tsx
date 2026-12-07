@@ -285,7 +285,6 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
         gridTemplateColumns: { xs: "1fr", md: "200px minmax(0, 760px)" },
         gap: 4,
         alignItems: "start",
-        pb: dirty ? 12 : 0,
       }}
     >
       <Box component="nav" aria-label="Seções" sx={{ display: { xs: "none", md: "block" }, position: "sticky", top: 24 }}>
@@ -350,7 +349,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
             ) : (
               <Stack spacing={1.5} sx={{ mb: 1.5 }}>
                 {form.services.map((s, index) => (
-                  <Stack key={s.key} direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: { sm: "flex-start" } }}>
+                  <Stack key={s.key} direction={{ xs: "column", sm: "row" }} spacing={1} useFlexGap sx={{ alignItems: { sm: "flex-start" }, flexWrap: { sm: "wrap" } }}>
                     <TextField
                       size="small"
                       label="Serviço"
@@ -359,7 +358,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                       onChange={(e) => updateService(s.key, { name: e.target.value })}
                       inputRef={index === form.services.length - 1 ? lastServiceRef : undefined}
                       slotProps={{ inputLabel: { shrink: true } }}
-                      sx={{ flex: 2 }}
+                      sx={{ flex: "2 1 180px" }}
                     />
                     <TextField
                       size="small"
@@ -372,7 +371,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                         htmlInput: { inputMode: "decimal" },
                         inputLabel: { shrink: true },
                       }}
-                      sx={{ flex: 1.2, minWidth: 120 }}
+                      sx={{ flex: "1 1 120px" }}
                     />
                     <TextField
                       size="small"
@@ -385,7 +384,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                         htmlInput: { inputMode: "numeric" },
                         inputLabel: { shrink: true },
                       }}
-                      sx={{ flex: 1, minWidth: 110 }}
+                      sx={{ flex: "1 1 110px" }}
                     />
                     <TextField
                       size="small"
@@ -394,7 +393,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                       value={s.capacity}
                       onChange={(e) => updateService(s.key, { capacity: e.target.value.replace(/\D/g, "") })}
                       slotProps={{ htmlInput: { inputMode: "numeric" }, inputLabel: { shrink: true } }}
-                      sx={{ flex: 1, minWidth: 110 }}
+                      sx={{ flex: "1 1 170px" }}
                     />
                     <TextField
                       size="small"
@@ -403,7 +402,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                       value={s.description}
                       onChange={(e) => updateService(s.key, { description: e.target.value })}
                       slotProps={{ inputLabel: { shrink: true } }}
-                      sx={{ flex: 2 }}
+                      sx={{ flex: "2 1 180px" }}
                     />
                     <IconButton aria-label={`Remover ${s.name || "serviço"}`} onClick={() => removeService(s.key)} sx={{ alignSelf: { xs: "flex-end", sm: "center" } }}>
                       <Trash2 size={16} />
@@ -575,14 +574,15 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
           role="region"
           aria-label="Alterações não salvas"
           sx={{
-            position: "fixed",
+            // Sticky inside the form column: never slides under the sidebar on narrow screens.
+            position: "sticky",
             bottom: 24,
-            left: "50%",
-            transform: "translateX(-50%)",
+            gridColumn: { md: 2 },
+            justifySelf: "center",
             zIndex: (t) => t.zIndex.appBar,
             px: 2.5,
             py: 1.5,
-            width: "min(640px, calc(100vw - 32px))",
+            width: "min(640px, 100%)",
             display: "flex",
             alignItems: "center",
             gap: 2,

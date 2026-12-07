@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import Box from "@mui/material/Box";
@@ -7,6 +8,8 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { getOrgBySlug } from "@/lib/get-org";
 import { requireOrgAdmin } from "@/lib/authz-server";
+
+export const metadata: Metadata = { title: "Configurações · Inboxy" };
 
 interface Props {
   params: Promise<{ orgSlug: string }>;

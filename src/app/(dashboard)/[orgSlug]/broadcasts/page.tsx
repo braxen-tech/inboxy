@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Plus, Mail } from "lucide-react";
@@ -7,6 +8,8 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+export const metadata: Metadata = { title: "Emails · Inboxy" };
 
 interface Props {
   params: Promise<{ orgSlug: string }>;

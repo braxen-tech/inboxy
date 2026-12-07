@@ -1,5 +1,6 @@
 import { orgAiCredentials } from "@/infrastructure/adapters/ai/language-model";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { describeAiError } from "@/lib/ai-error-message";
 import { ClaudeAdapter } from "@/infrastructure/adapters/claude/adapter";
 import { PgVectorKnowledgeRetriever } from "@/infrastructure/adapters/pgvector/knowledge-retriever";
 import { createEmbeddingAdapter } from "@/infrastructure/adapters/embeddings/gateway-embedding-adapter";
@@ -163,7 +164,7 @@ export async function runKbAgentTest(
   });
 
   if (!agentResult.ok) {
-    return { error: agentResult.error.message };
+    return { error: describeAiError(agentResult.error.message) };
   }
 
   return {

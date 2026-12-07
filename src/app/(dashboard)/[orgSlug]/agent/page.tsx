@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { parseLeadCapture } from "@/lib/lead-capture";
 import { notFound } from "next/navigation";
 import Box from "@mui/material/Box";
@@ -13,6 +14,8 @@ import { KbDocuments } from "../kb/kb-documents";
 import { KbAgentTest } from "../kb/kb-agent-test";
 import { listKbDocuments } from "../kb/actions";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
+
+export const metadata: Metadata = { title: "Agente IA · Inboxy" };
 
 interface Props {
   params: Promise<{ orgSlug: string }>;

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { getOrgBySlug } from "@/lib/get-org";
 import { hasFeature } from "@/lib/plans";
 import { notFound } from "next/navigation";
@@ -30,6 +31,8 @@ import { IntegrationsLocked } from "./integrations-locked";
 import { ApiKeysForm } from "./api-keys-form";
 import { listApiKeys } from "@/application/services/api-keys";
 import { PlugZap } from "lucide-react";
+
+export const metadata: Metadata = { title: "Integrações · Inboxy" };
 
 interface ConnectionRow {
   id: string;

@@ -653,7 +653,8 @@ function MessageBubble({ m, memberName }: { m: ThreadMessage; memberName: (id: s
         </Typography>
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", textAlign: "right", mt: 0.25 }}>
           {timeLabel(m.createdAt)}
-          {m.status === "failed" && " · falhou"}
+          {/* On a customer message "failed" means the AI could not answer it; on ours, the send failed. */}
+          {m.status === "failed" && (fromCustomer ? " · IA não respondeu" : " · não enviada")}
         </Typography>
       </Box>
     </Box>

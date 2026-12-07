@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getOrgBySlug } from "@/lib/get-org";
@@ -26,6 +27,8 @@ import Typography from "@mui/material/Typography";
 import { PlanCards } from "@/components/billing/plan-cards";
 import { SubscriptionActions } from "./subscription-actions";
 import { BillingAutoSync } from "./billing-auto-sync";
+
+export const metadata: Metadata = { title: "Assinatura · Inboxy" };
 
 interface Props {
   params: Promise<{ orgSlug: string }>;

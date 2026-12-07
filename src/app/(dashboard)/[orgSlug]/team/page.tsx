@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requireOrgAdmin } from "@/lib/authz-server";
 import { listPendingInvites, listTeamMembers } from "@/application/services/team";
 import { TeamManager } from "./team-manager";
+
+export const metadata: Metadata = { title: "Equipe · Inboxy" };
 
 interface Props {
   params: Promise<{ orgSlug: string }>;

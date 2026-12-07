@@ -217,7 +217,7 @@ describe("processIncomingMessage (native channels)", () => {
     expect(handoffMock).toHaveBeenCalledWith(expect.objectContaining({ conversationId: "conv-1" }));
     expect(sendMock).toHaveBeenCalledWith(expect.anything(), expect.anything(), AGENT_FAILURE_CUSTOMER_MESSAGE);
     const note = calls.find((c) => c.table === "messages" && c.op === "insert" && c.payload?.is_internal_note === true);
-    expect(String(note?.payload?.content)).toContain("TIMEOUT");
+    expect(String(note?.payload?.content)).toContain("demorou demais");
   });
 
   it("retries instead of dropping the message when the conversation lock is held", async () => {

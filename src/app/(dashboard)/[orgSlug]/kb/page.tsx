@@ -1,4 +1,7 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+
+export const metadata: Metadata = { title: "Base de Conhecimento · Inboxy" };
 
 interface Props {
   params: Promise<{ orgSlug: string }>;
