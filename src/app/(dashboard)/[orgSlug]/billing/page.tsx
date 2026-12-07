@@ -87,6 +87,9 @@ export default async function BillingPage({ params, searchParams }: Props) {
     isCurrent: hasStripeSubscription && id === planId,
   }));
 
+  // Scheduled cancellation: the plan keeps working until this date and does not renew.
+  const cancelAt =
+    hasStripeSubscription && org.subscription_cancel_at ? new Date(org.subscription_cancel_at) : null;
   const annual = org.billing_interval === "annual";
   const priceLine = annual
     ? `${formatBrl(planCyclePrice(planId, "annual"))} por ano`
@@ -96,10 +99,12 @@ export default async function BillingPage({ params, searchParams }: Props) {
     ...(trialing && org.trial_ends_at
       ? [{ label: "Teste grátis até", value: formatDatePtBr(new Date(org.trial_ends_at)) }]
       : []),
-    { label: t("outMessages"), value: `${usage.messagesOut.toLocaleString()} / ${quota.toLocaleString()}` },
-    ...(org.subscription_current_period_end
-      ? [{ label: t("nextRenewal"), value: new Date(org.subscription_current_period_end).toLocaleDateString("pt-BR") }]
-      : []),
+    { label: t("outMessages"), value: `${usage.messagesOut.toLocaleString("pt-BR")} / ${quota.toLocaleString("pt-BR")}` },
+    ...(cancelAt
+      ? [{ label: "Acesso até", value: formatDatePtBr(cancelAt) }]
+      : org.subscription_current_period_end
+        ? [{ label: t("nextRenewal"), value: new Date(org.subscription_current_period_end).toLocaleDateString("pt-BR") }]
+        : []),
   ];
   const trialQuotaHit = trialing && getPlan(planId).aiIncluded && usage.messagesOut >= TRIAL_MESSAGE_QUOTA;
 
@@ -117,6 +122,12 @@ export default async function BillingPage({ params, searchParams }: Props) {
       {checkout === "success" && <Alert severity="success">{t("paymentConfirmPending")}</Alert>}
       {changed === "1" && (
         <Alert severity="success">Plano alterado. A mudança aparece aqui em alguns segundos.</Alert>
+      )}
+      {cancelAt && !paymentProblem && (
+        <Alert severity="warning">
+          Sua assinatura foi cancelada e não será renovada. Você continua usando o Inboxy até{" "}
+          {formatDatePtBr(cancelAt)}. Para manter o plano, use Gerenciar assinatura e escolha renovar.
+        </Alert>
       )}
       {paymentProblem && (
         <Alert severity="error">
@@ -136,8 +147,8 @@ export default async function BillingPage({ params, searchParams }: Props) {
             </Typography>
             <Chip
               size="small"
-              color={paymentProblem ? "error" : trialing ? "info" : "success"}
-              label={STATUS_LABELS[org.subscription_status ?? "incomplete"] ?? org.subscription_status}
+              color={paymentProblem ? "error" : cancelAt ? "warning" : trialing ? "info" : "success"}
+              label={cancelAt && !paymentProblem ? "Cancelamento agendado" : (STATUS_LABELS[org.subscription_status ?? "incomplete"] ?? org.subscription_status)}
             />
           </Stack>
           <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, mb: 2 }}>

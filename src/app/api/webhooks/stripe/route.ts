@@ -3,7 +3,7 @@ import type Stripe from "stripe";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getStripe } from "@/infrastructure/adapters/stripe";
 import { PLANS } from "@/lib/plans";
-import { planFromSubscription, subscriptionPeriodEnd } from "@/lib/stripe-plan";
+import { planFromSubscription, subscriptionCancelAt, subscriptionPeriodEnd } from "@/lib/stripe-plan";
 import { sendTrialEndingEmail } from "@/application/services/trial-emails";
 import { scheduleTrialEmails } from "@/workflows/start";
 import { logger } from "@/lib/logger";
@@ -78,6 +78,8 @@ async function handleBillingEvent(db: Db, event: Stripe.Event) {
         message_quota: PLANS[plan].messageQuota,
         trial_ends_at: sub.trial_end ? new Date(sub.trial_end * 1000).toISOString() : null,
       };
+      const cancelAt = subscriptionCancelAt(sub as unknown as Parameters<typeof subscriptionCancelAt>[0]);
+      fields.subscription_cancel_at = cancelAt ? new Date(cancelAt).toISOString() : null;
       if (periodEnd) fields.subscription_current_period_end = new Date(periodEnd).toISOString();
       if (sub.trial_start) fields.trial_started_at = new Date(sub.trial_start * 1000).toISOString();
       await updateOrg(db, { column: "id", value: orgId }, fields);
@@ -100,7 +102,7 @@ async function handleBillingEvent(db: Db, event: Stripe.Event) {
       const orgId = sub.metadata?.orgId;
       if (!orgId) break;
 
-      await updateOrg(db, { column: "id", value: orgId }, { subscription_status: "canceled", message_quota: 0 });
+      await updateOrg(db, { column: "id", value: orgId }, { subscription_status: "canceled", message_quota: 0, subscription_cancel_at: null });
       logger.info("Stripe billing: subscription canceled", { orgId });
       captureServerEvent("platform_subscription_canceled", { orgId });
       break;

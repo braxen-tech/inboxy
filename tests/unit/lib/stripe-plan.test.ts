@@ -28,3 +28,20 @@ describe("stripe-plan", () => {
     expect(subscriptionPeriodEnd({})).toBeNull();
   });
 });
+
+describe("subscriptionCancelAt", () => {
+  it("uses cancel_at when Stripe sets it", async () => {
+    const { subscriptionCancelAt } = await import("@/lib/stripe-plan");
+    expect(subscriptionCancelAt({ cancel_at: 1_799_347_033, cancel_at_period_end: false })).toBe(1_799_347_033_000);
+  });
+  it("falls back to the period end when cancel_at_period_end is set", async () => {
+    const { subscriptionCancelAt } = await import("@/lib/stripe-plan");
+    expect(
+      subscriptionCancelAt({ cancel_at: null, cancel_at_period_end: true, items: { data: [{ current_period_end: 100 }] } }),
+    ).toBe(100_000);
+  });
+  it("returns null when the subscription renews", async () => {
+    const { subscriptionCancelAt } = await import("@/lib/stripe-plan");
+    expect(subscriptionCancelAt({ cancel_at: null, cancel_at_period_end: false })).toBeNull();
+  });
+});

@@ -31,3 +31,18 @@ export function subscriptionPeriodEnd(sub: {
   const seconds = sub.items?.data[0]?.current_period_end ?? sub.current_period_end;
   return typeof seconds === "number" ? seconds * 1000 : null;
 }
+
+/**
+ * When a scheduled cancellation takes effect, in ms. Stripe sets `cancel_at` (newer portal) or
+ * `cancel_at_period_end` (older flow, ends at the current period end). Null when the subscription renews.
+ */
+export function subscriptionCancelAt(sub: {
+  cancel_at?: number | null;
+  cancel_at_period_end?: boolean | null;
+  items?: { data: { current_period_end?: number }[] };
+  current_period_end?: number;
+}): number | null {
+  if (typeof sub.cancel_at === "number") return sub.cancel_at * 1000;
+  if (sub.cancel_at_period_end) return subscriptionPeriodEnd(sub);
+  return null;
+}
