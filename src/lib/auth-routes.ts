@@ -1,6 +1,7 @@
 /** Path prefixes that skip auth middleware (login, webhooks, password recovery request, etc.). */
 export const AUTH_PUBLIC_PATH_PREFIXES = [
   "/login",
+  "/signup",
   "/forgot-password",
   "/auth/callback",
   "/api/auth",
@@ -26,6 +27,7 @@ export const SIGNUP_PLAN_COOKIE = "inboxy_signup_plan";
 /** Top-level routes that must not be treated as organization slugs. */
 export const AUTH_RESERVED_SLUGS = new Set([
   "login",
+  "signup",
   "auth",
   "api",
   "forgot-password",

@@ -127,7 +127,8 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
 `src/application/use-cases/dispatch-followups.ts` e `send-followup-message.ts`.
 
 ### 8. Empresas, equipe e acesso
-- **Acesso:** cadastro aberto com `PUBLIC_SIGNUP_ENABLED` (senão só por convite), com papéis *admin* e *agente*.
+- **Acesso:** qualquer empresa cria a conta sozinha em `/signup` (ou `/login?mode=signup`) e escolhe um plano com
+  cartão no onboarding. A equipe entra por convite da empresa, com papéis *admin* e *agente*.
   O número de pessoas segue o plano (o dono conta).
 - **Módulos por empresa:** `atendimento` (tudo acima) e `criador` (loja, cursos e mentorias para influenciadores:
   catálogo, produtos digitais, cursos com vídeo Mux, aulas ao vivo LiveKit, clientes e broadcasts por e-mail).
@@ -250,7 +251,6 @@ Por funcionalidade:
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Cliente OAuth do Google Cloud (o mesmo do login com Google) para conectar o Google Agenda e o Gmail |
 | `GMAIL_PUBSUB_TOPIC`, `GMAIL_PUSH_TOKEN` | Canal de e-mail: tópico do Pub/Sub (`projects/<projeto>/topics/<nome>`) e o segredo que vai na URL da assinatura push |
 | `INBOXY_PILOT_MODE` | Piloto gratuito |
-| `PUBLIC_SIGNUP_ENABLED` | Cadastro aberto no `/login`. Desligado: empresa só entra por convite. |
 | `CREATOR_MARKETING_ENABLED` | Página pública `/creators` |
 | `ADMIN_SECRET` | Header `x-admin-secret` da API `/api/admin/organizations` |
 | `META_GRAPH_API_VERSION` | Opcional: versão da Graph API da Meta. Token, app secret e verify token do WhatsApp são **por conexão**, informados no card do canal em Integrações, e não variáveis de ambiente. |

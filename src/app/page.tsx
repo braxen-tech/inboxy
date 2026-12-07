@@ -7,15 +7,14 @@ import { getOrgBySlug } from "@/lib/get-org";
 import { needsBillingSetup } from "@/lib/billing-setup";
 import { listUserOrgs } from "@/lib/authz-server";
 import { homePathFor, isPlatformAdminEmail } from "@/lib/authz";
-import { publicSignupEnabled } from "@/lib/features";
 
 function NoCompany({ email }: { email: string | undefined }) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-4">
       <h1 className="text-xl font-semibold">Sua conta ainda não está vinculada a uma empresa</h1>
       <p className="text-muted-foreground max-w-md text-center text-sm">
-        Você entrou como <code className="text-xs">{email}</code>. O acesso ao Inboxy é por convite: peça ao
-        administrador da sua empresa para te convidar, ou fale com o time da Inboxy.
+        Você entrou como <code className="text-xs">{email}</code>. Esta conta não tem uma empresa no
+        Inboxy. Saia e entre com o e-mail da sua empresa, ou fale com o time da Inboxy.
       </p>
       <SignOutButton variant="outline" />
     </div>
@@ -51,7 +50,8 @@ export default async function HomePage() {
 
   let orgs = await listUserOrgs(user.id);
 
-  if (orgs.length === 0 && publicSignupEnabled()) {
+  // Any company can sign up on its own: the first login creates its organization (it then picks a plan).
+  if (orgs.length === 0) {
     const created = await ensureUserOrganization(user);
     if (created?.slug) orgs = [{ slug: created.slug, role: "admin", modules: ["atendimento"] }];
   }
@@ -64,7 +64,7 @@ export default async function HomePage() {
   const target = orgs.find((o) => o.role === "admin") ?? orgs[0]!;
 
   if (target.role === "admin") {
-    await ensureUserOrganization(user); // never creates in invite-only mode
+    await ensureUserOrganization(user);
     const fullOrg = await getOrgBySlug(target.slug);
     // Signup isn't finished until the company is described and a plan (with its trial) is chosen.
     if (fullOrg && fullOrg.owner_user_id === user.id && needsBillingSetup(fullOrg)) {

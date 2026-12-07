@@ -1,6 +1,5 @@
 import { MarketingHeader } from "@/components/marketing/marketing-header";
 import { LoginForm } from "./login-form";
-import { publicSignupEnabled } from "@/lib/features";
 
 export default async function LoginPage({
   searchParams,
@@ -35,7 +34,6 @@ export default async function LoginPage({
     <LoginForm
       supabaseUrl={supabaseUrl.trim()}
       supabaseAnonKey={supabaseAnonKey.trim()}
-      allowSignup={publicSignupEnabled()}
       startInSignup={Boolean(plan) || mode === "signup"}
     />
   );

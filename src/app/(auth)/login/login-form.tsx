@@ -24,8 +24,6 @@ type Mode = "login" | "signup";
 interface LoginFormProps {
   supabaseUrl: string;
   supabaseAnonKey: string;
-  /** Self-service signup (PUBLIC_SIGNUP_ENABLED). Off: companies join by invite only. */
-  allowSignup?: boolean;
   /** Opens on "Criar conta" (came from a plan on the landing page, or ?mode=signup). */
   startInSignup?: boolean;
 }
@@ -47,7 +45,7 @@ function GoogleIcon() {
   );
 }
 
-export function LoginForm({ supabaseUrl, supabaseAnonKey, allowSignup = false, startInSignup = false }: LoginFormProps) {
+export function LoginForm({ supabaseUrl, supabaseAnonKey, startInSignup = false }: LoginFormProps) {
   const router = useRouter();
   const t = useTranslations("auth");
   const tc = useTranslations("common");
@@ -56,7 +54,7 @@ export function LoginForm({ supabaseUrl, supabaseAnonKey, allowSignup = false, s
     [supabaseUrl, supabaseAnonKey],
   );
 
-  const [mode, setMode] = useState<Mode>(startInSignup && allowSignup ? "signup" : "login");
+  const [mode, setMode] = useState<Mode>(startInSignup ? "signup" : "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -70,7 +68,7 @@ export function LoginForm({ supabaseUrl, supabaseAnonKey, allowSignup = false, s
     setError(null);
     setConfirmMsg(null);
 
-    if (mode === "signup" && allowSignup) {
+    if (mode === "signup") {
       const invalid = firstError(signupSchema.safeParse({ email, password }));
       if (invalid) {
         setError(invalid);
@@ -122,7 +120,7 @@ export function LoginForm({ supabaseUrl, supabaseAnonKey, allowSignup = false, s
     }
   }
 
-  const isSignup = mode === "signup" && allowSignup;
+  const isSignup = mode === "signup";
 
   return (
     <AuthCard
@@ -191,26 +189,20 @@ export function LoginForm({ supabaseUrl, supabaseAnonKey, allowSignup = false, s
             </Button>
           </Stack>
 
-          {allowSignup ? (
-            <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
-              {isSignup ? t("hasAccount") : t("noAccount")}{" "}
-              <Link
-                component="button"
-                type="button"
-                variant="body2"
-                onClick={() => {
-                  setMode(isSignup ? "login" : "signup");
-                  setError(null);
-                }}
-              >
-                {isSignup ? t("login") : t("signup")}
-              </Link>
-            </Typography>
-          ) : (
-            <Typography variant="caption" color="text.secondary" sx={{ textAlign: "center" }}>
-              O acesso ao Inboxy é por convite. Peça um convite ao administrador da sua empresa.
-            </Typography>
-          )}
+          <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
+            {isSignup ? t("hasAccount") : t("noAccount")}{" "}
+            <Link
+              component="button"
+              type="button"
+              variant="body2"
+              onClick={() => {
+                setMode(isSignup ? "login" : "signup");
+                setError(null);
+              }}
+            >
+              {isSignup ? t("login") : t("signup")}
+            </Link>
+          </Typography>
         </Stack>
       )}
     </AuthCard>

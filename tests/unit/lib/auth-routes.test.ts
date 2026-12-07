@@ -17,11 +17,13 @@ describe("auth-routes", () => {
   it("treats forgot-password as a public path", () => {
     expect(isAuthPublicPath("/forgot-password")).toBe(true);
     expect(isAuthPublicPath("/login")).toBe(true);
+    expect(isAuthPublicPath("/signup")).toBe(true);
     expect(isAuthPublicPath("/acme-corp/agent")).toBe(false);
   });
 
   it("blocks reserved slugs from org routing", () => {
     expect(isReservedAppSlug("reset-password")).toBe(true);
+    expect(isReservedAppSlug("signup")).toBe(true);
     expect(isReservedAppSlug("minha-empresa")).toBe(false);
   });
 

@@ -94,7 +94,7 @@ Três níveis:
 | **Admin da empresa** | convite do master admin (ou dono legado) | tudo que os módulos da empresa permitem + Equipe |
 | **Agente** | convite do admin em **Equipe** | só o **Inbox** |
 
-- Cadastro público fica desligado (`PUBLIC_SIGNUP_ENABLED` ausente/false): empresa só entra por convite.
+- Cadastro aberto: qualquer empresa cria a conta em `/signup`; o primeiro login cria a empresa (`ensureUserOrganization`) e o onboarding pede o plano com cartão. O `/admin` só gerencia empresas existentes (e ainda pode convidar uma empresa).
 - Convites: link `/invite/<token>` (vale 7 dias, guardado só como hash), enviado via Resend (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`). A tela também mostra o link para copiar caso o e-mail não chegue.
 - **Módulos por empresa** (`organizations.modules`): `atendimento` (Inbox, Agente de IA, Base de conhecimento, WhatsApp/Telegram/chat do site, Google Agenda, cobrança pelo chat, Leads) e `criador` (loja, produtos, cursos, mentorias, e-mails, financeiro). Definidos no convite (Empresa / Influencer / Completo) e editáveis no `/admin`.
 - **Suspender** uma empresa bloqueia o dashboard e a IA para de responder. **Remover** é suave (`deleted_at`) e pode ser restaurado.
@@ -240,7 +240,7 @@ Owners gerenciam plano em **Assinatura** (`/{orgSlug}/billing`). Quota de mensag
 
 ## Creating a New Organization
 
-O caminho normal é o convite pelo `/admin` (master admin). Com `PUBLIC_SIGNUP_ENABLED=true`, o cadastro no `/login` cria a empresa sozinho via `ensureUserOrganization`; desligado (padrão), ninguém cria empresa sem convite.
+O caminho normal é o cadastro da própria empresa em `/signup`: o primeiro login cria a empresa via `ensureUserOrganization` e o onboarding pede o plano. O convite pelo `/admin` (master admin) continua disponível para criar uma empresa por ela.
 
 Também existe uma API administrativa (protegida por `ADMIN_SECRET`) para criar a empresa com slug e nome definidos e mandar um magic link:
 
