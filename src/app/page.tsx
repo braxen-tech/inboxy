@@ -4,7 +4,7 @@ import { BusinessLanding } from "@/components/marketing/site/business-landing";
 import { getServerClientFromCookies, getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { ensureUserOrganization } from "@/lib/ensure-user-organization";
 import { getOrgBySlug } from "@/lib/get-org";
-import { needsBillingSetup } from "@/lib/billing-setup";
+import { billingGatePath, needsBillingSetup } from "@/lib/billing-setup";
 import { listUserOrgs } from "@/lib/authz-server";
 import { homePathFor, isPlatformAdminEmail } from "@/lib/authz";
 
@@ -68,7 +68,7 @@ export default async function HomePage() {
     const fullOrg = await getOrgBySlug(target.slug);
     // Signup isn't finished until the company is described and a plan (with its trial) is chosen.
     if (fullOrg && fullOrg.owner_user_id === user.id && needsBillingSetup(fullOrg)) {
-      redirect(`/onboarding?org=${encodeURIComponent(target.slug)}`);
+      redirect(billingGatePath(target.slug, fullOrg));
     }
     // Admins still setting up the AI land on "Primeiros passos" (the org root decides).
     if (target.modules.includes("atendimento")) redirect(`/${target.slug}`);

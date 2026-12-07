@@ -3,7 +3,7 @@ import type Stripe from "stripe";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getStripe } from "@/infrastructure/adapters/stripe";
 import { PLANS } from "@/lib/plans";
-import { planFromSubscription, subscriptionCancelAt, subscriptionPeriodEnd } from "@/lib/stripe-plan";
+import { isStaleSubscriptionEvent, planFromSubscription, subscriptionCancelAt, subscriptionPeriodEnd } from "@/lib/stripe-plan";
 import { sendTrialEndingEmail } from "@/application/services/trial-emails";
 import { scheduleTrialEmails } from "@/workflows/start";
 import { logger } from "@/lib/logger";
@@ -59,6 +59,18 @@ function customerIdOf(value: string | { id: string } | null | undefined): string
   return typeof value === "string" ? value : value.id;
 }
 
+/** Skips events from a subscription the company no longer uses (e.g. an old one canceled later). */
+async function isStale(db: Db, orgId: string, subscriptionId: string): Promise<boolean> {
+  const { data } = await db
+    .from("organizations")
+    .select("stripe_subscription_id, subscription_status")
+    .eq("id", orgId)
+    .maybeSingle();
+  if (!data || !isStaleSubscriptionEvent(data, subscriptionId)) return false;
+  logger.warn("Stripe billing: ignoring event from a stale subscription", { orgId, subscriptionId });
+  return true;
+}
+
 async function handleBillingEvent(db: Db, event: Stripe.Event) {
   switch (event.type) {
     case "customer.subscription.created":
@@ -66,6 +78,7 @@ async function handleBillingEvent(db: Db, event: Stripe.Event) {
       const sub = event.data.object as Stripe.Subscription;
       const orgId = sub.metadata?.orgId;
       if (!orgId) break;
+      if (await isStale(db, orgId, sub.id)) break;
 
       const { plan, interval } = planFromSubscription(sub);
       const periodEnd = subscriptionPeriodEnd(sub as unknown as Parameters<typeof subscriptionPeriodEnd>[0]);
@@ -101,6 +114,7 @@ async function handleBillingEvent(db: Db, event: Stripe.Event) {
       const sub = event.data.object as Stripe.Subscription;
       const orgId = sub.metadata?.orgId;
       if (!orgId) break;
+      if (await isStale(db, orgId, sub.id)) break;
 
       await updateOrg(db, { column: "id", value: orgId }, { subscription_status: "canceled", message_quota: 0, subscription_cancel_at: null });
       logger.info("Stripe billing: subscription canceled", { orgId });

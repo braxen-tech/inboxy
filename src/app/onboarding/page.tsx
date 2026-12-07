@@ -13,7 +13,7 @@ import { MarketingHeader } from "@/components/marketing/marketing-header";
 import { PlanCards } from "@/components/billing/plan-cards";
 import { getAdminClient, getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
 import { ensureUserOrganization } from "@/lib/ensure-user-organization";
-import { needsBillingSetup } from "@/lib/billing-setup";
+import { hasPaymentProblem, needsBillingSetup } from "@/lib/billing-setup";
 import { PLANS, PLAN_IDS, TRIAL_DAYS, isPlanId } from "@/lib/plans";
 import { SIGNUP_PLAN_COOKIE } from "@/lib/auth-routes";
 import { CompanyForm } from "./company-form";
@@ -57,6 +57,8 @@ export default async function OnboardingPage({ searchParams }: Props) {
   }
   if (!org) redirect("/");
   if (!needsBillingSetup(org)) redirect(`/${org.slug}`);
+  // Failed payment on an existing subscription: update the card on billing, never pick a new plan here.
+  if (hasPaymentProblem(org)) redirect(`/${org.slug}/billing`);
 
   const companyDone = Boolean(org.business_segment);
   const planStep = companyDone && step !== "company";

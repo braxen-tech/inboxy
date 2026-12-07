@@ -33,3 +33,13 @@ export function pilotSubscriptionFields() {
 export function canGrantPilotSubscription(subscriptionId: string | null | undefined): boolean {
   return subscriptionId == null || isPilotSubscription(subscriptionId);
 }
+
+/** A subscription exists but its last payment failed: the fix is updating the card, not choosing a plan. */
+export function hasPaymentProblem(org: { subscription_status?: string | null }): boolean {
+  return org.subscription_status === "past_due" || org.subscription_status === "unpaid";
+}
+
+/** Where an owner who can't use the dashboard yet goes: billing to fix the card, or signup to choose a plan. */
+export function billingGatePath(orgSlug: string, org: { subscription_status?: string | null }): string {
+  return hasPaymentProblem(org) ? `/${orgSlug}/billing` : `/onboarding?org=${encodeURIComponent(orgSlug)}`;
+}

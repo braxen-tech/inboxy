@@ -46,3 +46,17 @@ export function subscriptionCancelAt(sub: {
   if (sub.cancel_at_period_end) return subscriptionPeriodEnd(sub);
   return null;
 }
+
+/**
+ * True when a subscription event belongs to an older subscription than the one the company uses now,
+ * so it must not change the company's plan or status. A new subscription is accepted when the
+ * current one is missing or already ended.
+ */
+export function isStaleSubscriptionEvent(
+  current: { stripe_subscription_id?: string | null; subscription_status?: string | null },
+  eventSubscriptionId: string,
+): boolean {
+  const currentId = current.stripe_subscription_id;
+  if (!currentId?.startsWith("sub_") || currentId === eventSubscriptionId) return false;
+  return !["canceled", "incomplete", "incomplete_expired"].includes(current.subscription_status ?? "");
+}

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { needsBillingSetup } from "@/lib/billing-setup";
+import { billingGatePath, needsBillingSetup } from "@/lib/billing-setup";
 import {
   CREATOR_PUBLIC_PREFIXES,
   decideDashboardAccess,
@@ -189,7 +189,7 @@ export async function middleware(request: NextRequest) {
           // "assinatura pendente" on the billing page. Braxen staff can still open the company to help.
           if (section !== "billing" && needsBillingSetup(org) && !isPlatformAdminEmail(user.email)) {
             if (org.owner_user_id === user.id) {
-              return NextResponse.redirect(new URL(`/onboarding?org=${encodeURIComponent(orgSlug)}`, request.url));
+              return NextResponse.redirect(new URL(billingGatePath(orgSlug, org), request.url));
             }
             const billingUrl = new URL(`/${orgSlug}/billing`, request.url);
             billingUrl.searchParams.set("setup", "required");

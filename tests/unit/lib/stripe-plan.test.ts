@@ -45,3 +45,17 @@ describe("subscriptionCancelAt", () => {
     expect(subscriptionCancelAt({ cancel_at: null, cancel_at_period_end: false })).toBeNull();
   });
 });
+
+describe("isStaleSubscriptionEvent", () => {
+  it("ignores events from another subscription while the current one is live", async () => {
+    const { isStaleSubscriptionEvent } = await import("@/lib/stripe-plan");
+    expect(isStaleSubscriptionEvent({ stripe_subscription_id: "sub_new", subscription_status: "active" }, "sub_old")).toBe(true);
+    expect(isStaleSubscriptionEvent({ stripe_subscription_id: "sub_new", subscription_status: "past_due" }, "sub_old")).toBe(true);
+  });
+  it("accepts the current subscription, a first one, or a new one after the old ended", async () => {
+    const { isStaleSubscriptionEvent } = await import("@/lib/stripe-plan");
+    expect(isStaleSubscriptionEvent({ stripe_subscription_id: "sub_a", subscription_status: "active" }, "sub_a")).toBe(false);
+    expect(isStaleSubscriptionEvent({ stripe_subscription_id: null, subscription_status: null }, "sub_a")).toBe(false);
+    expect(isStaleSubscriptionEvent({ stripe_subscription_id: "sub_old", subscription_status: "canceled" }, "sub_new")).toBe(false);
+  });
+});

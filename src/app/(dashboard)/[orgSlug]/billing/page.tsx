@@ -61,6 +61,8 @@ export default async function BillingPage({ params, searchParams }: Props) {
     !!org.stripe_subscription_id?.startsWith("sub_") &&
     !["canceled", "incomplete_expired"].includes(org.subscription_status ?? "");
   const paymentProblem = hasStripeSubscription && ["past_due", "unpaid"].includes(org.subscription_status ?? "");
+  // Only a company without a subscription is choosing a plan; a failed payment is fixed by updating the card.
+  const choosingPlan = billingSetupRequired && !paymentProblem;
 
   const STATUS_LABELS: Record<string, string> = {
     trialing: t("trialing"),
@@ -112,13 +114,13 @@ export default async function BillingPage({ params, searchParams }: Props) {
     <Stack spacing={4}>
       <BillingAutoSync orgSlug={orgSlug} needsBillingSetup={billingSetupRequired} />
       <Box>
-        <Typography variant="h5">{billingSetupRequired ? t("activateAccount") : t("title")}</Typography>
+        <Typography variant="h5">{choosingPlan ? t("activateAccount") : t("title")}</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-          {billingSetupRequired ? t("choosePlan") : t("managePlanUsage")}
+          {choosingPlan ? t("choosePlan") : t("managePlanUsage")}
         </Typography>
       </Box>
 
-      {(billingSetupRequired || setup === "required") && <Alert severity="info">{t("choosePlanToContinue")}</Alert>}
+      {(choosingPlan || (setup === "required" && !paymentProblem)) && <Alert severity="info">{t("choosePlanToContinue")}</Alert>}
       {checkout === "success" && <Alert severity="success">{t("paymentConfirmPending")}</Alert>}
       {changed === "1" && (
         <Alert severity="success">Plano alterado. A mudança aparece aqui em alguns segundos.</Alert>
@@ -187,13 +189,13 @@ export default async function BillingPage({ params, searchParams }: Props) {
 
       <Box>
         <Typography variant="h6" sx={{ mb: 2 }}>
-          {billingSetupRequired && !paymentProblem ? t("choosePlanLabel") : "Comparar e mudar de plano"}
+          {choosingPlan ? t("choosePlanLabel") : "Comparar e mudar de plano"}
         </Typography>
         {isOwner ? (
           <PlanCards
             orgSlug={orgSlug}
             plans={planCards}
-            needsBillingSetup={billingSetupRequired && !paymentProblem}
+            needsBillingSetup={choosingPlan}
             trialUsed={!!org.trial_started_at}
             currentInterval={org.billing_interval === "annual" ? "annual" : "monthly"}
             source="billing"
