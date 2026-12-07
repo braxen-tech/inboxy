@@ -8,6 +8,7 @@ import { toOrgId } from "@/domain/value-objects";
 import { PLAN_IDS, type PlanId } from "@/lib/plans";
 import { needsBillingSetup } from "@/lib/billing-setup";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
+import { logger } from "@/lib/logger";
 
 const planSchema = z.enum(PLAN_IDS as [PlanId, ...PlanId[]]);
 const intervalSchema = z.enum(["monthly", "annual"]);
@@ -62,10 +63,17 @@ export async function createCheckoutSessionAction(orgSlug: string, plan: string,
     return portal.ok ? { url: portal.value } : { error: portal.error.message };
   }
 
-  const result = await adapter.createCheckoutSession(toOrgId(org.id), parsed.data, user.email, {
-    interval: parsedInterval.data,
-    orgSlug: org.slug,
-  });
+  let result: Awaited<ReturnType<typeof adapter.createCheckoutSession>>;
+  try {
+    result = await adapter.createCheckoutSession(toOrgId(org.id), parsed.data, user.email, {
+      interval: parsedInterval.data,
+      orgSlug: org.slug,
+    });
+  } catch (err) {
+    // A throw here (e.g. Stripe not configured) must not reach the page's catch-all, which reloads as if the app was updated.
+    logger.error("Checkout session failed", { orgId: org.id, plan: parsed.data, error: String(err) });
+    return { error: "Não foi possível abrir o pagamento agora. Tente de novo em instantes ou fale com o time da Inboxy." };
+  }
 
   if (!result.ok) {
     return { error: result.error.message };
