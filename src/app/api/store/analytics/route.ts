@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
 
@@ -82,7 +83,7 @@ export async function GET(req: NextRequest) {
       socialClicks: socialRows.map((r) => ({ platform: r[0], clicks: Number(r[1]) })),
     });
   } catch (err) {
-    console.error("PostHog analytics error:", err);
+    logger.error("Store analytics failed", { error: String(err) });
     return NextResponse.json({ error: "Erro ao buscar analytics." }, { status: 500 });
   }
 }

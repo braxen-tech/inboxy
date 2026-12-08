@@ -88,6 +88,39 @@ export interface WhatsAppConnectFormProps {
   savedWabaId: string;
   webhookUrl: string | null;
   verifyToken: string | null;
+  lastError?: string | null;
+}
+
+const WHATSAPP_STEPS = [
+  "Em business.facebook.com, crie (ou use) o seu Portfólio empresarial e, se possível, verifique a empresa.",
+  "Em developers.facebook.com, crie um app do tipo Empresa e adicione o produto WhatsApp.",
+  "Em WhatsApp → Configuração da API, adicione o número real da empresa (o número de teste da Meta não serve para clientes) e cadastre uma forma de pagamento na conta do WhatsApp Business.",
+  "No Gerenciador de Negócios → Usuários do sistema, crie um usuário Admin, dê acesso ao app e à conta do WhatsApp e gere um token sem validade com as permissões whatsapp_business_messaging e whatsapp_business_management. O token temporário do painel vence em 24 horas.",
+  "Cole abaixo o Phone number ID, o ID da conta do WhatsApp Business, o token e a chave secreta do app (Configurações do app → Básico).",
+  "Depois de conectar, configure o webhook com os dois valores que aparecem aqui e assine o campo messages.",
+  "Publique o app (modo Ativo). A Meta pede a URL da política de privacidade da sua empresa. Em modo de desenvolvimento, mensagens de clientes reais podem não chegar.",
+];
+
+function WhatsAppGuide() {
+  return (
+    <Box component="details" sx={{ "& summary": { cursor: "pointer", fontWeight: 500, fontSize: 14 } }}>
+      <summary>Passo a passo para conectar</summary>
+      <Box component="ol" sx={{ pl: 2.5, mt: 1, mb: 0, "& li": { mb: 0.75 } }}>
+        {WHATSAPP_STEPS.map((step) => (
+          <Typography key={step} component="li" variant="body2" color="text.secondary">
+            {step}
+          </Typography>
+        ))}
+      </Box>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+        Guia oficial:{" "}
+        <a href="https://developers.facebook.com/docs/whatsapp/cloud-api/get-started" target="_blank" rel="noreferrer">
+          WhatsApp Cloud API
+        </a>
+        .
+      </Typography>
+    </Box>
+  );
 }
 
 export function WhatsAppConnectForm(props: WhatsAppConnectFormProps) {
@@ -110,6 +143,8 @@ export function WhatsAppConnectForm(props: WhatsAppConnectFormProps) {
           Conectado{props.displayPhoneNumber ? ` ao número ${props.displayPhoneNumber}` : ""}. O agente de IA já responde por este número.
         </Alert>
       )}
+      {!props.isConnected && props.lastError && <Alert severity="error">{props.lastError}</Alert>}
+      {!props.isConnected && <WhatsAppGuide />}
 
       {props.webhookUrl && props.verifyToken && (
         <Stack spacing={1.5}>

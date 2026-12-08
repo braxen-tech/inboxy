@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MessagingChannel, NativeChannelKind, SecretStore } from "@/domain/ports";
 import { buildSendTarget, getChannelConnection } from "@/application/services/channel-connections";
+import { markChannelAuthFailed } from "@/application/services/channel-auth-failure";
 
 /**
  * WhatsApp, Instagram and Messenger only allow free-form messages within 24h of the customer's last message.
@@ -73,7 +74,13 @@ export async function sendToConversation(
   }
 
   const sent = await deps.resolveChannel(connection.channel).send({ target, content });
-  if (!sent.ok) return { ok: false, code: "SEND_FAILED", message: sent.error.message };
+  if (!sent.ok) {
+    if (sent.error.code === "UNAUTHORIZED") {
+      await markChannelAuthFailed(deps.db, connection, sent.error.message);
+      return { ok: false, code: "CHANNEL_INACTIVE", message: "A credencial do canal venceu. Reconecte em Integrações." };
+    }
+    return { ok: false, code: "SEND_FAILED", message: sent.error.message };
+  }
 
   const PREFIX: Record<NativeChannelKind, string> = {
     whatsapp_cloud: "wa",

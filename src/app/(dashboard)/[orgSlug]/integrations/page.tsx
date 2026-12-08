@@ -228,7 +228,7 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
         <IntegrationCard
           name="WhatsApp"
           description="API oficial da Meta (WhatsApp Cloud API) com o agente de IA"
-          summary={isWaActive ? (wa?.config.display_phone_number ?? "Conectado") : t("pending")}
+          summary={isWaActive ? (wa?.config.display_phone_number ?? "Conectado") : wa?.status === "error" ? "Erro: reconecte" : t("pending")}
           icon={<WhatsAppIcon />}
           status={isWaActive ? "active" : "pending"}
         >
@@ -240,6 +240,7 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
             savedWabaId={wa?.config.waba_id ?? ""}
             webhookUrl={wa ? buildChannelWebhookUrl(wa.id) : null}
             verifyToken={wa?.webhook_secret ?? null}
+            lastError={wa?.status === "error" ? wa.last_error : null}
           />
         </IntegrationCard>
 

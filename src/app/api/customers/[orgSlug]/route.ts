@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerClientFromCookies, getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getOrgBySlug } from "@/lib/get-org";
@@ -249,7 +250,7 @@ export async function GET(
 
     return NextResponse.json(response);
   } catch (error) {
-    console.error("Error fetching customers:", error);
+    logger.error("Customers API failed", { error: String(error) });
     return NextResponse.json(
       { error: "Failed to fetch customers" },
       { status: 500 }
