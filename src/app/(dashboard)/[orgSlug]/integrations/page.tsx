@@ -31,6 +31,7 @@ import { IntegrationsLocked } from "./integrations-locked";
 import { ApiKeysForm } from "./api-keys-form";
 import { listApiKeys } from "@/application/services/api-keys";
 import { PlugZap } from "lucide-react";
+import { isComingSoon } from "@/lib/coming-soon";
 
 export const metadata: Metadata = { title: "Integrações · Inboxy" };
 
@@ -259,6 +260,7 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
 
         <IntegrationCard
           name="Instagram Direct"
+          comingSoon={isComingSoon("instagram") && !isIgActive}
           description="A IA responde as mensagens diretas do seu Instagram profissional"
           summary={isIgActive ? (ig?.config.username ? `@${ig.config.username}` : "Conectado") : t("pending")}
           icon={<InstagramIcon />}
@@ -276,6 +278,7 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
 
         <IntegrationCard
           name="Messenger"
+          comingSoon={isComingSoon("messenger") && !isFbActive}
           description="A IA responde as mensagens da sua Página do Facebook"
           summary={isFbActive ? (fb?.config.page_name ?? "Conectado") : t("pending")}
           icon={<MessengerIcon />}
@@ -293,6 +296,7 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
 
         <IntegrationCard
           name="E-mail (Gmail)"
+          comingSoon={isComingSoon("gmail") && !isMailActive}
           description="A IA responde os e-mails da sua caixa do Gmail, do seu próprio endereço"
           summary={isMailActive ? (mail?.config.email_address ?? "Conectado") : mail?.status === "error" ? "Reconectar" : t("pending")}
           icon={<EmailIcon />}

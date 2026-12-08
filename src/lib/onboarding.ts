@@ -104,7 +104,7 @@ export function onboardingSteps(state: OnboardingState): OnboardingStep[] {
     {
       id: "channel",
       title: "Conecte um canal",
-      description: "WhatsApp, Instagram, Messenger, e-mail, Telegram ou o chat do seu site. A partir daqui, a IA começa a atender de verdade.",
+      description: "WhatsApp, Telegram ou o chat do seu site. A partir daqui, a IA começa a atender de verdade.",
       href: "integrations",
       cta: "Conectar canal",
       optional: false,

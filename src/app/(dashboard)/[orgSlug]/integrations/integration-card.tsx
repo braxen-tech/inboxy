@@ -16,11 +16,13 @@ interface IntegrationCardProps {
   summary: string;
   icon: React.ReactNode;
   status: "active" | "pending";
+  /** Not open yet: the card shows "Em breve" and does not open the form. */
+  comingSoon?: boolean;
   children: React.ReactNode;
 }
 
 /** Card that opens a side drawer with the connection form. */
-export function IntegrationCard({ name, description, summary, icon, status, children }: IntegrationCardProps) {
+export function IntegrationCard({ name, description, summary, icon, status, comingSoon = false, children }: IntegrationCardProps) {
   const [open, setOpen] = useState(false);
   const isActive = status === "active";
 
@@ -45,30 +47,34 @@ export function IntegrationCard({ name, description, summary, icon, status, chil
 
   return (
     <>
-      <Card variant="outlined">
-        <CardActionArea onClick={() => setOpen(true)} sx={{ p: 2, display: "flex", alignItems: "flex-start", gap: 1.5 }}>
+      <Card variant="outlined" sx={comingSoon ? { opacity: 0.6 } : undefined} aria-disabled={comingSoon || undefined}>
+        <CardActionArea
+          disabled={comingSoon}
+          onClick={() => setOpen(true)}
+          sx={{ p: 2, display: "flex", alignItems: "flex-start", gap: 1.5 }}
+        >
           {iconBox(40)}
           <Box sx={{ minWidth: 0, flex: 1 }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
               <Typography sx={{ fontWeight: 600, fontSize: 14 }}>{name}</Typography>
               <Chip
                 size="small"
-                color={isActive ? "success" : "warning"}
-                label={isActive ? "Conectado" : "Pendente"}
+                color={comingSoon ? "default" : isActive ? "success" : "warning"}
+                label={comingSoon ? "Em breve" : isActive ? "Conectado" : "Pendente"}
                 sx={{ height: 20, fontSize: 11 }}
               />
             </Box>
             <Typography noWrap variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-              {summary}
+              {comingSoon ? "Disponível em breve" : summary}
             </Typography>
           </Box>
-          <Settings2 size={16} style={{ opacity: 0.6, flexShrink: 0 }} />
+          {!comingSoon && <Settings2 size={16} style={{ opacity: 0.6, flexShrink: 0 }} />}
         </CardActionArea>
       </Card>
 
       <Drawer
         anchor="right"
-        open={open}
+        open={open && !comingSoon}
         onClose={() => setOpen(false)}
         slotProps={{ paper: { sx: { width: { xs: "100%", sm: 480 } } } }}
       >
