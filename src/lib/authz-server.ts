@@ -4,7 +4,7 @@ import {
   getAdminClient,
   getServerClientFromCookies,
 } from "@/infrastructure/repositories/supabase-clients";
-import { isPlatformAdminEmail, normalizeModules, type MemberRole, type OrgModule } from "@/lib/authz";
+import { activeModules, isPlatformAdminEmail, type MemberRole, type OrgModule } from "@/lib/authz";
 
 export interface OrgSummary {
   id: string;
@@ -60,7 +60,7 @@ export async function getActiveOrgBySlug(orgSlug: string): Promise<OrgSummary | 
     .is("deleted_at", null)
     .maybeSingle();
   if (!data) return null;
-  return { ...(data as Omit<OrgSummary, "modules">), modules: normalizeModules(data.modules) };
+  return { ...(data as Omit<OrgSummary, "modules">), modules: activeModules(data.modules) };
 }
 
 /** Current user's access to the org, or null (not logged in, not a member, removed company). */
@@ -141,13 +141,13 @@ export async function listUserOrgs(
   ]);
 
   const result = new Map<string, { role: MemberRole; modules: OrgModule[] }>();
-  for (const o of owned ?? []) result.set(o.slug as string, { role: "admin", modules: normalizeModules(o.modules) });
+  for (const o of owned ?? []) result.set(o.slug as string, { role: "admin", modules: activeModules(o.modules) });
   for (const m of memberships ?? []) {
     const org = (Array.isArray(m.organizations) ? m.organizations[0] : m.organizations) as
       | { slug: string; modules: unknown }
       | undefined;
     if (org && !result.has(org.slug)) {
-      result.set(org.slug, { role: m.role as MemberRole, modules: normalizeModules(org.modules) });
+      result.set(org.slug, { role: m.role as MemberRole, modules: activeModules(org.modules) });
     }
   }
   return [...result.entries()].map(([slug, v]) => ({ slug, ...v }));

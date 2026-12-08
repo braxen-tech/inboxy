@@ -1,3 +1,4 @@
+import { creatorMarketingEnabled } from "@/lib/features";
 import Link from "next/link";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { PLAN_COMPARISON, PLAN_COMPARISON_FOOTNOTE, type PlanComparisonValue, type PlanId } from "@/lib/plans";
@@ -29,14 +30,14 @@ export function Loader() {
 }
 
 /* ---------- Nav ---------- */
-export function Nav({ links, cta, switchLink }: { links: { href: string; label: string }[]; cta: { href: string; label: string }; switchLink: { href: string; label: string } }) {
+export function Nav({ links, cta, switchLink }: { links: { href: string; label: string }[]; cta: { href: string; label: string }; switchLink?: { href: string; label: string } }) {
   return (
     <header className="nav" id="nav">
       <nav className="nav__links" aria-label="Principal">
         {links.map((l) => (
           <a key={l.href} href={l.href}>{l.label}</a>
         ))}
-        <Link href={switchLink.href}>{switchLink.label}</Link>
+        {switchLink && <Link href={switchLink.href}>{switchLink.label}</Link>}
       </nav>
       <Link className="nav__logo" href="/" aria-label="Inboxy, início"><LogoMark />Inboxy</Link>
       <div className="nav__cta">
@@ -304,6 +305,7 @@ export function Bridge({ color, shape, label, title, text, href, cta }: { color:
 }
 
 export function Footer({ id, title, text, primary, secondary }: { id: string; title: ReactNode; text: string; primary: { href: string; label: string; external?: boolean }; secondary: { href: string; label: string; external?: boolean } }) {
+  const creators = creatorMarketingEnabled();
   const ext = (e?: boolean) => (e ? { target: "_blank", rel: "noopener noreferrer" } : {});
   return (
     <footer className="cta" id={id}>
@@ -318,9 +320,9 @@ export function Footer({ id, title, text, primary, secondary }: { id: string; ti
         </div>
       </div>
       <div className="foot">
-        <div><h5 className="label">Produto</h5><Link href="/">Para empresas</Link><Link href="/creators">Para criadores</Link><Link href="/login">Entrar</Link></div>
+        <div><h5 className="label">Produto</h5><Link href="/">Para empresas</Link>{creators && <Link href="/creators">Para criadores</Link>}<Link href="/login">Entrar</Link></div>
         <div><h5 className="label">Empresas</h5><Link href="/#painel">Inbox e leads</Link><Link href="/#agente">Agente IA</Link><Link href="/#como-funciona">Como funciona</Link></div>
-        <div><h5 className="label">Criadores</h5><Link href="/creators#recursos">Loja</Link><Link href="/creators#recursos">Cursos</Link><Link href="/creators#precos">Preços</Link></div>
+        {creators && <div><h5 className="label">Criadores</h5><Link href="/creators#recursos">Loja</Link><Link href="/creators#recursos">Cursos</Link><Link href="/creators#precos">Preços</Link></div>}
         <div><h5 className="label">Inboxy</h5><span style={{ color: "#a3a09a", lineHeight: "30px", fontSize: 15 }}>Um produto Braxen Tech</span></div>
       </div>
       <div className="legal"><span>© {new Date().getFullYear()} Inboxy · Braxen Tech</span><span><Link href="/privacy">Privacidade</Link> · <Link href="/terms">Termos de uso</Link></span></div>

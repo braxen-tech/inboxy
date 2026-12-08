@@ -1,3 +1,4 @@
+import { creatorModuleEnabled } from "@/lib/features";
 /**
  * Access rules shared by middleware, layouts and server actions (pure, no I/O).
  *
@@ -29,6 +30,16 @@ export function normalizeModules(value: unknown): OrgModule[] {
   const list = Array.isArray(value) ? value : [];
   const valid = ALL_MODULES.filter((m) => list.includes(m));
   return valid.length ? valid : ["atendimento"];
+}
+
+/**
+ * Modules a company can use right now: its stored modules, minus "criador" while the creator product is
+ * switched off (CREATOR_MODULE_ENABLED). Use this for access and navigation; use normalizeModules to show or
+ * edit what is stored.
+ */
+export function activeModules(value: unknown, creatorEnabled: boolean = creatorModuleEnabled()): OrgModule[] {
+  const modules = normalizeModules(value).filter((m) => creatorEnabled || m !== "criador");
+  return modules.length ? modules : ["atendimento"];
 }
 
 export function hasModule(modules: readonly OrgModule[], m: OrgModule): boolean {

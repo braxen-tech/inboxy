@@ -1,3 +1,4 @@
+import { creatorMarketingEnabled } from "@/lib/features";
 import { buildBraxenWhatsAppUrl } from "@/lib/braxen-contact";
 import { SiteRoot } from "./site-root";
 import {
@@ -11,6 +12,7 @@ import { PLANS, PLAN_IDS, TRIAL_DAYS } from "@/lib/plans";
  * Only promise what ships: channels are WhatsApp, Telegram and the website chat.
  */
 export function BusinessLanding() {
+  const creators = creatorMarketingEnabled();
   const whatsapp = buildBraxenWhatsAppUrl();
 
   return (
@@ -23,7 +25,7 @@ export function BusinessLanding() {
           { href: "#como-funciona", label: "Como funciona" },
           { href: "#precos", label: "Preços" },
         ]}
-        switchLink={{ href: "/creators", label: "Para criadores" }}
+        switchLink={creators ? { href: "/creators", label: "Para criadores" } : undefined}
         cta={{ href: "#comecar", label: "Falar com especialista" }}
       />
       <main id="top">
@@ -132,15 +134,17 @@ export function BusinessLanding() {
           }))}
         />
 
-        <Bridge
-          color="yellow"
-          shape="blue"
-          label="É criador de conteúdo?"
-          title={<>Tem uma loja<br />pra você também.</>}
-          text="Venda cursos, e-books e mentorias com seu próprio link — com pagamento e entrega automáticos."
-          href="/creators"
-          cta="Conhecer o Inboxy para criadores"
-        />
+        {creators && (
+          <Bridge
+            color="yellow"
+            shape="blue"
+            label="É criador de conteúdo?"
+            title={<>Tem uma loja<br />pra você também.</>}
+            text="Venda cursos, e-books e mentorias com seu próprio link — com pagamento e entrega automáticos."
+            href="/creators"
+            cta="Conhecer o Inboxy para criadores"
+          />
+        )}
 
         <Footer
           id="comecar"

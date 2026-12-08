@@ -252,6 +252,7 @@ Por funcionalidade:
 | `GMAIL_PUBSUB_TOPIC`, `GMAIL_PUSH_TOKEN` | Canal de e-mail: tópico do Pub/Sub (`projects/<projeto>/topics/<nome>`) e o segredo que vai na URL da assinatura push |
 | `INBOXY_PILOT_MODE` | Piloto gratuito |
 | `CREATOR_MARKETING_ENABLED` | Página pública `/creators` |
+| `CREATOR_MODULE_ENABLED` | Produto para criadores (loja, produtos, cursos, mentorias, clientes, e-mails, finanças, `/s` e `/portal`). Desligado por padrão: fica escondido e bloqueado para todas as empresas, mesmo as que têm o módulo `criador` |
 | `ADMIN_SECRET` | Header `x-admin-secret` da API `/api/admin/organizations` |
 | `META_GRAPH_API_VERSION` | Opcional: versão da Graph API da Meta. Token, app secret e verify token do WhatsApp são **por conexão**, informados no card do canal em Integrações, e não variáveis de ambiente. |
 | `NEXT_PUBLIC_POSTHOG_*`, `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID` | Observabilidade |

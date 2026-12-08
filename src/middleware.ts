@@ -8,7 +8,7 @@ import {
   decideDashboardAccess,
   hasModule,
   isPlatformAdminEmail,
-  normalizeModules,
+  activeModules,
   type MemberRole,
 } from "@/lib/authz";
 import { creatorMarketingEnabled } from "@/lib/features";
@@ -62,7 +62,7 @@ export async function middleware(request: NextRequest) {
         .select("modules, suspended_at, deleted_at")
         .eq("slug", publicSegments[1]!)
         .maybeSingle();
-      if (!org || org.deleted_at || org.suspended_at || !hasModule(normalizeModules(org.modules), "criador")) {
+      if (!org || org.deleted_at || org.suspended_at || !hasModule(activeModules(org.modules), "criador")) {
         return NextResponse.redirect(new URL("/", request.url));
       }
     } catch {
@@ -179,7 +179,7 @@ export async function middleware(request: NextRequest) {
             orgSlug,
             section,
             role,
-            modules: normalizeModules(org.modules),
+            modules: activeModules(org.modules),
           });
           if (decision.kind === "redirect") {
             return NextResponse.redirect(new URL(decision.to, request.url));

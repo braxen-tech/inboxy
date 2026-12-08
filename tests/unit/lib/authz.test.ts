@@ -69,3 +69,15 @@ describe("decideDashboardAccess", () => {
     expect(homePathFor("ju", "admin", influencer)).toBe("/ju/store");
   });
 });
+
+describe("activeModules", () => {
+  it("drops the creator module while the creator product is off", async () => {
+    const { activeModules } = await import("@/lib/authz");
+    expect(activeModules(["atendimento", "criador"], false)).toEqual(["atendimento"]);
+    expect(activeModules(["criador"], false)).toEqual(["atendimento"]);
+  });
+  it("keeps it when the creator product is on", async () => {
+    const { activeModules } = await import("@/lib/authz");
+    expect(activeModules(["atendimento", "criador"], true)).toEqual(["atendimento", "criador"]);
+  });
+});
