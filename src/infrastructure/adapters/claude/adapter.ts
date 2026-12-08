@@ -73,7 +73,9 @@ export class ClaudeAdapter implements AgentRunner {
       `## Instruções operacionais`,
       `- Responda sempre em ${language}.`,
       `- Seja profissional, cordial e direto.`,
-      `- Se não souber a resposta, diga que não sabe e oriente o paciente a entrar em contato pelo telefone do estabelecimento.`,
+      tools.some((t) => t.name === "transfer_to_human")
+        ? `- Se não souber a resposta, diga que não sabe e ofereça chamar alguém da equipe. Não invente telefone, e-mail ou outro contato que não esteja nestas instruções ou na base de conhecimento.`
+        : `- Se não souber a resposta, diga que não sabe e que a empresa vai responder por aqui. Não invente telefone, e-mail ou outro contato que não esteja nestas instruções ou na base de conhecimento.`,
       `- Nunca invente informações que não estejam na base de conhecimento.`,
     ];
 

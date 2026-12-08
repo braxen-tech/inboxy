@@ -13,6 +13,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { AuthCard } from "@/components/mui/auth-card";
 import { createSupabaseBrowserClient } from "@/infrastructure/repositories/supabase-browser";
+import { authErrorMessage } from "@/lib/auth-errors";
 
 interface ResetPasswordFormProps {
   supabaseUrl: string;
@@ -52,7 +53,7 @@ export function ResetPasswordForm({ supabaseUrl, supabaseAnonKey }: ResetPasswor
     setLoading(true);
     const { error: updateError } = await supabase.auth.updateUser({ password });
     if (updateError) {
-      setError(updateError.message);
+      setError(authErrorMessage(updateError));
       if (process.env.NEXT_PUBLIC_POSTHOG_KEY) posthog.captureException(updateError, { flow: "password_reset_confirm" });
     } else {
       if (process.env.NEXT_PUBLIC_POSTHOG_KEY) posthog.capture("password_reset_completed");

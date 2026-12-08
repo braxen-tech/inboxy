@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { safeNextPath } from "@/lib/safe-next-path";
 
 export async function POST(request: Request) {
   const url = new URL(request.url);
@@ -8,7 +9,9 @@ export async function POST(request: Request) {
   const cookieStore = await cookies();
 
   /** 303 so the browser follows with GET; default 307 would POST to /login and return 405 */
-  let response = NextResponse.redirect(new URL("/login", url.origin), 303);
+  // `next` keeps the person on the page they were on (e.g. an invite link) instead of the login.
+  const next = safeNextPath(url.searchParams.get("next")) ?? "/login";
+  const response = NextResponse.redirect(new URL(next, url.origin), 303);
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

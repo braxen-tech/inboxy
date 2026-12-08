@@ -565,8 +565,8 @@ function ThreadPane(props: {
           onSubmit={(e) => {
             e.preventDefault();
             const content = text.trim();
-            if (!content) return;
-            act(() => sendReplyAction({ orgSlug, conversationId, content, internalNote: mode === "note" }), () => setText(""));
+            if (!content || pending) return;
+            act(() => sendReplyAction({ orgSlug, conversationId, content, internalNote: mode === "note" }), () => setText((cur) => (cur.trim() === content ? "" : cur)));
           }}
           sx={{ display: "flex", gap: 1, alignItems: "flex-end" }}
         >
@@ -591,7 +591,8 @@ function ThreadPane(props: {
             size="small"
             placeholder={mode === "note" ? "Nota interna — só a equipe vê" : "Escreva sua resposta…"}
             value={text}
-            disabled={pending || (mode === "reply" && (!canReply || windowClosed))}
+            // Stays enabled while an action runs (e.g. "Assumir"), so what the person types is not lost.
+            disabled={mode === "reply" && (!canReply || windowClosed)}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {

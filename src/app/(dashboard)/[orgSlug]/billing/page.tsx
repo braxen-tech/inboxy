@@ -92,6 +92,7 @@ export default async function BillingPage({ params, searchParams }: Props) {
   // Scheduled cancellation: the plan keeps working until this date and does not renew.
   const cancelAt =
     hasStripeSubscription && org.subscription_cancel_at ? new Date(org.subscription_cancel_at) : null;
+  const trialCapped = trialing && quota < getPlan(planId).messageQuota;
   const annual = org.billing_interval === "annual";
   const priceLine = annual
     ? `${formatBrl(planCyclePrice(planId, "annual"))} por ano`
@@ -101,7 +102,13 @@ export default async function BillingPage({ params, searchParams }: Props) {
     ...(trialing && org.trial_ends_at
       ? [{ label: "Teste grátis até", value: formatDatePtBr(new Date(org.trial_ends_at)) }]
       : []),
-    { label: t("outMessages"), value: `${usage.messagesOut.toLocaleString("pt-BR")} / ${quota.toLocaleString("pt-BR")}` },
+    {
+      // During the trial the cap is lower than the plan's; say so, or "300" looks like a mistake.
+      label: trialCapped ? "Respostas da IA no teste grátis" : t("outMessages"),
+      value: `${usage.messagesOut.toLocaleString("pt-BR")} / ${quota.toLocaleString("pt-BR")}${
+        trialCapped ? ` (o plano tem ${getPlan(planId).messageQuota.toLocaleString("pt-BR")} por mês depois do teste)` : ""
+      }`,
+    },
     ...(cancelAt
       ? [{ label: "Acesso até", value: formatDatePtBr(cancelAt) }]
       : org.subscription_current_period_end

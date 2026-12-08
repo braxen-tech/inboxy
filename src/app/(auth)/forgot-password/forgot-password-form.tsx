@@ -12,6 +12,7 @@ import TextField from "@mui/material/TextField";
 import { AuthCard } from "@/components/mui/auth-card";
 import { createSupabaseBrowserClient } from "@/infrastructure/repositories/supabase-browser";
 import { buildPasswordResetRedirectUrl } from "@/lib/app-url";
+import { authErrorMessage } from "@/lib/auth-errors";
 
 interface ForgotPasswordFormProps {
   supabaseUrl: string;
@@ -40,7 +41,7 @@ export function ForgotPasswordForm({ supabaseUrl, supabaseAnonKey }: ForgotPassw
     });
 
     if (resetError) {
-      setError(resetError.message);
+      setError(authErrorMessage(resetError));
       if (process.env.NEXT_PUBLIC_POSTHOG_KEY) posthog.captureException(resetError, { flow: "password_reset_request" });
     } else {
       if (process.env.NEXT_PUBLIC_POSTHOG_KEY) posthog.capture("password_reset_requested");

@@ -18,6 +18,7 @@ import { AuthCard } from "@/components/mui/auth-card";
 import { createSupabaseBrowserClient } from "@/infrastructure/repositories/supabase-browser";
 import { buildAuthCallbackUrl } from "@/lib/app-url";
 import { getAuthCallbackRedirectTarget } from "@/lib/auth-routes";
+import { authErrorMessage } from "@/lib/auth-errors";
 
 type Mode = "login" | "signup";
 
@@ -81,7 +82,7 @@ export function LoginForm({ supabaseUrl, supabaseAnonKey, startInSignup = false 
         options: { emailRedirectTo: buildAuthCallbackUrl(window.location.origin) },
       });
       if (signUpError) {
-        setError(signUpError.message);
+        setError(authErrorMessage(signUpError));
         if (track) posthog.captureException(signUpError, { mode: "signup" });
       } else {
         if (track) posthog.capture("signup_completed", { mode: "signup" });
@@ -90,7 +91,7 @@ export function LoginForm({ supabaseUrl, supabaseAnonKey, startInSignup = false 
     } else {
       const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
       if (signInError) {
-        setError(signInError.message);
+        setError(authErrorMessage(signInError));
         if (track) posthog.captureException(signInError, { mode: "login" });
       } else {
         if (track && data.user) {
@@ -115,7 +116,7 @@ export function LoginForm({ supabaseUrl, supabaseAnonKey, startInSignup = false 
       options: { redirectTo: callback.toString() },
     });
     if (oauthError) {
-      setError(oauthError.message);
+      setError(authErrorMessage(oauthError));
       setLoading(false);
     }
   }

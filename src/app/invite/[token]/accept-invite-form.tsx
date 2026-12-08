@@ -87,7 +87,7 @@ export function AcceptInviteForm({
           Este convite é para <strong>{email}</strong>, mas você está conectado como <strong>{loggedInEmail}</strong>.
           Saia e abra o link de novo.
         </Alert>
-        <SignOutButton variant="outline">Sair</SignOutButton>
+        <SignOutButton variant="outline" next={`/invite/${token}`}>Sair</SignOutButton>
       </Shell>
     );
   }

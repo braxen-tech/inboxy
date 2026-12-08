@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { firstError, signupSchema } from "@/lib/form-schemas";
+import { authErrorMessage } from "@/lib/auth-errors";
 
 export default function PortalSignupPage() {
   const params = useParams<{ orgSlug: string }>();
@@ -53,7 +54,7 @@ export default function PortalSignupPage() {
       });
 
       if (signUpError) {
-        setError(signUpError.message);
+        setError(authErrorMessage(signUpError));
         return;
       }
 
