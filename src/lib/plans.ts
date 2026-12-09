@@ -506,3 +506,20 @@ export const QUOTA_WARNING_RATIO = 0.8;
 
 export const QUOTA_HANDOFF_MESSAGE =
   "Um momento, vou transferir você para um de nossos atendentes.";
+
+/**
+ * Someone who came from /creators (creator plan in the signup cookie) but already had a company that never
+ * chose a plan (e.g. an older signup with the same e-mail) should see the creator plans, not the business
+ * ones. Returns the modules the company should switch to, or null to leave it as is. Companies that ever
+ * started a trial or subscription are never switched.
+ */
+export function creatorSignupModules(
+  org: { modules?: string[] | null; trial_started_at?: string | null; stripe_subscription_id?: string | null; subscription_status?: string | null },
+  signupPlan: unknown,
+): string[] | null {
+  if (!isCreatorPlanId(signupPlan)) return null;
+  if (org.modules?.includes("criador")) return null;
+  if (org.trial_started_at || org.stripe_subscription_id) return null;
+  if (org.subscription_status && !["incomplete", "incomplete_expired"].includes(org.subscription_status)) return null;
+  return ["criador"];
+}

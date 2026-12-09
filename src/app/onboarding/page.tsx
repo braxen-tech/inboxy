@@ -15,7 +15,8 @@ import { PlanCards } from "@/components/billing/plan-cards";
 import { getAdminClient, getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
 import { ensureUserOrganization } from "@/lib/ensure-user-organization";
 import { hasPaymentProblem, needsBillingSetup } from "@/lib/billing-setup";
-import { PLANS, TRIAL_DAYS, isPlanId, plansFor } from "@/lib/plans";
+import { PLANS, TRIAL_DAYS, creatorSignupModules, isPlanId, plansFor } from "@/lib/plans";
+import { creatorModuleEnabled } from "@/lib/features";
 import { planAudienceFor } from "@/lib/authz";
 import { SIGNUP_PLAN_COOKIE } from "@/lib/auth-routes";
 import { CompanyForm } from "./company-form";
@@ -41,7 +42,7 @@ export default async function OnboardingPage({ searchParams }: Props) {
   const db = getAdminClient();
   let query = db
     .from("organizations")
-    .select("id, slug, name, owner_user_id, subscription_status, business_segment, trial_started_at, modules")
+    .select("id, slug, name, owner_user_id, subscription_status, business_segment, trial_started_at, modules, stripe_subscription_id")
     .eq("owner_user_id", user.id)
     .is("deleted_at", null);
   if (orgParam) query = query.eq("slug", orgParam);
@@ -56,7 +57,7 @@ export default async function OnboardingPage({ searchParams }: Props) {
     if (created?.slug) {
       ({ data: org } = await db
         .from("organizations")
-        .select("id, slug, name, owner_user_id, subscription_status, business_segment, trial_started_at, modules")
+        .select("id, slug, name, owner_user_id, subscription_status, business_segment, trial_started_at, modules, stripe_subscription_id")
         .eq("slug", created.slug)
         .maybeSingle());
     }
@@ -69,6 +70,12 @@ export default async function OnboardingPage({ searchParams }: Props) {
   const companyDone = Boolean(org.business_segment);
   const planStep = companyDone && step !== "company";
   const signupPlan = (await cookies()).get(SIGNUP_PLAN_COOKIE)?.value;
+  // Came from /creators but the account already had a company that never chose a plan: make it a creator store.
+  const switchTo = creatorModuleEnabled() ? creatorSignupModules(org, signupPlan) : null;
+  if (switchTo) {
+    await db.from("organizations").update({ modules: switchTo }).eq("id", org.id);
+    org = { ...org, modules: switchTo };
+  }
   const audience = planAudienceFor(org.modules);
   const audiencePlans = plansFor(audience);
   const highlightPlan = isPlanId(signupPlan) && audiencePlans.includes(signupPlan) ? signupPlan : null;
