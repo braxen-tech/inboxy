@@ -77,6 +77,15 @@ export default function PrivacyPage() {
       </ul>
       <p>Alguns desses fornecedores ficam fora do Brasil, com as garantias previstas na LGPD.</p>
 
+      <h2>Cookies e medição de anúncios</h2>
+      <p>
+        Nas páginas públicas do Inboxy (como a página inicial, a página para criadores e o cadastro), só usamos
+        cookies de medição se você aceitar no aviso de cookies. Com o seu aceite, carregamos o PostHog (estatísticas de
+        uso) e o Pixel da Meta (medição de anúncios no Facebook e no Instagram). Se você recusar, nenhum dos dois é
+        carregado. Também guardamos, por até 90 dias, a campanha que trouxe você ao site (parâmetros UTM e
+        identificadores de clique de anúncio), para saber quais anúncios geram cadastros.
+      </p>
+
       <h2>Segurança e retenção</h2>
       <p>
         Credenciais de canais, chaves de API e tokens ficam criptografados. O acesso aos dados de cada empresa é

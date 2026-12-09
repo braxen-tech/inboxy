@@ -1,7 +1,7 @@
 import { creatorMarketingEnabled } from "@/lib/features";
 import Link from "next/link";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
-import { PLAN_COMPARISON, PLAN_COMPARISON_FOOTNOTE, type PlanComparisonValue, type PlanId } from "@/lib/plans";
+import { PLAN_COMPARISON, PLAN_COMPARISON_FOOTNOTE, type PlanComparisonRow, type PlanComparisonValue, type PlanId } from "@/lib/plans";
 
 /* ---------- Icons (Lucide-style strokes) ---------- */
 const svgProps = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
@@ -333,7 +333,12 @@ export function Footer({ id, title, text, primary, secondary }: { id: string; ti
 
 export type PricingPlan = { id: string; name: string; tagline: string; price: number; features: string[]; featured?: boolean };
 /** Plans with a "start trial" link that keeps the chosen plan through signup (/login?plan=). */
-export function Pricing({ id, title, lead, plans, trialDays }: { id: string; title: ReactNode; lead: string; plans: PricingPlan[]; trialDays: number }) {
+export function Pricing({
+  id, title, lead, plans, trialDays, comparison = PLAN_COMPARISON, footnote = PLAN_COMPARISON_FOOTNOTE,
+}: {
+  id: string; title: ReactNode; lead: string; plans: PricingPlan[]; trialDays: number;
+  comparison?: { section: string; rows: PlanComparisonRow[] }[]; footnote?: string | null;
+}) {
   return (
     <section className="pricing" id={id} aria-label="Planos e preços">
       <div className="steps__head"><h2>{title}</h2><span className="label">Planos</span></div>
@@ -346,7 +351,7 @@ export function Pricing({ id, title, lead, plans, trialDays }: { id: string; tit
             <p className="pricing__tag">{p.tagline}</p>
             <div className="pricing__price">R$ {p.price}<small>/mês</small></div>
             <ul>{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
-            <a className={`btn ${p.featured ? "btn--ink" : "btn--secondary"}`} href={`/login?plan=${p.id}`}>
+            <a className={`btn ${p.featured ? "btn--ink" : "btn--secondary"}`} href={`/login?plan=${p.id}`} data-track="lead" data-plan={p.id}>
               Testar {trialDays} dias grátis <span className="arr">→</span>
             </a>
           </article>
@@ -368,7 +373,7 @@ export function Pricing({ id, title, lead, plans, trialDays }: { id: string; tit
               </tr>
             </thead>
             <tbody>
-              {PLAN_COMPARISON.map((group) => (
+              {comparison.map((group) => (
                 <Fragment key={group.section}>
                   <tr className="compare__section"><th colSpan={plans.length + 1} scope="colgroup">{group.section}</th></tr>
                   {group.rows.map((row) => (
@@ -386,7 +391,7 @@ export function Pricing({ id, title, lead, plans, trialDays }: { id: string; tit
             </tbody>
           </table>
         </div>
-        <p className="compare__note">{PLAN_COMPARISON_FOOTNOTE}</p>
+        {footnote && <p className="compare__note">{footnote}</p>}
       </details>
     </section>
   );
@@ -396,4 +401,27 @@ function CompareValue({ value }: { value: PlanComparisonValue }) {
   if (value === true) return <span className="compare__yes" aria-label="Incluído"><IconCheck /></span>;
   if (value === false) return <span className="compare__no" aria-label="Não incluído">—</span>;
   return <>{value}</>;
+}
+
+/** Frequently asked questions, as native <details> (works without JS, good for SEO with FAQPage JSON-LD). */
+export function Faq({ id, title, items }: { id: string; title: ReactNode; items: { q: string; a: string }[] }) {
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((i) => ({ "@type": "Question", name: i.q, acceptedAnswer: { "@type": "Answer", text: i.a } })),
+  };
+  return (
+    <section className="faq" id={id} aria-label="Perguntas frequentes">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <div className="steps__head"><h2>{title}</h2><span className="label">Dúvidas</span></div>
+      <div className="faq__list">
+        {items.map((i) => (
+          <details key={i.q} className="faq__item">
+            <summary>{i.q}<span aria-hidden="true">+</span></summary>
+            <p>{i.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
 }

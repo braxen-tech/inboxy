@@ -14,6 +14,8 @@ export const AUTH_PUBLIC_PATH_PREFIXES = [
   "/s/",
   "/api/store",
   "/portal/",
+  // Template previews shown on /creators and in the store editor.
+  "/store-templates/",
   // Website chat widget: loader script, embedded frame and its public API.
   "/widget",
   "/api/widget",
@@ -49,7 +51,14 @@ export const AUTH_RESERVED_SLUGS = new Set([
 ]);
 
 /** Public marketing pages (exact match, so org slugs like `/criadores-x` stay protected). */
-export const MARKETING_PUBLIC_PATHS = new Set(["/creators", "/privacy", "/terms"]);
+export const MARKETING_PUBLIC_PATHS = new Set([
+  "/creators",
+  "/creators/opengraph-image",
+  "/privacy",
+  "/terms",
+  "/robots.txt",
+  "/sitemap.xml",
+]);
 
 export function isAuthPublicPath(pathname: string): boolean {
   if (MARKETING_PUBLIC_PATHS.has(pathname)) return true;

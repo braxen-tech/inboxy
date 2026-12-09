@@ -1,13 +1,25 @@
+import Link from "next/link";
 import { buildBraxenWhatsAppUrl } from "@/lib/braxen-contact";
+import { CREATOR_PLAN_COMPARISON, PLANS, TRIAL_DAYS, plansFor } from "@/lib/plans";
 import { SiteRoot } from "./site-root";
+import { CreatorTemplatesDemo } from "./creator-templates-demo";
 import {
-  Bridge, Chip, Float, Footer, GiantWord, Hero, HorizontalCards, IconCalendar, IconCheck,
-  Loader, Nav, Quotes, Statement, Steps, StorePhone,
+  Bridge, Chip, Faq, Float, Footer, GiantWord, Hero, HorizontalCards, IconCalendar, IconCheck,
+  Loader, Nav, Pricing, Statement, Steps, StorePhone,
 } from "./parts";
 
-/** /creators — store for content creators (courses, digital products, mentoring). */
+const SIGNUP = "/login?plan=creator_courses";
+const SIGNUP_STORE = "/login?plan=creator_store";
+
+/**
+ * /creators — landing for paid traffic: content creators selling courses, digital products and mentoring.
+ * Only promise what ships, and keep the trial honest (14 days, card required, cancel any time).
+ */
 export function CreatorsLanding() {
   const whatsapp = buildBraxenWhatsAppUrl();
+  const fee = Number(process.env.STRIPE_PLATFORM_FEE_PERCENT ?? "10");
+  const creatorPlans = plansFor("creator");
+  const cheapest = Math.min(...creatorPlans.map((id) => PLANS[id].price));
 
   return (
     <SiteRoot>
@@ -15,43 +27,46 @@ export function CreatorsLanding() {
       <Nav
         links={[
           { href: "#recursos", label: "O que vender" },
+          { href: "#templates", label: "Templates" },
           { href: "#precos", label: "Preços" },
-          { href: "#como-funciona", label: "Como funciona" },
+          { href: "#duvidas", label: "Dúvidas" },
         ]}
         switchLink={{ href: "/", label: "Para empresas" }}
-        cta={{ href: "/login", label: "Criar minha loja" }}
+        cta={{ href: SIGNUP, label: "Criar minha loja" }}
       />
       <main id="top">
         <Hero
           words={["Venda.", "Entregue.", "Cresça."]}
-          title="Inboxy para criadores — sua loja com link próprio para cursos, e-books e mentorias"
-          meta="Sua loja de criador, completa: cursos, e-books e mentorias em uma vitrine só sua."
-          panelTitle={<>Sua loja de criador. <em>Completa.</em></>}
-          panelText="Compartilhe seu link, receba por PIX, cartão ou boleto e entregue tudo automaticamente."
+          title="Inboxy para criadores — site profissional para vender cursos, e-books e mentorias"
+          meta="Seu site de criador com cara de agência: cursos com vídeo, produtos digitais e mentorias, com pagamento e entrega automáticos."
+          panelTitle={<>Seu site de criador. <em>Pronto pra vender.</em></>}
+          panelText="Escolha um template, coloque seus produtos e compartilhe o link. A venda, a entrega e o acesso dos alunos acontecem sozinhos."
           panelActions={
             <>
-              <a className="btn btn--yellow btn--lg" href="/login">Criar minha loja grátis <span className="arr">→</span></a>
-              <a className="btn btn--ghost-light btn--lg" href="#recursos">O que posso vender?</a>
+              <Link className="btn btn--yellow btn--lg" href={SIGNUP} data-track="lead" data-plan="creator_courses">
+                Testar {TRIAL_DAYS} dias grátis <span className="arr">→</span>
+              </Link>
+              <a className="btn btn--ghost-light btn--lg" href="#templates">Ver os templates</a>
             </>
           }
-          rightBig="R$ 0"
-          rightSmall="para começar · sem cartão de crédito"
+          rightBig={`${TRIAL_DAYS} dias`}
+          rightSmall="grátis para testar · cancele quando quiser"
           phone={
             <StorePhone
-              initial="M" name="Mariana Costa" url="inboxy.store/marianacosta" chips={["Personal trainer", "4,9 ★"]} cta="Ver loja completa →"
+              initial="M" name="Mariana Costa" url="inboxy…/s/marianacosta" chips={["Personal trainer", "Exemplo"]} cta="Ver loja completa →"
               products={[
                 { t: "C", tone: "blue", name: "Curso: Treino em Casa", meta: "12 aulas · acesso imediato", price: "R$ 197" },
-                { t: "M", tone: "coral", name: "Mentoria individual", meta: "60 min · agenda integrada", price: "R$ 149" },
+                { t: "M", tone: "coral", name: "Mentoria individual", meta: "60 min · link de agenda", price: "R$ 149" },
                 { t: "E", tone: "yellow", name: "E-book: Guia de Nutrição", meta: "PDF · entrega por e-mail", price: "R$ 39" },
               ]}
             />
           }
           floats={
             <>
-              <Float speed={1.6} style={{ left: "7%", top: "62%" }}><Chip icon={<IconCheck />} tone="yellow" title="Pagamento recebido" sub="+R$ 197,00 · PIX" /></Float>
-              <Float speed={1.2} style={{ right: "8%", top: "30%" }}><Chip icon={<IconCalendar />} tone="coral" title="Mentoria agendada" sub="amanhã · 14:00" /></Float>
-              <Float speed={2} style={{ right: "14%", top: "70%" }}><div className="bub bub--bot">Oi! Já te mandei o link do curso!<small>Agente IA · WhatsApp</small></div></Float>
-              <Float speed={0.8} style={{ left: "16%", top: "24%" }}><div className="bub bub--in">Ainda tem vaga na mentoria?<small>Instagram · 09:41</small></div></Float>
+              <Float speed={1.6} style={{ left: "7%", top: "62%" }}><Chip icon={<IconCheck />} tone="yellow" title="Venda aprovada" sub="+R$ 197,00 · curso" /></Float>
+              <Float speed={1.2} style={{ right: "8%", top: "30%" }}><Chip icon={<IconCalendar />} tone="coral" title="Mentoria vendida" sub="amanhã · 14:00" /></Float>
+              <Float speed={2} style={{ right: "14%", top: "70%" }}><div className="bub bub--bot">Seu acesso já chegou no e-mail!<small>Inboxy · automático</small></div></Float>
+              <Float speed={0.8} style={{ left: "16%", top: "24%" }}><div className="bub bub--in">Ainda tem vaga na mentoria?<small>WhatsApp · 09:41</small></div></Float>
               <Float speed={2.4} style={{ left: "40%", top: "16%" }}><div className="coin">R$</div></Float>
               <Float speed={1.4} style={{ right: "30%", top: "80%" }}><div className="coin" style={{ width: 48, height: 48, fontSize: 16 }}>+1</div></Float>
             </>
@@ -59,79 +74,96 @@ export function CreatorsLanding() {
         />
 
         <Statement
-          label="Uma loja · tudo automático"
-          aside="Substitua o Linktree, a Hotmart, o Calendly e o Gumroad por uma só plataforma."
-          asideCta={{ href: "#precos", label: "Ver quanto economizo" }}
+          label="Um site · tudo automático"
+          aside="Troque o Linktree, a plataforma de cursos, o link de agenda e o envio manual de PDF por um só lugar."
+          asideCta={{ href: "#precos", label: "Ver os planos" }}
         >
-          Você cria o <span className="b">conteúdo</span>. O Inboxy cuida da <span className="b">vitrine</span>, do pagamento, da entrega e do acesso — <span className="y">e você só acompanha as vendas.</span>
+          Você cria o <span className="b">conteúdo</span>. O Inboxy cuida do <span className="b">site</span>, do pagamento, da entrega e do acesso dos alunos, <span className="y">e você só acompanha as vendas.</span>
         </Statement>
 
         <HorizontalCards
           id="recursos"
           title={<>Tudo o que<br />você cria.</>}
-          lead="Uma vitrine para cada formato. Você foca no conteúdo; pagamento, entrega e acesso acontecem sozinhos."
+          lead="Uma página de venda para cada formato. Você foca no conteúdo; pagamento, entrega e acesso acontecem sozinhos."
           cards={[
-            { color: "blue", shape: "yellow", title: "Cursos online", text: "Módulos e aulas em vídeo. Seus alunos acompanham o progresso no portal deles, sem app.", tag: "Substitui Kajabi, Hotmart" },
-            { color: "yellow", shape: "coral", title: "Produtos digitais", text: "E-books, templates e planilhas entregues no e-mail do comprador assim que o pagamento cai.", tag: "Substitui Gumroad" },
-            { color: "ink", shape: "blue", title: "Mentorias", text: "Sessões individuais com agenda integrada e link de pagamento.", tag: "Substitui Calendly" },
-            { color: "coral", shape: "ink", title: "Lives com replay", text: "Transmita para seus alunos e deixe a gravação disponível na área de membros.", tag: "Substitui Zoom, StreamYard" },
-            { color: "white", shape: "blue", title: "E-mail para sua base", text: "Avise lançamentos e promoções para quem já comprou de você.", tag: "Substitui Mailchimp" },
-            { color: "night", shape: "coral", title: "Agente IA 24/7", text: "Responde DMs, tira dúvidas e manda o link de compra enquanto você dorme.", tag: "Substitui ManyChat" },
+            { color: "blue", shape: "yellow", title: "Cursos online", text: "Módulos e aulas em vídeo protegido, aula grátis de amostra e área do aluno com progresso.", tag: "Plano Loja + Cursos" },
+            { color: "yellow", shape: "coral", title: "Produtos digitais", text: "E-books, templates e planilhas liberados na área do aluno assim que o pagamento é aprovado.", tag: "Arquivos até 100 MB" },
+            { color: "ink", shape: "blue", title: "Mentorias", text: "Venda sessões individuais com o link da sua agenda.", tag: "Todos os planos" },
+            { color: "coral", shape: "ink", title: "Aulas ao vivo", text: "Transmita para os seus alunos dentro da área do curso.", tag: "Plano Loja + Cursos" },
+            { color: "white", shape: "blue", title: "Assinaturas", text: "Cobre mensal ou anual por um clube, uma comunidade ou um conteúdo recorrente.", tag: "Recorrência automática" },
+            { color: "night", shape: "coral", title: "Cupons e e-mail", text: "Crie cupons de desconto e avise lançamentos para quem já comprou de você.", tag: "Todos os planos" },
           ]}
         />
 
-        <section className="allin" id="precos" aria-label="Preço">
+        <CreatorTemplatesDemo />
+
+        <section className="allin" aria-label="Quanto custa">
           <GiantWord text="Tudo em 1." />
           <h2 className="sr">Tudo em uma plataforma</h2>
           <div className="allin__grid">
             <div className="tools" id="tools">
               {[
-                ["Loja com link próprio", "Linktree, Squarespace"],
-                ["Agente IA 24/7", "ManyChat, Chatfuel"],
-                ["Cursos e área de membros", "Kajabi, Hotmart"],
-                ["Agenda de mentorias", "Calendly, Acuity"],
-                ["Produtos digitais", "Gumroad"],
-                ["Lives com replay", "Zoom, StreamYard"],
-                ["E-mail para sua base", "Mailchimp, ConvertKit"],
-                ["PIX, cartão e boleto", "Stripe, PagSeguro"],
+                ["Site com link próprio", "Linktree, construtor de site"],
+                ["Cursos e área do aluno", "Plataforma de cursos"],
+                ["Vídeo protegido", "Hospedagem de vídeo"],
+                ["Produtos digitais", "Loja de arquivos"],
+                ["Venda de mentorias", "Link de pagamento avulso"],
+                ["Aulas ao vivo", "Ferramenta de live"],
+                ["E-mail para sua base", "Ferramenta de e-mail"],
+                ["Cupons e assinaturas", "Checkout separado"],
               ].map(([a, b]) => (
                 <div className="tool" key={a}><b>{a}</b><s>{b}</s></div>
               ))}
             </div>
             <div className="price" id="price">
-              <span className="label">Se contratasse tudo separado</span>
-              <div><span className="old" id="oldPrice">~R$ 930/mês</span></div>
               <span className="label">Com o Inboxy, a partir de</span>
-              <div className="new">R$ <span id="newPrice">97</span><small>/mês</small></div>
-              <p>Grátis para começar. Sem cartão de crédito.</p>
-              <a className="btn btn--yellow btn--lg" href="/login">Começar grátis <span className="arr">→</span></a>
+              <div className="new">R$ <span id="newPrice">{cheapest}</span><small>/mês</small></div>
+              <p>{TRIAL_DAYS} dias grátis para testar. Cancele quando quiser.</p>
+              <Link className="btn btn--yellow btn--lg" href={SIGNUP_STORE} data-track="lead" data-plan="creator_store">
+                Começar meu teste <span className="arr">→</span>
+              </Link>
             </div>
           </div>
         </section>
 
         <Steps
-          title="Do cadastro à primeira venda em minutos."
+          title="Do cadastro à primeira venda no mesmo dia."
           steps={[
-            { k: "01", title: "Crie sua conta", text: "Cadastre-se e monte sua loja em minutos. Sem cartão de crédito.", meta: "2 min", color: "white" },
-            { k: "02", title: "Adicione seus produtos", text: "Cursos, e-books, templates ou mentorias — tudo em um só painel.", meta: "5 min", color: "yellow" },
-            { k: "03", title: "Compartilhe seu link", text: "Cole na bio do Instagram, no status do WhatsApp ou onde preferir.", meta: "1 clique", color: "blue" },
-            { k: "04", title: "Receba e entregue", text: "Pagamentos, entregas e acessos acontecem de forma automática.", meta: "24/7", color: "ink" },
+            { k: "01", title: "Crie sua conta", text: `Escolha o plano e comece com ${TRIAL_DAYS} dias grátis.`, meta: "2 min", color: "white" },
+            { k: "02", title: "Monte seu site", text: "Escolha um dos 3 templates, sua foto, suas cores e seus textos.", meta: "10 min", color: "yellow" },
+            { k: "03", title: "Adicione seus produtos", text: "Cursos, e-books, assinaturas ou mentorias. Conecte sua conta para receber.", meta: "15 min", color: "blue" },
+            { k: "04", title: "Compartilhe o link", text: "Na bio do Instagram, no WhatsApp ou nos seus anúncios. O resto é automático.", meta: "24/7", color: "ink" },
           ]}
         />
 
-        <Quotes
-          title={<>Quem usa,<br />vende.</>}
-          rows={[
-            [
-              { text: "Em um mês já tinha mais de 30 alunos. E eu não precisei me preocupar com nada técnico.", name: "Mariana Costa", role: "Personal trainer", tone: "coral" },
-              { text: "Publiquei meu e-book e vendi nas primeiras horas — sem precisar de site, sem nada.", name: "Ana Carvalho", role: "Criadora de conteúdo", tone: "ink", yellow: true },
-              { text: "Coloquei meu curso no ar em uma tarde. O portal do aluno já veio pronto.", name: "Rafael Mendes", role: "Coach de carreira", tone: "blue" },
-            ],
-            [
-              { text: "Meus clientes chegam pelo link, compram e recebem o acesso sozinhos. É automático.", name: "Juliana Ferreira", role: "Educadora online", tone: "yellow" },
-              { text: "Finalmente um lugar só para os meus produtos. Antes eu mandava PDF por WhatsApp.", name: "Carlos Lima", role: "Designer e criador", tone: "coral" },
-              { text: "Vendi minha primeira mentoria no mesmo dia que criei a loja.", name: "Pedro Alves", role: "Consultor de negócios", tone: "ink", yellow: true },
-            ],
+        <Pricing
+          id="precos"
+          title={`Teste ${TRIAL_DAYS} dias grátis. Cancele quando quiser.`}
+          lead={`Planos para criadores. Anual: pague 10 meses e leve 12. Em cada venda há uma taxa de ${fee}% da plataforma, além da tarifa da Stripe.`}
+          trialDays={TRIAL_DAYS}
+          comparison={CREATOR_PLAN_COMPARISON}
+          footnote={null}
+          plans={creatorPlans.map((id) => ({
+            id,
+            name: PLANS[id].name,
+            tagline: PLANS[id].tagline,
+            price: PLANS[id].price,
+            features: PLANS[id].highlights,
+            featured: id === "creator_courses",
+          }))}
+        />
+
+        <Faq
+          id="duvidas"
+          title={<>Perguntas<br />frequentes.</>}
+          items={[
+            { q: "Preciso de cartão para testar?", a: `Sim. O teste dura ${TRIAL_DAYS} dias e a primeira cobrança só acontece depois disso. Você pode cancelar antes, sem pagar nada.` },
+            { q: "Como eu recebo o dinheiro das vendas?", a: "Você conecta a sua conta na Stripe pelo painel. Cada venda cai na sua conta, já descontadas a taxa da plataforma e a tarifa da Stripe." },
+            { q: `Quanto custa cada venda?`, a: `Além do plano, cobramos ${fee}% de cada venda. A Stripe cobra a tarifa dela pelo meio de pagamento.` },
+            { q: "Qual a diferença entre os planos?", a: "O Loja vende produtos digitais, assinaturas e mentorias. O Loja + Cursos inclui tudo isso e mais cursos com vídeo, aulas ao vivo e mais usuários na equipe." },
+            { q: "Meus vídeos ficam protegidos?", a: "Sim. As aulas tocam só para quem comprou, com links que expiram. A aula marcada como grátis aparece na página de venda." },
+            { q: "Posso usar no meu Instagram?", a: "Sim. Cole o link do seu site na bio, nos stories ou nos anúncios. O site funciona no celular e no computador." },
+            { q: "Consigo mudar de plano depois?", a: "Sim, quando quiser, pela área de assinatura do painel." },
           ]}
         />
 
@@ -148,8 +180,8 @@ export function CreatorsLanding() {
         <Footer
           id="comecar"
           title={<>Pronto pra<br /><span className="y">vender sozinho?</span></>}
-          text="Crie sua loja hoje. Grátis para começar."
-          primary={{ href: "/login", label: "Criar minha loja" }}
+          text={`Monte seu site hoje. ${TRIAL_DAYS} dias grátis para testar.`}
+          primary={{ href: SIGNUP, label: "Criar minha loja" }}
           secondary={{ href: whatsapp, label: "Falar no WhatsApp", external: true }}
         />
       </main>

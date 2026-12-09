@@ -1,3 +1,4 @@
+import { parseAttribution } from "@/lib/attribution";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import {
   canGrantPilotSubscription,
@@ -69,7 +70,7 @@ async function grantPilotSubscriptionIfNeeded(
  */
 export async function ensureUserOrganization(
   user: AuthUser,
-  opts: { signupPlan?: string | null } = {},
+  opts: { signupPlan?: string | null; attribution?: string | null } = {},
 ): Promise<{ slug: string } | null> {
   const db = getAdminClient();
 
@@ -105,6 +106,8 @@ export async function ensureUserOrganization(
       // Signed up from /creators with a creator plan: the company starts as a creator store only.
       ...(isCreatorPlanId(opts.signupPlan) ? { modules: ["criador"] } : {}),
       ...(isPilotMode() ? pilotSubscriptionFields() : {}),
+      // Campaign that brought this signup (first touch), for measuring paid traffic.
+      ...(parseAttribution(opts.attribution) ? { signup_attribution: parseAttribution(opts.attribution) } : {}),
     })
     .select("slug")
     .single();

@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import posthog from "posthog-js";
+import { trackConversion } from "@/lib/marketing-consent";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -86,6 +87,7 @@ export function LoginForm({ supabaseUrl, supabaseAnonKey, startInSignup = false 
         if (track) posthog.captureException(signUpError, { mode: "signup" });
       } else {
         if (track) posthog.capture("signup_completed", { mode: "signup" });
+        trackConversion("CompleteRegistration");
         setConfirmMsg(t("confirmEmailSent"));
       }
     } else {

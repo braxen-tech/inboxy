@@ -1,5 +1,6 @@
 import { MarketingHeader } from "@/components/marketing/marketing-header";
 import { LoginForm } from "./login-form";
+import { MarketingTracking } from "@/components/marketing/marketing-tracking";
 
 export default async function LoginPage({
   searchParams,
@@ -31,10 +32,13 @@ export default async function LoginPage({
   }
 
   return (
-    <LoginForm
-      supabaseUrl={supabaseUrl.trim()}
-      supabaseAnonKey={supabaseAnonKey.trim()}
-      startInSignup={Boolean(plan) || mode === "signup"}
-    />
+    <>
+      <LoginForm
+        supabaseUrl={supabaseUrl.trim()}
+        supabaseAnonKey={supabaseAnonKey.trim()}
+        startInSignup={Boolean(plan) || mode === "signup"}
+      />
+      <MarketingTracking />
+    </>
   );
 }

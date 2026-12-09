@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site-url";
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
@@ -21,10 +22,22 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const SITE_URL = siteUrl();
+const DESCRIPTION =
+  "Agente de IA para o WhatsApp, o Telegram e o site da sua empresa: responde, agenda e cobra, com uma caixa de entrada para a sua equipe.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Inboxy — Atenda, venda e agende com um agente de IA",
-  description:
-    "Agente de IA para o WhatsApp, o Telegram e o site da sua empresa: responde, agenda e cobra, com uma caixa de entrada para a sua equipe.",
+  description: DESCRIPTION,
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    siteName: "Inboxy",
+    title: "Inboxy — Atenda, venda e agende com um agente de IA",
+    description: DESCRIPTION,
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default async function RootLayout({

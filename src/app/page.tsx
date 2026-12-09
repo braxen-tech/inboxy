@@ -1,3 +1,4 @@
+import { ATTRIBUTION_COOKIE } from "@/lib/attribution";
 import { SIGNUP_PLAN_COOKIE } from "@/lib/auth-routes";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -54,8 +55,9 @@ export default async function HomePage() {
 
   // Any company can sign up on its own: the first login creates its organization (it then picks a plan).
   if (orgs.length === 0) {
-    const signupPlan = (await cookies()).get(SIGNUP_PLAN_COOKIE)?.value;
-    const created = await ensureUserOrganization(user, { signupPlan });
+    const jar = await cookies();
+    const signupPlan = jar.get(SIGNUP_PLAN_COOKIE)?.value;
+    const created = await ensureUserOrganization(user, { signupPlan, attribution: jar.get(ATTRIBUTION_COOKIE)?.value });
     if (created?.slug) orgs = await listUserOrgs(user.id);
   }
 

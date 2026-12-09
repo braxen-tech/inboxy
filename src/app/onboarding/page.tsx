@@ -1,3 +1,4 @@
+import { ATTRIBUTION_COOKIE } from "@/lib/attribution";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import Alert from "@mui/material/Alert";
@@ -47,7 +48,11 @@ export default async function OnboardingPage({ searchParams }: Props) {
   let { data: org } = await query.limit(1).maybeSingle();
 
   if (!org && !orgParam) {
-    const created = await ensureUserOrganization(user, { signupPlan: (await cookies()).get(SIGNUP_PLAN_COOKIE)?.value });
+    const jar = await cookies();
+    const created = await ensureUserOrganization(user, {
+      signupPlan: jar.get(SIGNUP_PLAN_COOKIE)?.value,
+      attribution: jar.get(ATTRIBUTION_COOKIE)?.value,
+    });
     if (created?.slug) {
       ({ data: org } = await db
         .from("organizations")

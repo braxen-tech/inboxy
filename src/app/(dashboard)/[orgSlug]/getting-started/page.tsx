@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { MarketingTracking } from "@/components/marketing/marketing-tracking";
 import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import Stack from "@mui/material/Stack";
@@ -43,6 +44,8 @@ export default async function GettingStartedPage({ params, searchParams }: Props
           Siga os passos abaixo para a IA começar a atender.
         </Alert>
       )}
+      {/* Paid-traffic conversion: the trial (or subscription) just started. Fires only with consent. */}
+      {welcome && <MarketingTracking banner={false} event="StartTrial" />}
       <OnboardingChecklist orgSlug={orgSlug} state={state} />
     </Stack>
   );

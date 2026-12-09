@@ -1,3 +1,4 @@
+import { ATTRIBUTION_COOKIE, ATTRIBUTION_MAX_AGE, attributionFromParams } from "@/lib/attribution";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
@@ -42,6 +43,14 @@ function withLocale(response: ReturnType<typeof NextResponse.next>, request: Nex
   return response;
 }
 
+/** First visit from a campaign (utm_*, fbclid, gclid): keep it for the signup. Never overwrites an earlier touch. */
+function withAttribution(res: NextResponse, request: NextRequest): NextResponse {
+  if (request.cookies.has(ATTRIBUTION_COOKIE)) return res;
+  const a = attributionFromParams(request.nextUrl.searchParams, request.nextUrl.pathname);
+  if (a) res.cookies.set(ATTRIBUTION_COOKIE, JSON.stringify(a), { maxAge: ATTRIBUTION_MAX_AGE, sameSite: "lax", path: "/" });
+  return res;
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -71,7 +80,7 @@ export async function middleware(request: NextRequest) {
   }
 
   if (isAuthPublicPath(pathname)) {
-    const res = withLocale(NextResponse.next(), request);
+    const res = withAttribution(withLocale(NextResponse.next(), request), request);
     const plan = request.nextUrl.searchParams.get("plan");
     if (pathname === "/login" && plan && isPlanId(plan)) {
       res.cookies.set(SIGNUP_PLAN_COOKIE, plan, { maxAge: 60 * 60 * 24 * 7, sameSite: "lax", path: "/" });
@@ -80,7 +89,7 @@ export async function middleware(request: NextRequest) {
   }
 
   if (pathname === "/") {
-    return withLocale(NextResponse.next(), request);
+    return withAttribution(withLocale(NextResponse.next(), request), request);
   }
 
   if (pathname.startsWith("/api/admin")) {

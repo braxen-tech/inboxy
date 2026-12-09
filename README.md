@@ -251,7 +251,7 @@ Modelo completo em [`.env.example`](.env.example). Obrigatórias para o atendime
 | Variável | Para quê |
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase |
-| `NEXT_PUBLIC_APP_URL` | Links de e-mail, webhooks e o script do widget (`https://inboxy.braxentech.com`) |
+| `NEXT_PUBLIC_APP_URL` | Links de e-mail, webhooks, o script do widget, metadata, `robots.txt` e `sitemap.xml` (`https://inboxy.braxentech.com`) |
 | `ENCRYPTION_KEY` | 64 caracteres hex. Criptografa credenciais. **Nunca trocar sem migrar os dados.** |
 | `CRON_SECRET` | Autentica o Vercel Cron em `/api/cron/workflows` |
 | `ANTHROPIC_API_KEY` | IA da plataforma só sem o AI Gateway (desenvolvimento local) |
@@ -270,6 +270,7 @@ Por funcionalidade:
 | `GMAIL_PUBSUB_TOPIC`, `GMAIL_PUSH_TOKEN` | Canal de e-mail: tópico do Pub/Sub (`projects/<projeto>/topics/<nome>`) e o segredo que vai na URL da assinatura push |
 | `INBOXY_PILOT_MODE` | Piloto gratuito |
 | `CREATOR_MARKETING_ENABLED` | Página pública `/creators` |
+| `NEXT_PUBLIC_META_PIXEL_ID` | Opcional: Pixel da Meta nas páginas públicas (só carrega com o aceite de cookies). Eventos: `PageView`, `Lead` (clique em criar conta), `CompleteRegistration` (cadastro) e `StartTrial` (volta do checkout). A campanha da primeira visita (UTM, `fbclid`, `gclid`) vai para `organizations.signup_attribution` |
 | `CREATOR_MODULE_ENABLED` | Produto para criadores (loja, produtos, cursos, mentorias, clientes, e-mails, finanças, `/s` e `/portal`). Desligado por padrão: fica escondido e bloqueado para todas as empresas, mesmo as que têm o módulo `criador` |
 | `ADMIN_SECRET` | Header `x-admin-secret` da API `/api/admin/organizations` |
 | `META_GRAPH_API_VERSION` | Opcional: versão da Graph API da Meta. Token, app secret e verify token do WhatsApp são **por conexão**, informados no card do canal em Integrações, e não variáveis de ambiente. |
