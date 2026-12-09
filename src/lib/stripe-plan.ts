@@ -1,3 +1,4 @@
+import { PLANS } from "@/lib/plans";
 import { isPlanId, type BillingInterval, type PlanId } from "@/lib/plans";
 
 /** Reads plan and interval from a price lookup key like "inboxy_professional_annual". */
@@ -73,4 +74,35 @@ export function isStaleSubscriptionEvent(
   const currentId = current.stripe_subscription_id;
   if (!currentId?.startsWith("sub_") || currentId === eventSubscriptionId) return false;
   return !["canceled", "incomplete", "incomplete_expired"].includes(current.subscription_status ?? "");
+}
+
+/** Organization columns for a platform (Inboxy plan) subscription. Used by the billing webhook and the checkout return. */
+export function platformSubscriptionFields(sub: {
+  id: string;
+  customer: string | { id: string } | null;
+  status: string;
+  trial_start?: number | null;
+  trial_end?: number | null;
+  metadata?: Record<string, string> | null;
+  items?: { data?: Array<{ price?: { lookup_key?: string | null } | null; current_period_end?: number | null }> } | null;
+  current_period_end?: number | null;
+  cancel_at?: number | null;
+  cancel_at_period_end?: boolean | null;
+}): Record<string, unknown> {
+  const { plan, interval } = planFromSubscription(sub as Parameters<typeof planFromSubscription>[0]);
+  const periodEnd = subscriptionPeriodEnd(sub as Parameters<typeof subscriptionPeriodEnd>[0]);
+  const cancelAt = subscriptionCancelAt(sub as Parameters<typeof subscriptionCancelAt>[0]);
+  const fields: Record<string, unknown> = {
+    stripe_subscription_id: sub.id,
+    stripe_customer_id: typeof sub.customer === "string" ? sub.customer : (sub.customer?.id ?? null),
+    subscription_status: sub.status,
+    subscription_plan: plan,
+    billing_interval: interval,
+    message_quota: PLANS[plan].messageQuota,
+    trial_ends_at: sub.trial_end ? new Date(sub.trial_end * 1000).toISOString() : null,
+    subscription_cancel_at: cancelAt ? new Date(cancelAt).toISOString() : null,
+  };
+  if (periodEnd) fields.subscription_current_period_end = new Date(periodEnd).toISOString();
+  if (sub.trial_start) fields.trial_started_at = new Date(sub.trial_start * 1000).toISOString();
+  return fields;
 }

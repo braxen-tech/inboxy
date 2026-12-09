@@ -3,7 +3,7 @@ import type Stripe from "stripe";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getStripe } from "@/infrastructure/adapters/stripe";
 import { PLANS } from "@/lib/plans";
-import { isStaleSubscriptionEvent, planFromSubscription, subscriptionCancelAt, subscriptionPeriodEnd, isPlatformSubscription } from "@/lib/stripe-plan";
+import { isStaleSubscriptionEvent, planFromSubscription, platformSubscriptionFields, isPlatformSubscription } from "@/lib/stripe-plan";
 import { sendTrialEndingEmail } from "@/application/services/trial-emails";
 import { scheduleTrialEmails } from "@/workflows/start";
 import { logger } from "@/lib/logger";
@@ -81,20 +81,7 @@ async function handleBillingEvent(db: Db, event: Stripe.Event) {
       if (await isStale(db, orgId, sub.id)) break;
 
       const { plan, interval } = planFromSubscription(sub);
-      const periodEnd = subscriptionPeriodEnd(sub as unknown as Parameters<typeof subscriptionPeriodEnd>[0]);
-      const fields: Record<string, unknown> = {
-        stripe_subscription_id: sub.id,
-        stripe_customer_id: customerIdOf(sub.customer),
-        subscription_status: sub.status,
-        subscription_plan: plan,
-        billing_interval: interval,
-        message_quota: PLANS[plan].messageQuota,
-        trial_ends_at: sub.trial_end ? new Date(sub.trial_end * 1000).toISOString() : null,
-      };
-      const cancelAt = subscriptionCancelAt(sub as unknown as Parameters<typeof subscriptionCancelAt>[0]);
-      fields.subscription_cancel_at = cancelAt ? new Date(cancelAt).toISOString() : null;
-      if (periodEnd) fields.subscription_current_period_end = new Date(periodEnd).toISOString();
-      if (sub.trial_start) fields.trial_started_at = new Date(sub.trial_start * 1000).toISOString();
+      const fields = platformSubscriptionFields(sub as unknown as Parameters<typeof platformSubscriptionFields>[0]);
       await updateOrg(db, { column: "id", value: orgId }, fields);
 
       logger.info("Stripe billing: subscription updated", { orgId, plan, interval, status: sub.status });

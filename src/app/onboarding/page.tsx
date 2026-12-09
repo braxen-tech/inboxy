@@ -11,6 +11,7 @@ import Stepper from "@mui/material/Stepper";
 import Typography from "@mui/material/Typography";
 import { MuiProvider } from "@/components/mui-provider";
 import { MarketingHeader } from "@/components/marketing/marketing-header";
+import { SignOutButton } from "@/components/sign-out-button";
 import { PlanCards } from "@/components/billing/plan-cards";
 import { getAdminClient, getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
 import { ensureUserOrganization } from "@/lib/ensure-user-organization";
@@ -91,7 +92,7 @@ export default async function OnboardingPage({ searchParams }: Props) {
   return (
     <MuiProvider>
       <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
-        <MarketingHeader showAuthButton={false} />
+        <MarketingHeader right={<SignOutButton variant="ghost" />} />
         <Box sx={{ maxWidth: planStep ? 1200 : 560, mx: "auto", px: 2, py: { xs: 3, md: 5 } }}>
           <Stepper activeStep={planStep ? 2 : 1} alternativeLabel sx={{ mb: 4 }}>
             {["Criar conta", audience === "creator" ? "Sua loja" : "Sua empresa", "Escolha o plano"].map((label) => (

@@ -70,8 +70,9 @@ export class StripeBillingAdapter implements BillingProvider {
         customer: customerId,
         line_items: [{ price: priceId, quantity: 1 }],
         payment_method_collection: "always",
-        success_url: `${appUrl}/${slug}/getting-started?welcome=1`,
-        cancel_url: `${appUrl}/onboarding?step=plan&canceled=1`,
+        // The return confirms the subscription right away, so the owner never waits on the webhook.
+        success_url: `${appUrl}/onboarding/done?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${appUrl}/onboarding?org=${encodeURIComponent(slug)}&step=plan&canceled=1`,
         allow_promotion_codes: true,
         locale: "pt-BR",
         metadata: { orgId, plan, interval },
