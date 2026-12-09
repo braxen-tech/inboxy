@@ -106,8 +106,6 @@ export async function ensureUserOrganization(
       // Signed up from /creators with a creator plan: the company starts as a creator store only.
       ...(isCreatorPlanId(opts.signupPlan) ? { modules: ["criador"] } : {}),
       ...(isPilotMode() ? pilotSubscriptionFields() : {}),
-      // Campaign that brought this signup (first touch), for measuring paid traffic.
-      ...(parseAttribution(opts.attribution) ? { signup_attribution: parseAttribution(opts.attribution) } : {}),
     })
     .select("slug")
     .single();
@@ -124,6 +122,17 @@ export async function ensureUserOrganization(
 
     logger.error("Failed to create user organization", { userId: user.id, error: insertError.message });
     return null;
+  }
+
+  // Campaign that brought this signup (first touch). Best effort, separate from the insert: a missing column
+  // (migration 00071 not applied yet) or any error here must never block the signup.
+  const attribution = parseAttribution(opts.attribution);
+  if (attribution) {
+    const { error: attributionError } = await db
+      .from("organizations")
+      .update({ signup_attribution: attribution })
+      .eq("slug", created.slug);
+    if (attributionError) logger.warn("Could not save signup attribution", { slug: created.slug, error: attributionError.message });
   }
 
   await db.from("audit_log").insert({
