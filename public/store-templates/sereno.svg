@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500"><rect width="800" height="500" fill="#f3efe6"/><circle cx="640" cy="120" r="260" fill="#5b7f5e" opacity=".08"/>
+<rect x="24" y="18" width="752" height="40" rx="20" fill="#fbf8f2" stroke="#2c2a2422"/><circle cx="48" cy="38" r="11" fill="#5b7f5e"/><rect x="66" y="32" width="90" height="12" rx="6" fill="#2c2a24"/>
+<text x="40" y="118" font-family="Georgia,serif" font-style="italic" font-size="20" fill="#5b7f5e">yoga e respiração</text>
+<text x="40" y="184" font-family="Georgia,serif" font-size="58" fill="#2c2a24">Um respiro</text><text x="40" y="248" font-family="Georgia,serif" font-size="58" fill="#2c2a24">para o seu dia.</text>
+<rect x="40" y="276" width="150" height="44" rx="22" fill="#5b7f5e"/>
+<path d="M540 330 V180 a110 110 0 0 1 220 0 V330 z" fill="#c9cdb6"/>
+<g fill="#fbf8f2"><rect x="40" y="360" width="220" height="140" rx="28"/><rect x="290" y="360" width="220" height="140" rx="28"/><rect x="540" y="360" width="220" height="140" rx="28"/></g>
+<g fill="#dfe2cf"><path d="M52 500 V430 a98 60 0 0 1 196 0 V500z"/><path d="M302 500 V430 a98 60 0 0 1 196 0 V500z"/><path d="M552 500 V430 a98 60 0 0 1 196 0 V500z"/></g></svg>

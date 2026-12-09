@@ -513,3 +513,330 @@
 [data-edit-field]:hover { box-shadow: 0 0 0 2px color-mix(in oklab, #2340ff 35%, transparent); }
 [data-edit-field][contenteditable="true"] { outline: none; box-shadow: 0 0 0 2px #2340ff; }
 .cs-edit-hint { padding: 18px 20px; border: 1.5px dashed var(--line); border-radius: var(--radius); color: var(--muted); font-size: 16px; }
+
+/* =================== shared: hero images, layouts any template can use =================== */
+.cs-backdrop { display: none; position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+/* Cover layout: the image fills the hero, text sits on a dark scrim (always light text). */
+.cs-hero--cover {
+  grid-template-columns: 1fr;
+  align-items: end;
+  width: 100%;
+  max-width: none;
+  min-height: min(88vh, 860px);
+  padding-inline: max(var(--pad), calc((100% - var(--max)) / 2 + var(--pad)));
+  color: #fff;
+  isolation: isolate;
+}
+.cs-hero__cover { position: absolute; inset: -8% 0; z-index: 0; }
+.cs-hero__cover img { width: 100%; height: 100%; object-fit: cover; }
+.cs-hero__cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.72) 0%, rgb(0 0 0 / 0.35) 45%, rgb(0 0 0 / 0.08) 100%);
+}
+.cs-hero--cover .cs-hero__inner { max-width: 900px; }
+.cs .cs-hero--cover .cs-eyebrow, .cs .cs-hero--cover .cs-hero__lead { color: rgb(255 255 255 / 0.85); }
+.cs-hero--cover .cs-hero__title { color: #fff; filter: none; background: none; -webkit-text-fill-color: currentColor; }
+.cs-hero--cover .cs-btn--ghost { color: #fff; border-color: rgb(255 255 255 / 0.45); background: rgb(255 255 255 / 0.08); }
+.cs-hero--nocover { color: var(--ink); background: color-mix(in oklab, var(--accent) 10%, var(--bg)); }
+.cs-hero--nocover .cs-eyebrow, .cs-hero--nocover .cs-hero__lead { color: var(--muted); }
+.cs-hero--nocover .cs-hero__title { color: var(--ink); }
+.cs-hero--nocover .cs-btn--ghost { color: var(--ink); border-color: var(--line); }
+
+/* Centered layout with a cover: the image becomes a banner and the avatar overlaps it. */
+.cs-hero--banner { padding-top: clamp(16px, 3vh, 32px); }
+.cs-hero__banner { justify-self: stretch; width: 100%; aspect-ratio: 3 / 1; border-radius: calc(var(--radius) * 1.2); overflow: hidden; background: var(--card); }
+.cs-hero__banner img { width: 100%; height: 100%; object-fit: cover; }
+.cs-hero--banner .cs-hero__avatar { margin-top: -72px; border: 5px solid var(--bg); width: 132px; height: 132px; position: relative; }
+.cs-hero--banner .cs-hero__inner { margin-top: -8px; }
+@media (max-width: 700px) { .cs-hero__banner { aspect-ratio: 16 / 9; } }
+
+/* "Lista" outside Editorial: image beside the text inside the card. */
+.cs-editorial-list__track { display: flex; flex-direction: column; gap: 24px; }
+.cs-card--row { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: stretch; }
+.cs-card--row .cs-card__media { aspect-ratio: auto; min-height: 260px; }
+@media (max-width: 800px) { .cs-card--row { grid-template-columns: 1fr; } .cs-card--row .cs-card__media { aspect-ratio: 16 / 10; min-height: 0; } }
+
+/* Carousel outside Noite: swipeable row with snap. */
+.cs:not(.cs--noite) .cs-hscroll { overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: calc(var(--pad) * -1); padding: 6px var(--pad) 18px; scrollbar-width: thin; }
+.cs:not(.cs--noite) .cs-hscroll__track { display: flex; gap: 20px; width: max-content; }
+.cs:not(.cs--noite) .cs-hscroll .cs-card { width: min(80vw, 400px); flex: none; scroll-snap-align: start; }
+.cs:not(.cs--estudio) .cs-stack__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+
+/* Index (Revista): a table of contents with big numbers. */
+.cs-index__list { border-top: 2px solid var(--ink); }
+.cs-card--index {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) minmax(160px, 240px);
+  grid-template-areas: "num title media" "num desc media" "num foot media";
+  column-gap: clamp(20px, 3vw, 40px);
+  row-gap: 10px;
+  padding: 32px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+.cs-card--index .cs-card__body { display: contents; }
+.cs .cs-index .cs-card--index .cs-card__num { grid-area: num; font: 700 clamp(44px, 5vw, 72px)/0.9 var(--cs-display); color: var(--accent); }
+.cs-card--index .cs-card__title { grid-area: title; }
+.cs-card--index .cs-card__desc { grid-area: desc; }
+.cs-card--index .cs-card__foot { grid-area: foot; justify-content: flex-start; padding-top: 4px; }
+.cs-card--index .cs-card__media { grid-area: media; aspect-ratio: 4 / 3; border-radius: calc(var(--radius) * 0.6); }
+.cs-card--index .cs-card__kind { display: none; }
+@media (max-width: 760px) {
+  .cs-card--index { grid-template-columns: 56px minmax(0, 1fr); grid-template-areas: "media media" "num title" "num desc" "num foot"; }
+}
+
+/* Rows (Código): each offer is a window with a title bar. */
+.cs-rows__list { display: grid; gap: 18px; }
+.cs-card--window { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); padding-top: 34px; border-radius: 10px; }
+.cs-card--window::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 34px;
+  border-bottom: 1px solid var(--line);
+  background:
+    radial-gradient(circle at 16px 17px, #ff5f57 5px, transparent 5.5px),
+    radial-gradient(circle at 34px 17px, #febc2e 5px, transparent 5.5px),
+    radial-gradient(circle at 52px 17px, #28c840 5px, transparent 5.5px),
+    color-mix(in oklab, var(--ink) 5%, var(--card));
+}
+.cs-card--window::after {
+  content: "~/" attr(data-track-kind);
+  position: absolute;
+  top: 9px;
+  left: 72px;
+  font: 500 12px/16px var(--font-geist-mono), monospace;
+  color: var(--muted);
+}
+.cs-card--window .cs-card__media { aspect-ratio: auto; min-height: 200px; border-right: 1px solid var(--line); }
+.cs-card--window .cs-card__kind { display: none; }
+@media (max-width: 760px) {
+  .cs-card--window { grid-template-columns: 1fr; }
+  .cs-card--window .cs-card__media { aspect-ratio: 16 / 9; min-height: 0; border-right: 0; border-bottom: 1px solid var(--line); }
+}
+
+/* =================== MINIMAL =================== */
+.cs--minimal { font-family: var(--cs-display); }
+.cs--minimal .cs-nav { top: 0; width: 100%; margin: 0; padding: 14px var(--pad); border: 0; border-bottom: 1px solid var(--ink); border-radius: 0; background: var(--bg); backdrop-filter: none; }
+.cs--minimal .cs-nav__avatar { border-radius: 0; }
+.cs--minimal .cs-hero { min-height: auto; padding-block: clamp(64px, 14vh, 160px) clamp(40px, 8vh, 80px); border-bottom: 1px solid var(--ink); }
+.cs--minimal .cs-hero--cover { border-bottom: 0; }
+.cs--minimal .cs-hero__title { font-weight: 600; letter-spacing: -0.055em; }
+.cs--minimal .cs-hero__portrait, .cs--minimal .cs-about__photo, .cs--minimal .cs-hero__banner { border-radius: 0; box-shadow: none; }
+.cs--minimal .cs-eyebrow { font-family: var(--font-geist-mono), monospace; }
+.cs--minimal .cs-title { font-weight: 600; letter-spacing: -0.045em; }
+.cs--minimal .cs-btn { border-radius: 0; box-shadow: none; }
+.cs--minimal .cs-btn--ghost { border-color: var(--ink); backdrop-filter: none; background: transparent; }
+.cs--minimal .cs-btn:hover { transform: none; opacity: 0.85; }
+.cs--minimal .cs-grid__track { gap: 0; border-top: 1px solid var(--ink); border-left: 1px solid var(--ink); }
+.cs--minimal .cs-grid .cs-card { border: 0; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); border-radius: 0; background: transparent; }
+.cs--minimal .cs-card { border-radius: 0; }
+.cs--minimal .cs-card__media { border-bottom: 1px solid var(--ink); }
+.cs--minimal .cs-card__placeholder { background: color-mix(in oklab, var(--ink) 5%, var(--bg)); }
+.cs--minimal .cs-card__placeholder span { color: var(--ink); opacity: 1; font-weight: 600; }
+.cs--minimal .cs-card__kind { border-radius: 0; background: var(--bg); border: 1px solid var(--ink); backdrop-filter: none; }
+.cs--minimal .cs-quote, .cs--minimal .cs-links__item, .cs--minimal .cs-capture__box, .cs--minimal .cs-video__frame { border-radius: 0; border-color: var(--ink); }
+.cs--minimal .cs-footer__big { font-weight: 600; }
+
+/* =================== REVISTA =================== */
+.cs--revista { font-family: Georgia, "Times New Roman", serif; }
+.cs--revista .cs-nav { top: 0; width: 100%; margin: 0; padding: 12px var(--pad); border: 0; border-bottom: 3px double var(--ink); border-radius: 0; background: var(--bg); }
+.cs--revista .cs-nav__brand { font-family: var(--cs-display); font-size: 20px; font-style: italic; }
+.cs--revista .cs-nav__links { font-family: var(--font-geist-sans), sans-serif; text-transform: uppercase; letter-spacing: 0.12em; font-size: 12px; }
+.cs--revista .cs-hero:not(.cs-hero--cover) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); border-bottom: 1px solid var(--ink); }
+.cs--revista .cs-hero--centered { grid-template-columns: 1fr; }
+.cs--revista .cs-hero__title { font-weight: 700; letter-spacing: -0.02em; line-height: 0.98; }
+.cs--revista .cs-hero__lead { font-style: italic; }
+.cs--revista .cs-hero__portrait { border-radius: 0; padding: 10px; background: var(--card); border: 1px solid var(--line); box-shadow: none; }
+.cs--revista .cs-hero__portrait img { filter: saturate(0.85) contrast(1.05); }
+.cs--revista .cs-eyebrow { font-family: var(--font-geist-sans), sans-serif; color: var(--accent); font-weight: 600; }
+.cs--revista .cs-eyebrow::before { display: none; }
+.cs--revista .cs-head { border-top: 2px solid var(--ink); padding-top: 14px; }
+.cs--revista .cs-title { font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+.cs--revista .cs-about { grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr); }
+.cs--revista .cs-about__photo { border-radius: 0; }
+.cs--revista .cs-about__text p { color: var(--ink); }
+.cs--revista .cs-about__text p:first-of-type::first-letter { float: left; font-family: var(--cs-display); font-weight: 700; font-size: 4.4em; line-height: 0.82; padding: 6px 10px 0 0; color: var(--accent); }
+.cs--revista .cs-quotes { columns: 2 340px; }
+.cs--revista .cs-quote { background: transparent; border: 0; border-left: 3px solid var(--accent); border-radius: 0; padding: 4px 0 4px 22px; }
+.cs--revista .cs-quote blockquote { font-style: italic; font-size: 21px; }
+.cs--revista .cs-btn { border-radius: 2px; font-family: var(--font-geist-sans), sans-serif; text-transform: uppercase; letter-spacing: 0.1em; font-size: 13px; box-shadow: none; }
+.cs--revista .cs-card { border-radius: 2px; }
+.cs--revista .cs-footer__big { font-style: italic; font-weight: 700; letter-spacing: -0.02em; }
+
+/* =================== PÔSTER =================== */
+.cs--poster .cs-hero__title, .cs--poster .cs-title, .cs--poster .cs-card__title, .cs--poster .cs-footer__big, .cs--poster .cs-closing__word {
+  text-transform: uppercase;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.cs--poster .cs-hero__title { font-size: clamp(64px, 12vw, 210px); line-height: 0.84; }
+.cs--poster .cs-nav { border: 3px solid var(--ink); border-radius: 0; background: var(--bg); backdrop-filter: none; }
+.cs--poster .cs-nav__avatar { border-radius: 0; }
+.cs--poster .cs-nav__links { color: var(--ink); font-weight: 700; text-transform: uppercase; font-size: 13px; }
+.cs--poster .cs-btn { border-radius: 0; border: 3px solid var(--ink); text-transform: uppercase; font-weight: 800; letter-spacing: 0.02em; box-shadow: none; }
+.cs--poster .cs-btn--ghost { background: transparent; backdrop-filter: none; }
+.cs--poster .cs-btn:hover { transform: translate(-3px, -3px); box-shadow: 3px 3px 0 var(--ink); }
+.cs--poster .cs-hero__portrait, .cs--poster .cs-about__photo, .cs--poster .cs-hero__banner { border-radius: 0; border: 4px solid var(--ink); box-shadow: none; }
+.cs--poster .cs-eyebrow { color: var(--ink); font-weight: 700; }
+.cs--poster .cs-marquee { background: var(--ink); color: var(--bg); border: 0; text-transform: uppercase; }
+.cs--poster .cs-marquee i { color: var(--bg); }
+/* The offers band flips the colors (text color becomes the background). */
+.cs--poster .cs-offers {
+  --ink: var(--store-bg);
+  --bg: var(--store-text);
+  --line: color-mix(in oklab, var(--store-bg) 30%, transparent);
+  --muted: color-mix(in oklab, var(--store-bg) 72%, var(--store-text));
+  width: 100%;
+  max-width: none;
+  padding-inline: max(var(--pad), calc((100% - var(--max)) / 2 + var(--pad)));
+  background: var(--bg);
+  color: var(--ink);
+}
+.cs--poster .cs-offers .cs-card {
+  --ink: var(--store-text);
+  --bg: var(--store-card);
+  --line: var(--store-text);
+  --muted: color-mix(in oklab, var(--store-text) 65%, var(--store-card));
+  color: var(--ink);
+  background: var(--store-card);
+  border: 3px solid var(--store-bg);
+  border-radius: 0;
+}
+.cs--poster .cs-offers .cs-btn--primary { background: var(--store-bg); color: var(--store-text); border-color: var(--store-text); }
+.cs--poster .cs-card__placeholder { background: var(--store-bg); }
+.cs--poster .cs-card__placeholder span { color: var(--store-text); }
+.cs--poster .cs-card__kind { border-radius: 0; background: var(--store-text); color: var(--store-bg); }
+.cs--poster .cs-quote, .cs--poster .cs-links__item, .cs--poster .cs-capture__box, .cs--poster .cs-video__frame { border: 3px solid var(--ink); border-radius: 0; }
+.cs--poster .cs-faq__list { border-top: 3px solid var(--ink); }
+.cs--poster .cs-faq__item { border-bottom: 3px solid var(--ink); }
+.cs--poster .cs-closing__word { color: var(--ink); }
+
+/* =================== SERENO =================== */
+.cs--sereno .cs-hero__title { font-weight: 500; letter-spacing: -0.02em; line-height: 1.02; font-size: clamp(46px, 6.6vw, 104px); }
+.cs--sereno .cs-title { font-weight: 500; letter-spacing: -0.015em; line-height: 1.05; }
+.cs--sereno .cs-eyebrow { font-family: var(--cs-display); font-style: italic; font-size: 17px; letter-spacing: 0; text-transform: none; color: var(--accent); }
+.cs--sereno .cs-eyebrow::before { display: none; }
+.cs--sereno .cs-hero__art {
+  right: -10vw;
+  top: -10%;
+  width: 55vw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--accent) 16%, transparent), transparent);
+}
+.cs--sereno .cs-hero__portrait, .cs--sereno .cs-about__photo { border-radius: 999px 999px 28px 28px; aspect-ratio: 3 / 4; box-shadow: none; }
+.cs--sereno .cs-section { padding-block: clamp(88px, 14vh, 170px); }
+.cs--sereno .cs-card { border: 0; border-radius: 32px; padding: 12px; box-shadow: 0 30px 60px -40px color-mix(in oklab, var(--ink) 40%, transparent); }
+.cs--sereno .cs-card__media { border-radius: 400px 400px 20px 20px; aspect-ratio: 1 / 1; }
+.cs--sereno .cs-card--row .cs-card__media, .cs--sereno .cs-card--index .cs-card__media { border-radius: 20px; }
+.cs--sereno .cs-card__body { padding: 18px 12px 12px; }
+.cs--sereno .cs-card__title { font-weight: 500; }
+.cs--sereno .cs-card__kind { top: auto; bottom: 14px; left: 50%; transform: translateX(-50%); }
+.cs--sereno .cs-btn--primary { box-shadow: none; }
+.cs--sereno .cs-quote { border: 0; border-radius: 32px; text-align: center; padding: 36px; }
+.cs--sereno .cs-quote figcaption { justify-content: center; }
+.cs--sereno .cs-quote blockquote { font-family: var(--cs-display); font-size: 21px; }
+.cs--sereno .cs-faq__item summary { font-weight: 500; }
+.cs--sereno .cs-footer__big { font-weight: 500; letter-spacing: -0.02em; }
+
+/* =================== CÓDIGO =================== */
+.cs--codigo { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 15.5px; }
+.cs--codigo .cs-backdrop {
+  display: block;
+  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 30%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 30%, transparent 80%);
+}
+.cs--codigo .cs-nav { border-radius: 10px; }
+.cs--codigo .cs-nav__avatar { border-radius: 6px; }
+.cs--codigo .cs-hero__title { font-weight: 700; letter-spacing: -0.06em; }
+.cs--codigo .cs-hero:not(.cs-hero--cover) .cs-hero__title::after { content: "_"; color: var(--accent); animation: cs-blink 1.1s steps(1) infinite; }
+@keyframes cs-blink { 50% { opacity: 0; } }
+.cs--codigo .cs-eyebrow::before { content: "//"; width: auto; height: auto; background: none; color: var(--accent); }
+.cs--codigo .cs-title { letter-spacing: -0.05em; }
+.cs--codigo .cs-btn { border-radius: 6px; font-family: var(--font-geist-mono), monospace; }
+.cs--codigo .cs-btn--primary { box-shadow: 0 0 24px -6px var(--accent); }
+.cs--codigo .cs-hero__portrait, .cs--codigo .cs-about__photo, .cs--codigo .cs-hero__banner { border-radius: 10px; border: 1px solid var(--line); }
+.cs--codigo .cs-card, .cs--codigo .cs-quote, .cs--codigo .cs-links__item, .cs--codigo .cs-capture__box, .cs--codigo .cs-video__frame { border-radius: 10px; }
+.cs--codigo .cs-card__title, .cs--codigo .cs-footer__big { letter-spacing: -0.04em; }
+.cs--codigo .cs-quote blockquote::before { content: "> "; color: var(--accent); }
+.cs--codigo .cs-faq__item summary { font-family: var(--font-geist-mono), monospace; }
+
+/* =================== ATELIER =================== */
+.cs--atelier .cs-hero__title { font-weight: 400; letter-spacing: -0.01em; line-height: 1.02; font-size: clamp(48px, 7vw, 116px); }
+.cs--atelier .cs-title { font-weight: 400; letter-spacing: -0.01em; line-height: 1.05; }
+.cs--atelier .cs-eyebrow { font-family: var(--font-geist-sans), sans-serif; letter-spacing: 0.32em; color: var(--accent); }
+.cs--atelier .cs-eyebrow::before { display: none; }
+.cs--atelier .cs-nav { border-radius: 0; border-inline: 0; border-top: 0; background: color-mix(in oklab, var(--bg) 85%, transparent); width: 100%; margin: 0; top: 0; padding: 14px var(--pad); }
+.cs--atelier .cs-nav__links { text-transform: uppercase; letter-spacing: 0.2em; font-size: 12px; }
+.cs--atelier .cs-hero__portrait { border-radius: 0; overflow: visible; box-shadow: none; }
+.cs--atelier .cs-hero__portrait::after { content: ""; position: absolute; inset: 16px -16px -16px 16px; border: 1px solid var(--accent); z-index: -1; }
+.cs--atelier .cs-about__photo, .cs--atelier .cs-hero__banner { border-radius: 0; }
+.cs--atelier .cs-head { text-align: center; margin-inline: auto; }
+.cs--atelier .cs-head::after { content: ""; display: block; width: 64px; height: 1px; margin: 28px auto 0; background: var(--accent); }
+.cs--atelier .cs-btn { border-radius: 0; text-transform: uppercase; letter-spacing: 0.2em; font-size: 12px; min-height: 52px; }
+.cs--atelier .cs-btn--primary { background: transparent; color: var(--accent); border-color: var(--accent); box-shadow: none; }
+.cs--atelier .cs-btn--primary:hover { background: var(--accent); color: var(--on-accent); transform: none; }
+.cs--atelier .cs-card { border-radius: 0; background: transparent; border: 0; border-top: 1px solid var(--line); }
+.cs--atelier .cs-card--row { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(24px, 4vw, 72px); padding-top: clamp(28px, 5vh, 56px); }
+.cs--atelier .cs-card__title { font-weight: 400; font-size: clamp(28px, 3.4vw, 48px); }
+.cs--atelier .cs-card__price { color: var(--accent); font-family: var(--cs-display); font-weight: 400; font-size: 26px; }
+.cs--atelier .cs-card__kind { background: transparent; border: 1px solid var(--accent); color: var(--accent); border-radius: 0; backdrop-filter: none; }
+.cs--atelier .cs-quotes { columns: 2 360px; column-gap: 56px; }
+.cs--atelier .cs-quote { background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 32px 0; }
+.cs--atelier .cs-quote blockquote { font-family: var(--cs-display); font-style: italic; font-size: 23px; }
+.cs--atelier .cs-faq__item summary { font-weight: 400; }
+.cs--atelier .cs-footer__big { font-weight: 400; font-style: italic; text-align: center; }
+.cs--atelier .cs-closing__word { font-weight: 400; font-style: italic; }
+
+/* =================== GRADIENTE =================== */
+.cs--gradiente .cs-backdrop {
+  display: block;
+  inset: -20%;
+  background:
+    radial-gradient(38% 46% at 18% 22%, color-mix(in oklab, var(--accent) 55%, transparent), transparent 70%),
+    radial-gradient(42% 50% at 82% 28%, color-mix(in oklab, var(--accent) 35%, #ff7ad9 40%), transparent 72%),
+    radial-gradient(50% 55% at 55% 95%, color-mix(in oklab, var(--accent) 30%, #4fd8ff 45%), transparent 72%);
+  filter: blur(30px) saturate(1.2);
+  opacity: 0.75;
+  animation: cs-drift 24s ease-in-out infinite alternate;
+}
+.cs--gradiente.cs--dark .cs-backdrop { opacity: 0.55; }
+@keyframes cs-drift {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  50% { transform: translate(4%, -3%) rotate(8deg) scale(1.06); }
+  100% { transform: translate(-3%, 4%) rotate(-6deg) scale(1.02); }
+}
+.cs--gradiente .cs-nav,
+.cs--gradiente .cs-card,
+.cs--gradiente .cs-quote,
+.cs--gradiente .cs-links__item,
+.cs--gradiente .cs-capture__box,
+.cs--gradiente .cs-faq__list,
+.cs--gradiente .cs-price {
+  background: color-mix(in oklab, var(--card) 62%, transparent);
+  backdrop-filter: blur(20px) saturate(1.4);
+  border: 1px solid color-mix(in oklab, var(--card) 80%, transparent);
+}
+.cs--gradiente .cs-card, .cs--gradiente .cs-quote, .cs--gradiente .cs-links__item, .cs--gradiente .cs-capture__box { border-radius: 30px; }
+.cs--gradiente .cs-faq__list { border-radius: 30px; padding: 6px 28px; }
+.cs--gradiente .cs-faq__item:last-child { border-bottom: 0; }
+.cs--gradiente .cs-hero__title { font-weight: 800; letter-spacing: -0.05em; }
+.cs--gradiente .cs-btn--primary { background: linear-gradient(120deg, var(--accent), color-mix(in oklab, var(--accent) 55%, #ff5fa2)); border: 0; }
+.cs--gradiente .cs-hero__portrait, .cs--gradiente .cs-about__photo, .cs--gradiente .cs-hero__banner { border-radius: 36px; border: 6px solid color-mix(in oklab, var(--card) 70%, transparent); }
+.cs--gradiente .cs-marquee { border: 0; background: color-mix(in oklab, var(--card) 45%, transparent); backdrop-filter: blur(16px); }
+.cs--gradiente .cs-card__media { margin: 10px 10px 0; border-radius: 22px; }
+.cs--gradiente .cs-card--row .cs-card__media { margin: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cs--gradiente .cs-backdrop, .cs--codigo .cs-hero__title::after { animation: none; }
+}
+.cs--still .cs-backdrop, .cs--still .cs-hero__title::after { animation: none; }

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Storefront } from "@/application/services/storefront";
 import type { StoreOffer } from "@/lib/store-page-offers";
+import { TEMPLATE_TRAITS } from "@/lib/store-theme";
 import { SECTION_META, videoEmbedUrl, type SectionOf, type StorePageSection } from "@/lib/store-page";
 import { CreatorSiteShell } from "./creator-site-shell";
 import { EmailCaptureForm } from "./email-capture-form";
@@ -151,47 +152,92 @@ function renderSection(s: StorePageSection, ctx: Ctx): ReactNode {
   }
 }
 
+const OBJECT_POSITION = { top: "50% 18%", center: "50% 50%", bottom: "50% 82%" } as const;
+
+/**
+ * The hero has three layouts and two image slots (the creator's photo and an optional cover):
+ * split = text beside the cover (or the photo); centered = avatar under a cover banner; cover = image fills the hero.
+ */
 function HeroSection({ s, ctx }: { s: SectionOf<"hero">; ctx: Ctx }) {
   const { store } = ctx;
   const about = store.page.sections.find((x) => x.type === "about" && !x.hidden) as SectionOf<"about"> | undefined;
   const headline = s.props.headline || store.displayName;
-  return (
-    <section className={`cs-hero${s.variant === "centered" ? " cs-hero--centered" : ""}`}>
-      {s.variant !== "centered" && <Hero3D template={store.theme.template} color={store.theme.primaryColor} withPhoto={!!store.photoUrl} />}
-      <div className="cs-hero__art" aria-hidden />
-      <div className="cs-hero__inner">
-        {s.variant === "centered" && store.photoUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={store.photoUrl} alt={store.displayName} className="cs-hero__avatar" />
+  const cover = s.props.coverUrl;
+  const objectPosition = OBJECT_POSITION[s.props.coverPosition ?? "center"];
+  const variant = s.variant === "cover" && !cover && !ctx.edit ? "centered" : s.variant;
+  const sideImage = cover ?? store.photoUrl;
+
+  const inner = (
+    <div className="cs-hero__inner">
+      {variant === "centered" && store.photoUrl && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={store.photoUrl} alt={store.displayName} className="cs-hero__avatar" />
+      )}
+      <span className="cs-eyebrow" data-rise>
+        @{store.org.slug}
+      </span>
+      <h1 className="cs-hero__title cs-split" {...field(ctx, s.id, "headline")}>
+        {headline}
+      </h1>
+      {store.bio && (
+        <p className="cs-hero__lead" data-rise>
+          {store.bio}
+        </p>
+      )}
+      <div className="cs-hero__actions" data-rise>
+        {store.offers.length > 0 && ctx.offersAnchor && (
+          <a href={ctx.offersAnchor} className="cs-btn cs-btn--primary cs-btn--lg">
+            Ver produtos <span className="cs-btn__arrow" aria-hidden>↓</span>
+          </a>
         )}
-        <span className="cs-eyebrow" data-rise>
-          @{store.org.slug}
-        </span>
-        <h1 className="cs-hero__title cs-split" {...field(ctx, s.id, "headline")}>
-          {headline}
-        </h1>
-        {store.bio && (
-          <p className="cs-hero__lead" data-rise>
-            {store.bio}
-          </p>
+        {about?.props.text && (
+          <a href={`#${ctx.anchors.get(about.id)}`} className="cs-btn cs-btn--ghost cs-btn--lg">
+            Conhecer {store.displayName.split(" ")[0]}
+          </a>
         )}
-        <div className="cs-hero__actions" data-rise>
-          {store.offers.length > 0 && ctx.offersAnchor && (
-            <a href={ctx.offersAnchor} className="cs-btn cs-btn--primary cs-btn--lg">
-              Ver produtos <span className="cs-btn__arrow" aria-hidden>↓</span>
-            </a>
-          )}
-          {about?.props.text && (
-            <a href={`#${ctx.anchors.get(about.id)}`} className="cs-btn cs-btn--ghost cs-btn--lg">
-              Conhecer {store.displayName.split(" ")[0]}
-            </a>
-          )}
-        </div>
       </div>
-      {s.variant !== "centered" && store.photoUrl && (
+      {variant === "cover" && !cover && <Hint ctx={ctx}>Escolha uma imagem de capa no painel: ela ocupa todo o topo.</Hint>}
+    </div>
+  );
+
+  if (variant === "cover") {
+    return (
+      <section className={`cs-hero cs-hero--cover${cover ? "" : " cs-hero--nocover"}`}>
+        {cover && (
+          <div className="cs-hero__cover" data-speed="-0.08">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={cover} alt="" style={{ objectPosition }} fetchPriority="high" />
+          </div>
+        )}
+        {inner}
+      </section>
+    );
+  }
+
+  if (variant === "centered") {
+    return (
+      <section className={`cs-hero cs-hero--centered${cover ? " cs-hero--banner" : ""}`}>
+        {cover && (
+          <div className="cs-hero__banner">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={cover} alt="" style={{ objectPosition }} fetchPriority="high" />
+          </div>
+        )}
+        <div className="cs-hero__art" aria-hidden />
+        {inner}
+      </section>
+    );
+  }
+
+  return (
+    <section className="cs-hero">
+      <Hero3D template={store.theme.template} color={store.theme.primaryColor} withPhoto={!!sideImage} />
+      <div className="cs-hero__art" aria-hidden />
+      {inner}
+      {sideImage && (
         <div className="cs-hero__portrait" data-speed="0.12">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={store.photoUrl} alt={store.displayName} />
+          <img src={sideImage} alt={cover ? "" : store.displayName} style={cover ? { objectPosition } : undefined} fetchPriority="high" />
         </div>
       )}
     </section>
@@ -217,20 +263,21 @@ function OffersSection({ s, ctx }: { s: SectionOf<"offers">; ctx: Ctx }) {
     ) : null;
   }
 
-  const template = store.theme.template;
-  const variant = s.variant === "auto" ? (template === "noite" ? "carousel" : template === "estudio" ? "stack" : "list") : s.variant;
-  const wrap =
-    variant === "grid"
-      ? { outer: "cs-grid", track: "cs-grid__track", card: "cs-card cs-reveal" }
-      : variant === "carousel"
-        ? { outer: "cs-hscroll", track: "cs-hscroll__track", card: "cs-card cs-card--glass" }
-        : variant === "stack"
-          ? { outer: "cs-stack", track: "cs-stack__list", card: "cs-card cs-stack__card" }
-          : { outer: "cs-editorial-list", track: "cs-editorial-list__track", card: "cs-card cs-card--row cs-reveal" };
+  const traits = TEMPLATE_TRAITS[store.theme.template];
+  const variant = s.variant === "auto" ? traits.offers : s.variant;
+  const WRAP: Record<typeof variant, { outer: string; track: string; card: string }> = {
+    grid: { outer: "cs-grid", track: "cs-grid__track", card: "cs-card cs-reveal" },
+    carousel: { outer: "cs-hscroll", track: "cs-hscroll__track", card: "cs-card cs-card--glass" },
+    stack: { outer: "cs-stack", track: "cs-stack__list", card: "cs-card cs-stack__card" },
+    list: { outer: "cs-editorial-list", track: "cs-editorial-list__track", card: "cs-card cs-card--row cs-reveal" },
+    index: { outer: "cs-index", track: "cs-index__list", card: "cs-card cs-card--index cs-reveal" },
+    rows: { outer: "cs-rows", track: "cs-rows__list", card: "cs-card cs-card--window cs-reveal" },
+  };
+  const wrap = WRAP[variant];
 
   return (
     <>
-      {isFirst && <Marquee words={offers.map((o) => o.title ?? "").filter(Boolean).slice(0, 8)} />}
+      {isFirst && traits.marquee && <Marquee words={offers.map((o) => o.title ?? "").filter(Boolean).slice(0, 8)} />}
       <section className="cs-section cs-offers" id={id}>
         <SectionTitle
           eyebrow={`${offers.length} ${offers.length === 1 ? "oferta" : "ofertas"}`}

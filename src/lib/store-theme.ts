@@ -1,5 +1,16 @@
 /** Site templates: each one sets the layout, motion, texture and 3D of the creator's site. */
-export const SITE_TEMPLATES = ["editorial", "noite", "estudio"] as const;
+export const SITE_TEMPLATES = [
+  "editorial",
+  "noite",
+  "estudio",
+  "minimal",
+  "revista",
+  "poster",
+  "sereno",
+  "codigo",
+  "atelier",
+  "gradiente",
+] as const;
 export type SiteTemplate = (typeof SITE_TEMPLATES)[number];
 
 export interface StoreTheme {
@@ -9,7 +20,7 @@ export interface StoreTheme {
   backgroundColor: string;
   cardColor: string;
   textColor: string;
-  fontFamily: "geist" | "bricolage" | "inter" | "poppins" | "playfair";
+  fontFamily: "geist" | "bricolage" | "inter" | "poppins" | "playfair" | "mono";
   borderRadius: "sm" | "md" | "lg" | "full";
   cardLayout: "horizontal" | "vertical";
   profileLayout: "centered" | "hero";
@@ -93,6 +104,153 @@ export const STORE_TEMPLATES: StoreTemplate[] = [
       coverImageUrl: null,
     },
   },
+  {
+    id: "minimal",
+    name: "Minimal",
+    description: "Branco, preto e linhas finas: grade suíça, nada sobrando. Bom para quem quer o produto em primeiro plano",
+    category: "Claro",
+    previewDesktop: "/store-templates/minimal.svg",
+    previewMobile: "/store-templates/minimal.svg",
+    theme: {
+      template: "minimal",
+      colorScheme: "light",
+      primaryColor: "#111111",
+      backgroundColor: "#ffffff",
+      cardColor: "#ffffff",
+      textColor: "#111111",
+      fontFamily: "inter",
+      borderRadius: "sm",
+      cardLayout: "vertical",
+      profileLayout: "hero",
+      coverImageUrl: null,
+    },
+  },
+  {
+    id: "revista",
+    name: "Revista",
+    description: "Cara de revista impressa: títulos com serifa, colunas, capitular no Sobre e produtos numerados como um índice",
+    category: "Claro",
+    previewDesktop: "/store-templates/revista.svg",
+    previewMobile: "/store-templates/revista.svg",
+    theme: {
+      template: "revista",
+      colorScheme: "light",
+      primaryColor: "#b3261e",
+      backgroundColor: "#f7f3ec",
+      cardColor: "#fffdf8",
+      textColor: "#1b1714",
+      fontFamily: "playfair",
+      borderRadius: "sm",
+      cardLayout: "vertical",
+      profileLayout: "hero",
+      coverImageUrl: null,
+    },
+  },
+  {
+    id: "poster",
+    name: "Pôster",
+    description: "Cartaz em blocos de cor: letras enormes em caixa alta, faixas que alternam de cor e cartões sem enfeite",
+    category: "Colorido",
+    previewDesktop: "/store-templates/poster.svg",
+    previewMobile: "/store-templates/poster.svg",
+    theme: {
+      template: "poster",
+      colorScheme: "light",
+      primaryColor: "#111111",
+      backgroundColor: "#ffd400",
+      cardColor: "#ffffff",
+      textColor: "#111111",
+      fontFamily: "bricolage",
+      borderRadius: "sm",
+      cardLayout: "vertical",
+      profileLayout: "hero",
+      coverImageUrl: null,
+    },
+  },
+  {
+    id: "sereno",
+    name: "Sereno",
+    description: "Suave e acolhedor: tons naturais, fotos em arco e movimento calmo. Feito para bem-estar, yoga e terapias",
+    category: "Claro",
+    previewDesktop: "/store-templates/sereno.svg",
+    previewMobile: "/store-templates/sereno.svg",
+    theme: {
+      template: "sereno",
+      colorScheme: "light",
+      primaryColor: "#5b7f5e",
+      backgroundColor: "#f3efe6",
+      cardColor: "#fbf8f2",
+      textColor: "#2c2a24",
+      fontFamily: "playfair",
+      borderRadius: "full",
+      cardLayout: "vertical",
+      profileLayout: "hero",
+      coverImageUrl: null,
+    },
+  },
+  {
+    id: "codigo",
+    name: "Código",
+    description: "Escuro com cara de terminal: fonte monoespaçada, grade de fundo e cartões como janelas. Para quem ensina tecnologia",
+    category: "Escuro",
+    previewDesktop: "/store-templates/codigo.svg",
+    previewMobile: "/store-templates/codigo.svg",
+    theme: {
+      template: "codigo",
+      colorScheme: "dark",
+      primaryColor: "#39ff88",
+      backgroundColor: "#0b0f0c",
+      cardColor: "#111813",
+      textColor: "#d8ffe6",
+      fontFamily: "mono",
+      borderRadius: "sm",
+      cardLayout: "vertical",
+      profileLayout: "hero",
+      coverImageUrl: null,
+    },
+  },
+  {
+    id: "atelier",
+    name: "Atelier",
+    description: "Premium e silencioso: grafite com dourado, serifa fina, muito respiro e tudo centralizado. Para mentorias de alto valor",
+    category: "Escuro",
+    previewDesktop: "/store-templates/atelier.svg",
+    previewMobile: "/store-templates/atelier.svg",
+    theme: {
+      template: "atelier",
+      colorScheme: "dark",
+      primaryColor: "#c8a35b",
+      backgroundColor: "#141312",
+      cardColor: "#1c1a18",
+      textColor: "#efe8dc",
+      fontFamily: "playfair",
+      borderRadius: "sm",
+      cardLayout: "vertical",
+      profileLayout: "hero",
+      coverImageUrl: null,
+    },
+  },
+  {
+    id: "gradiente",
+    name: "Gradiente",
+    description: "Vibrante: fundo em degradê vivo que se move devagar e cartões de vidro claros por cima",
+    category: "Colorido",
+    previewDesktop: "/store-templates/gradiente.svg",
+    previewMobile: "/store-templates/gradiente.svg",
+    theme: {
+      template: "gradiente",
+      colorScheme: "light",
+      primaryColor: "#6d28ff",
+      backgroundColor: "#f4f0ff",
+      cardColor: "#ffffff",
+      textColor: "#1a1033",
+      fontFamily: "poppins",
+      borderRadius: "full",
+      cardLayout: "vertical",
+      profileLayout: "hero",
+      coverImageUrl: null,
+    },
+  },
 ];
 
 export const DEFAULT_STORE_THEME: StoreTheme = { ...INBOXY_STORE_THEME };
@@ -113,7 +271,7 @@ export function parseStoreTheme(raw: unknown): StoreTheme {
     backgroundColor: typeof obj.backgroundColor === "string" ? obj.backgroundColor : DEFAULT_STORE_THEME.backgroundColor,
     cardColor: typeof obj.cardColor === "string" ? obj.cardColor : DEFAULT_STORE_THEME.cardColor,
     textColor: typeof obj.textColor === "string" ? obj.textColor : DEFAULT_STORE_THEME.textColor,
-    fontFamily: ["geist", "bricolage", "inter", "poppins", "playfair"].includes(obj.fontFamily as string)
+    fontFamily: ["geist", "bricolage", "inter", "poppins", "playfair", "mono"].includes(obj.fontFamily as string)
       ? (obj.fontFamily as StoreTheme["fontFamily"])
       : DEFAULT_STORE_THEME.fontFamily,
     borderRadius: ["sm", "md", "lg", "full"].includes(obj.borderRadius as string)
@@ -181,6 +339,47 @@ export const STORE_PALETTES: Record<SiteTemplate, StorePalette[]> = {
     { name: "Céu", colorScheme: "light", primaryColor: "#3a7bff", backgroundColor: "#eaf2ff", cardColor: "#ffffff", textColor: "#0d1530" },
     { name: "Chiclete", colorScheme: "light", primaryColor: "#ff4fb8", backgroundColor: "#fff0f8", cardColor: "#ffffff", textColor: "#2a0a1d" },
   ],
+  minimal: [
+    { name: "Preto", colorScheme: "light", primaryColor: "#111111", backgroundColor: "#ffffff", cardColor: "#ffffff", textColor: "#111111" },
+    { name: "Azul", colorScheme: "light", primaryColor: "#1f4bff", backgroundColor: "#ffffff", cardColor: "#ffffff", textColor: "#111111" },
+    { name: "Cinza", colorScheme: "light", primaryColor: "#e2361b", backgroundColor: "#f4f4f2", cardColor: "#ffffff", textColor: "#161616" },
+    { name: "Invertido", colorScheme: "dark", primaryColor: "#ffffff", backgroundColor: "#0d0d0d", cardColor: "#151515", textColor: "#f5f5f5" },
+  ],
+  revista: [
+    { name: "Jornal", colorScheme: "light", primaryColor: "#b3261e", backgroundColor: "#f7f3ec", cardColor: "#fffdf8", textColor: "#1b1714" },
+    { name: "Marinho", colorScheme: "light", primaryColor: "#1d3a6e", backgroundColor: "#f4f1ea", cardColor: "#fffdf8", textColor: "#16181d" },
+    { name: "Oliva", colorScheme: "light", primaryColor: "#5d6b2a", backgroundColor: "#f3f1e7", cardColor: "#fdfcf6", textColor: "#1d1d16" },
+  ],
+  poster: [
+    { name: "Amarelo", colorScheme: "light", primaryColor: "#111111", backgroundColor: "#ffd400", cardColor: "#ffffff", textColor: "#111111" },
+    { name: "Vermelho", colorScheme: "light", primaryColor: "#111111", backgroundColor: "#ff4a2e", cardColor: "#fff6ee", textColor: "#111111" },
+    { name: "Azul", colorScheme: "dark", primaryColor: "#ffd400", backgroundColor: "#1636ff", cardColor: "#0f27c4", textColor: "#ffffff" },
+    { name: "Verde", colorScheme: "light", primaryColor: "#111111", backgroundColor: "#7dff9b", cardColor: "#ffffff", textColor: "#111111" },
+  ],
+  sereno: [
+    { name: "Sálvia", colorScheme: "light", primaryColor: "#5b7f5e", backgroundColor: "#f3efe6", cardColor: "#fbf8f2", textColor: "#2c2a24" },
+    { name: "Argila", colorScheme: "light", primaryColor: "#a35d3f", backgroundColor: "#f5ece3", cardColor: "#fcf7f1", textColor: "#2f241d" },
+    { name: "Lavanda", colorScheme: "light", primaryColor: "#7a6aa8", backgroundColor: "#f2eff6", cardColor: "#fbfafd", textColor: "#28243a" },
+    { name: "Mar", colorScheme: "light", primaryColor: "#3f7a86", backgroundColor: "#eef3f2", cardColor: "#f9fbfb", textColor: "#1f2c2e" },
+  ],
+  codigo: [
+    { name: "Terminal", colorScheme: "dark", primaryColor: "#39ff88", backgroundColor: "#0b0f0c", cardColor: "#111813", textColor: "#d8ffe6" },
+    { name: "Âmbar", colorScheme: "dark", primaryColor: "#ffb224", backgroundColor: "#0f0d09", cardColor: "#18150f", textColor: "#ffeccc" },
+    { name: "Ciano", colorScheme: "dark", primaryColor: "#38e1ff", backgroundColor: "#080d12", cardColor: "#0f1720", textColor: "#dff6ff" },
+    { name: "Claro", colorScheme: "light", primaryColor: "#0a7a3c", backgroundColor: "#f6f8f6", cardColor: "#ffffff", textColor: "#0d1a12" },
+  ],
+  atelier: [
+    { name: "Dourado", colorScheme: "dark", primaryColor: "#c8a35b", backgroundColor: "#141312", cardColor: "#1c1a18", textColor: "#efe8dc" },
+    { name: "Champanhe", colorScheme: "dark", primaryColor: "#e6cfa7", backgroundColor: "#1a1714", cardColor: "#221e1a", textColor: "#f4ede2" },
+    { name: "Vinho", colorScheme: "dark", primaryColor: "#d9a7a0", backgroundColor: "#1d1113", cardColor: "#27171a", textColor: "#f6e9e7" },
+    { name: "Marfim", colorScheme: "light", primaryColor: "#8a6a2f", backgroundColor: "#f6f1e8", cardColor: "#fcf9f3", textColor: "#1e1a14" },
+  ],
+  gradiente: [
+    { name: "Ultravioleta", colorScheme: "light", primaryColor: "#6d28ff", backgroundColor: "#f4f0ff", cardColor: "#ffffff", textColor: "#1a1033" },
+    { name: "Pôr do sol", colorScheme: "light", primaryColor: "#e8364f", backgroundColor: "#fff1ec", cardColor: "#ffffff", textColor: "#2b0f14" },
+    { name: "Lagoa", colorScheme: "light", primaryColor: "#0b8f8a", backgroundColor: "#ecfbf8", cardColor: "#ffffff", textColor: "#0c2524" },
+    { name: "Néon", colorScheme: "dark", primaryColor: "#ff4fd8", backgroundColor: "#0e0a1f", cardColor: "#1a1433", textColor: "#f6eeff" },
+  ],
 };
 
 /** WCAG contrast ratio between two hex colors (1 to 21). */
@@ -199,3 +398,28 @@ export function contrastRatio(a: string, b: string): number {
   const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);
 }
+
+/** How a template lays out the parts the creator does not choose. */
+export interface TemplateTraits {
+  /** Layout of an offers section left on "Automático". */
+  offers: "list" | "grid" | "carousel" | "stack" | "index" | "rows";
+  /** Live 3D object in the hero (desktop only). */
+  hero3d: boolean;
+  /** Paper grain over the page. */
+  grain: boolean;
+  /** Product marquee before the first offers section. */
+  marquee: boolean;
+}
+
+export const TEMPLATE_TRAITS: Record<SiteTemplate, TemplateTraits> = {
+  editorial: { offers: "list", hero3d: true, grain: true, marquee: true },
+  noite: { offers: "carousel", hero3d: true, grain: true, marquee: true },
+  estudio: { offers: "stack", hero3d: true, grain: true, marquee: true },
+  minimal: { offers: "grid", hero3d: false, grain: false, marquee: false },
+  revista: { offers: "index", hero3d: false, grain: true, marquee: false },
+  poster: { offers: "grid", hero3d: false, grain: false, marquee: true },
+  sereno: { offers: "grid", hero3d: false, grain: true, marquee: false },
+  codigo: { offers: "rows", hero3d: false, grain: false, marquee: false },
+  atelier: { offers: "list", hero3d: false, grain: true, marquee: false },
+  gradiente: { offers: "carousel", hero3d: false, grain: false, marquee: true },
+};

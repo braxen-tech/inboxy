@@ -286,6 +286,10 @@ The owner will receive a magic link email to access the dashboard.
   "Alterada em outra aba" e pede para recarregar.
 - **Descartar rascunho:** o botão Descartar apaga `store_page_draft`; a próxima abertura volta à versão publicada.
 - **Captura de e-mail:** linhas em `store_subscribers` (única por empresa + e-mail); CSV em `/api/store/subscribers`.
+- **Templates e imagens:** template novo = id em `SITE_TEMPLATES`, preset em `STORE_TEMPLATES`, paletas, linha em
+  `TEMPLATE_TRAITS`, bloco `.cs--{id}` em `site.css` e miniatura em `public/store-templates/{id}.svg`
+  (`tests/unit/lib/store-templates.test.ts` cobra tudo isso e o contraste das paletas). A capa do topo fica em
+  `hero.props.coverUrl` (só https) com `coverPosition` (top, center, bottom).
 - **Analytics:** eventos PostHog `store_page_view`, `store_block_click` (por item da página) e `store_social_click`,
   lidos por `/api/store/analytics` (precisa de `POSTHOG_PERSONAL_API_KEY` e `POSTHOG_PROJECT_ID`).
 

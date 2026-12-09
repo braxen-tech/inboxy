@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Script from "next/script";
 import { useRef, type CSSProperties, type ReactNode } from "react";
-import { storeThemeToCssVars, type StoreTheme } from "@/lib/store-theme";
+import { storeThemeToCssVars, TEMPLATE_TRAITS, type StoreTheme } from "@/lib/store-theme";
 import { useCreatorMotion } from "./use-creator-motion";
 import "./site.css";
 
@@ -13,6 +13,7 @@ const DISPLAY_FONT: Record<StoreTheme["fontFamily"], string> = {
   inter: "var(--font-inter), system-ui, sans-serif",
   poppins: "var(--font-poppins), system-ui, sans-serif",
   playfair: "var(--font-playfair), Georgia, serif",
+  mono: "var(--font-geist-mono), ui-monospace, monospace",
 };
 
 export interface ShellNavLink {
@@ -60,8 +61,10 @@ export function CreatorSiteShell({
 
   return (
     <div ref={ref} className={`cs cs--${theme.template}${theme.colorScheme === "dark" ? " cs--dark" : ""}`} style={style}>
-      <div className="cs-grain" aria-hidden />
+      {TEMPLATE_TRAITS[theme.template].grain && <div className="cs-grain" aria-hidden />}
       {theme.template === "noite" && <div className="cs-aurora" aria-hidden />}
+      {/* Template backdrop (grid, moving gradient…); hidden unless the template styles it. */}
+      <div className="cs-backdrop" aria-hidden />
       {banner}
 
       <header className="cs-nav">

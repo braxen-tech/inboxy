@@ -130,7 +130,7 @@ export function CreatorsLanding() {
           title="Do cadastro à primeira venda no mesmo dia."
           steps={[
             { k: "01", title: "Crie sua conta", text: `Escolha o plano e comece com ${TRIAL_DAYS} dias grátis.`, meta: "2 min", color: "white" },
-            { k: "02", title: "Monte seu site", text: "Escolha um dos 3 templates, sua foto, suas cores e seus textos.", meta: "10 min", color: "yellow" },
+            { k: "02", title: "Monte seu site", text: "Escolha um dos 10 templates, sua foto, uma capa, suas cores e seus textos.", meta: "10 min", color: "yellow" },
             { k: "03", title: "Adicione seus produtos", text: "Cursos, e-books, assinaturas ou mentorias. Conecte sua conta para receber.", meta: "15 min", color: "blue" },
             { k: "04", title: "Compartilhe o link", text: "Na bio do Instagram, no WhatsApp ou nos seus anúncios. O resto é automático.", meta: "24/7", color: "ink" },
           ]}

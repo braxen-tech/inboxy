@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import type { SiteTemplate } from "@/lib/store-theme";
+import { TEMPLATE_TRAITS, type SiteTemplate } from "@/lib/store-theme";
 
 const HeroScene = dynamic(() => import("./hero-scene"), { ssr: false });
 
@@ -14,7 +14,9 @@ export function Hero3D({ template, color, withPhoto = false }: { template: SiteT
   const ref = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(false);
 
+  const enabled = TEMPLATE_TRAITS[template].hero3d;
   useEffect(() => {
+    if (!enabled) return;
     const ok =
       window.matchMedia("(min-width: 900px)").matches &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
@@ -23,8 +25,9 @@ export function Hero3D({ template, color, withPhoto = false }: { template: SiteT
     const io = new IntersectionObserver(([e]) => setActive(e.isIntersecting), { rootMargin: "200px" });
     io.observe(ref.current);
     return () => io.disconnect();
-  }, []);
+  }, [enabled]);
 
+  if (!enabled) return null;
   return (
     <div ref={ref} className="cs-hero__3d" aria-hidden>
       {active && <HeroScene template={template} color={color} withPhoto={withPhoto} />}

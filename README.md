@@ -174,8 +174,12 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
   lookup key `inboxy_creator_store_monthly`, `inboxy_creator_courses_annual` etc. Os planos Profissional, Negócio e
   Conecte sua IA continuam com a loja e os cursos.
 
-  **Site do criador** (`/s/{slug}`), em 3 templates: Editorial (claro), Noite (escuro) e
-  Estúdio (colorido). Usa Lenis + GSAP para o scroll e Three.js (`@react-three/fiber`) no hero, carregado só no desktop,
+  **Site do criador** (`/s/{slug}`), em 10 templates (`SITE_TEMPLATES` em `src/lib/store-theme.ts`): Editorial,
+  Noite, Estúdio, Minimal, Revista, Pôster, Sereno, Código, Atelier e Gradiente. Cada um muda a estrutura, não só as
+  cores (`TEMPLATE_TRAITS`: layout automático das ofertas, 3D, granulado, faixa de produtos; estilos `.cs--{id}` em
+  `site.css`). Imagens têm lugares fixos: a foto do criador e uma capa opcional no topo, com três layouts (imagem ao
+  lado, centralizado com a capa em faixa, capa ocupando o topo) e a escolha da parte visível do corte. Usa Lenis +
+  GSAP para o scroll e Three.js (`@react-three/fiber`) no hero de Editorial, Noite e Estúdio, carregado só no desktop,
   quando visível e sem `prefers-reduced-motion`. A home é uma lista de seções prontas (topo, ofertas, sobre,
   depoimentos, FAQ, vídeo, links, chamada final, captura de e-mail), montada no **editor da página** (`/editor/{slug}`):
   prévia ao vivo em iframe (`/s/{slug}/preview`, só para admins), clique na prévia para editar, arrastar para

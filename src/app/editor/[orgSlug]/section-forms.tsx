@@ -149,16 +149,45 @@ function HeroForm({ s, ctx }: { s: SectionOf<"hero">; ctx: FormCtx }) {
   const links = profile.socialLinks;
   return (
     <div className="space-y-4">
-      <Field label="Layout">
+      <Field
+        label="Layout"
+        hint={
+          s.variant === "cover"
+            ? "A imagem de capa ocupa todo o topo, com o texto por cima."
+            : s.variant === "centered"
+              ? "Sua foto redonda no centro. A capa, se tiver, vira uma faixa acima."
+              : "Texto à esquerda e a capa (ou sua foto) à direita."
+        }
+      >
         <Variants
           value={s.variant}
           options={[
-            { value: "split", label: "Foto ao lado" },
+            { value: "split", label: "Imagem ao lado" },
             { value: "centered", label: "Centralizado" },
+            { value: "cover", label: "Capa" },
           ]}
           onChange={(v) => ctx.dispatch({ type: "updateSection", id: s.id, patch: { variant: v } })}
         />
       </Field>
+      <Field
+        label="Imagem de capa (opcional)"
+        hint="Horizontal, de pelo menos 1600 × 900 px. Fotos suas trabalhando, do seu espaço ou do seu produto funcionam bem. Evite imagens com texto."
+      >
+        <ImageUpload orgSlug={ctx.orgSlug} label="Capa" value={s.props.coverUrl ?? ""} onChange={(url) => set({ coverUrl: url || null })} />
+      </Field>
+      {s.props.coverUrl && (
+        <Field label="Parte da capa que aparece" hint="Use quando o corte esconder um rosto ou o produto.">
+          <Variants
+            value={s.props.coverPosition}
+            options={[
+              { value: "top", label: "Em cima" },
+              { value: "center", label: "Meio" },
+              { value: "bottom", label: "Embaixo" },
+            ]}
+            onChange={(v) => set({ coverPosition: v })}
+          />
+        </Field>
+      )}
       <Field label="Frase principal" count={`${s.props.headline.length}/80`} hint="Aparece em letras grandes no topo. Sem ela, mostramos o seu nome. Também dá para editar clicando na prévia.">
         <TextInput value={s.props.headline} max={80} placeholder="Ex.: Inglês para viajar sem medo" onChange={(v) => set({ headline: v })} />
       </Field>
@@ -168,7 +197,7 @@ function HeroForm({ s, ctx }: { s: SectionOf<"hero">; ctx: FormCtx }) {
       <Field label="Bio" count={`${profile.bio.length}/300`} hint="Uma ou duas frases sobre o que você ensina e para quem.">
         <Textarea rows={3} maxLength={300} value={profile.bio} onChange={(e) => setProfile({ bio: e.target.value })} />
       </Field>
-      <Field label="Sua foto">
+      <Field label="Sua foto" hint="Quadrada, com o rosto no centro. Aparece no menu, no Sobre e nos layouts sem capa.">
         <ImageUpload orgSlug={ctx.orgSlug} label="Foto" value={profile.photoUrl ?? ""} onChange={(url) => setProfile({ photoUrl: url || null })} />
       </Field>
       <div className="space-y-2">

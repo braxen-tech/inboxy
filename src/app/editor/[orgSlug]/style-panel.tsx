@@ -12,6 +12,7 @@ const FONTS: { value: StoreTheme["fontFamily"]; label: string; css: string }[] =
   { value: "inter", label: "Inter", css: "Inter, system-ui" },
   { value: "poppins", label: "Poppins", css: "Poppins, system-ui" },
   { value: "playfair", label: "Playfair", css: "'Playfair Display', Georgia, serif" },
+  { value: "mono", label: "Mono", css: "var(--font-geist-mono), ui-monospace, monospace" },
 ];
 
 const RADIUS: { value: StoreTheme["borderRadius"]; label: string }[] = [
@@ -54,7 +55,7 @@ export function StylePanel({ theme, dispatch }: { theme: StoreTheme; dispatch: (
     <div className="space-y-6">
       <div className="space-y-2">
         <Label>Template</Label>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {STORE_TEMPLATES.map((t) => {
             const active = t.id === theme.template;
             return (
@@ -67,7 +68,10 @@ export function StylePanel({ theme, dispatch }: { theme: StoreTheme; dispatch: (
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={t.previewDesktop} alt="" className="aspect-[4/3] w-full bg-muted object-cover" />
-                <span className="block px-1.5 py-1 text-xs font-medium">{t.name}</span>
+                <span className="flex items-center justify-between gap-1 px-1.5 py-1 text-xs font-medium">
+                  {t.name}
+                  <span className="font-normal text-muted-foreground">{t.category}</span>
+                </span>
               </button>
             );
           })}

@@ -21,7 +21,6 @@ import {
   MessagesSquare,
   Moon,
   Package,
-  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Plug,
@@ -94,6 +93,8 @@ type NavItem = {
   label: string;
   icon: Icon;
   subItems?: Array<{ href: string; label: string; icon: Icon }>;
+  /** Label of the parent's own page in its sub-list (defaults to the parent label). */
+  overviewLabel?: string;
   badge?: number;
 };
 
@@ -115,6 +116,8 @@ function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOp
         atendimento && { href: "inbox", label: t("inbox"), icon: MessagesSquare, badge: nav.unassignedCount },
         atendimento && { href: "leads", label: t("leads"), icon: Contact },
         atendimento && isAdmin && { href: "agent", label: t("aiAgent"), icon: Bot },
+        // Products the AI agent sells in the chat (Stripe catalog): only useful with the agent.
+        atendimento && criador && isAdmin && { href: "catalog", label: t("catalog"), icon: Tag },
       ],
     },
     {
@@ -126,6 +129,7 @@ function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOp
               {
                 href: "store",
                 label: t("myStore"),
+                overviewLabel: t("overview"),
                 icon: Store,
                 subItems: [
                   { href: "/editor/{org}", label: t("editPage"), icon: LayoutGrid },
@@ -133,10 +137,16 @@ function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOp
                   { href: "store/discounts", label: t("discounts"), icon: Tag },
                 ],
               },
-              { href: "catalog", label: t("catalog"), icon: Tag },
-              { href: "products", label: t("digitalProducts"), icon: Package },
-              { href: "courses", label: t("courses"), icon: GraduationCap },
-              { href: "mentoring", label: t("mentoring"), icon: Calendar },
+              {
+                href: "products",
+                label: t("products"),
+                overviewLabel: t("digitalProducts"),
+                icon: Package,
+                subItems: [
+                  { href: "courses", label: t("courses"), icon: GraduationCap },
+                  { href: "mentoring", label: t("mentoring"), icon: Calendar },
+                ],
+              },
               { href: "customers", label: t("customers"), icon: Users },
               { href: "broadcasts", label: t("broadcasts"), icon: Mail },
             ]
@@ -328,11 +338,16 @@ function NavList({
               )}
               <Collapse in={groupOpen} timeout="auto" unmountOnExit>
                 <List disablePadding>
-                  {group.items.map(({ href, label, icon: ItemIcon, subItems, badge }) => {
+                  {group.items.map(({ href, label, overviewLabel, icon: ItemIcon, subItems, badge }) => {
                     const path = `/${orgSlug}/${href}`;
-                    const active = isPathActive(pathname, path);
-                    const hasSub = !mini && !!subItems?.length;
-                    const subOpen = hasSub && expandedItems.has(href);
+                    const toPath = (h: string) => (h.startsWith("/") ? h.replace("{org}", orgSlug) : `/${orgSlug}/${h}`);
+                    const subList = subItems ? [{ href, label: overviewLabel ?? label, icon: ItemIcon }, ...subItems] : [];
+                    // A parent counts as active when the page is its own or one of its children's.
+                    const active = isPathActive(pathname, path) || subList.some((s) => isPathActive(pathname, toPath(s.href)));
+                    const hasSub = !mini && subList.length > 0;
+                    // Open by default on its own pages (the stored "!href" closes it there); elsewhere only when opened.
+                    const toggleKey = active ? `!${href}` : href;
+                    const subOpen = hasSub && (active ? !expandedItems.has(toggleKey) : expandedItems.has(href));
                     const icon = badge ? (
                       <Badge badgeContent={badge} color="primary" max={99} invisible={!mini}>
                         <ItemIcon size={20} aria-hidden />
@@ -347,7 +362,7 @@ function NavList({
                           <MiniTooltip mini={mini} title={label}>
                             {hasSub ? (
                               <ListItemButton
-                                onClick={() => toggleItem(href)}
+                                onClick={() => toggleItem(toggleKey)}
                                 selected={active && !subOpen}
                                 aria-expanded={subOpen}
                                 sx={itemButtonSx(mini)}
@@ -376,9 +391,9 @@ function NavList({
                         {hasSub && (
                           <Collapse in={subOpen} timeout="auto" unmountOnExit>
                             <List component="div" disablePadding>
-                              {[{ href, label, icon: ItemIcon }, ...subItems!].map(
+                              {subList.map(
                                 ({ href: subHref, label: subLabel, icon: SubIcon }) => {
-                                  const subPath = subHref.startsWith("/") ? subHref.replace("{org}", orgSlug) : `/${orgSlug}/${subHref}`;
+                                  const subPath = toPath(subHref);
                                   return (
                                     <ListItemButton
                                       key={subHref}

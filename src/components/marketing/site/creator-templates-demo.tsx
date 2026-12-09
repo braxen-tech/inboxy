@@ -5,7 +5,7 @@ import { Hero3D } from "@/components/store/site/hero-3d";
 import { STORE_TEMPLATES } from "@/lib/store-theme";
 
 /**
- * /creators: the three site templates, switchable live. The 3D piece behind the frame is the same one the
+ * /creators: the site templates, switchable live. The 3D piece behind the frame is the same one the
  * creator's site uses (desktop only, never with reduced motion).
  */
 export function CreatorTemplatesDemo() {
@@ -16,7 +16,7 @@ export function CreatorTemplatesDemo() {
     <section className="tpl" id="templates" aria-label="Templates do site">
       <div className="steps__head">
         <h2>Um site que parece<br />de agência.</h2>
-        <span className="label">3 templates</span>
+        <span className="label">{STORE_TEMPLATES.length} templates</span>
       </div>
       <p className="tpl__lead">
         Escolha um template, coloque sua foto e seus produtos. Efeitos de scroll, 3D e páginas de venda prontas,

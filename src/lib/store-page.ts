@@ -17,6 +17,18 @@ const url = z
   .optional()
   .default("");
 const optionalUrl = z.string().trim().max(500).nullable().optional().default(null);
+/** Uploaded image (https only), or null. */
+const imageUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((v) => /^https:\/\//i.test(v), "Imagem inválida.")
+  .nullable()
+  .optional()
+  .default(null);
+
+/** Which part of a cropped image stays visible. */
+export const IMAGE_POSITIONS = ["top", "center", "bottom"] as const;
 
 export const SOCIAL_PLATFORMS = ["instagram", "tiktok", "youtube", "twitter", "linkedin", "facebook", "website", "whatsapp", "email"] as const;
 
@@ -45,8 +57,16 @@ export const sectionSchema = z.discriminatedUnion("type", [
   z.object({
     ...base,
     type: z.literal("hero"),
-    variant: z.enum(["split", "centered"]).optional().default("split"),
-    props: z.object({ headline: text(80) }).optional().default({ headline: "" }),
+    /** split: photo beside the text; centered: avatar (and cover as a banner); cover: image fills the hero. */
+    variant: z.enum(["split", "centered", "cover"]).optional().default("split"),
+    props: z
+      .object({
+        headline: text(80),
+        coverUrl: imageUrl,
+        coverPosition: z.enum(IMAGE_POSITIONS).optional().default("center"),
+      })
+      .optional()
+      .default({ headline: "", coverUrl: null, coverPosition: "center" }),
   }),
   z.object({
     ...base,
@@ -196,7 +216,7 @@ export function newId(): string {
 /** A new section with friendly defaults, ready to edit. */
 export function newSection(type: SectionType): StorePageSection {
   const defaults: Record<SectionType, unknown> = {
-    hero: { headline: "" },
+    hero: { headline: "", coverUrl: null, coverPosition: "center" },
     offers: { title: "Escolha o seu próximo passo.", items: [] },
     about: { title: "", text: "", photoUrl: null },
     testimonials: { title: "O que dizem.", items: [] },
