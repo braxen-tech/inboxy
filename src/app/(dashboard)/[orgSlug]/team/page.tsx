@@ -22,5 +22,13 @@ export default async function TeamPage({ params }: Props) {
     listPendingInvites(db, auth.org.id),
   ]);
 
-  return <TeamManager orgSlug={orgSlug} currentUserId={auth.user.id} members={members} invites={invites} />;
+  return (
+    <TeamManager
+      orgSlug={orgSlug}
+      currentUserId={auth.user.id}
+      members={members}
+      invites={invites}
+      hasInbox={auth.org.modules.includes("atendimento")}
+    />
+  );
 }

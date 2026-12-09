@@ -69,13 +69,21 @@ export function isPlatformAdminEmail(
   return parseEmailList(allowList).has(email.trim().toLowerCase());
 }
 
-/** Dashboard sections owned by a module. Sections not listed (integrations, team, billing, settings) are shared. */
-export const SECTION_MODULE: Record<string, OrgModule> = {
+/**
+ * Dashboard sections and the modules they need (all of them). Sections not listed (integrations, team, billing,
+ * settings) are shared and adapt to the company's modules.
+ */
+export const SECTION_MODULE: Record<string, OrgModule | readonly OrgModule[]> = {
+  home: "atendimento",
+  "getting-started": "atendimento",
   inbox: "atendimento",
+  leads: "atendimento",
+  payments: "atendimento",
   kb: "atendimento",
   agent: "atendimento",
   store: "criador",
-  catalog: "criador",
+  // Products the AI agent sells in the chat, paid through the creator's Stripe account: needs both.
+  catalog: ["atendimento", "criador"],
   products: "criador",
   courses: "criador",
   mentoring: "criador",
@@ -122,7 +130,8 @@ export function decideDashboardAccess(p: {
   }
 
   const owner = section ? SECTION_MODULE[section] : undefined;
-  if (owner && !hasModule(modules, owner)) {
+  const needed: readonly OrgModule[] = owner === undefined ? [] : typeof owner === "string" ? [owner] : owner;
+  if (needed.some((m) => !hasModule(modules, m))) {
     return { kind: "redirect", to: home };
   }
 

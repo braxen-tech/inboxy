@@ -1,6 +1,8 @@
 /**
  * Trial e-mails (pure: subject + HTML). Sent by src/application/services/trial-emails.ts.
  * Day 0 welcome, day 3 "connect a channel" (only if none), day 7 summary, and Stripe's trial_will_end.
+ * Creator stores get their own welcome, day 3 ("publish your store", only if it is not live) and trial end;
+ * no day 7 summary (it counts AI replies).
  */
 
 export type TrialEmailKind = "welcome" | "day3_no_channel" | "day7_summary" | "trial_ending";
@@ -14,6 +16,54 @@ export interface TrialEmailInput {
   trialEndsAt: Date | null;
   aiReplies?: number;
   conversations?: number;
+  /** Who the company is: customer service (default) or a creator store. */
+  audience?: "business" | "creator";
+}
+
+/** E-mails for creator stores: about the page, the products and getting paid, never the AI or WhatsApp. */
+function creatorTrialEmail(input: TrialEmailInput, company: string, plan: string, ends: string | null) {
+  const store = `${input.orgUrl}/store`;
+  switch (input.kind) {
+    case "welcome":
+      return {
+        subject: "Bem-vindo ao Inboxy: sua loja no ar em 3 passos",
+        html: layout(
+          `Tudo pronto, ${company}!`,
+          [
+            `Seu teste grátis do plano <b>${plan}</b> começou${ends ? ` e vai até <b>${ends}</b>` : ""}. A cobrança só acontece depois disso, e você pode cancelar quando quiser.`,
+            "Para começar a vender:",
+            "1. <b>Monte a sua página</b>: escolha um template, coloque sua foto e seus textos.<br>2. <b>Cadastre o primeiro produto</b>: um curso, um material digital ou uma mentoria.<br>3. <b>Conecte a Stripe</b> para receber os pagamentos e publique a loja.",
+          ],
+          { label: "Montar minha loja", href: store },
+        ),
+      };
+    case "day3_no_channel":
+      return {
+        subject: "Falta pouco: coloque sua loja no ar",
+        html: layout(
+          "Sua loja ainda não está no ar",
+          [
+            `${company}, a sua página ainda não foi publicada. Escolha um template, adicione um produto e clique em Publicar: leva poucos minutos.`,
+            ends ? `Seu teste grátis vai até <b>${ends}</b>.` : "",
+          ].filter(Boolean),
+          { label: "Abrir minha loja", href: store },
+        ),
+      };
+    case "day7_summary":
+      return null;
+    case "trial_ending":
+      return {
+        subject: ends ? `Seu teste grátis termina em ${ends}` : "Seu teste grátis está terminando",
+        html: layout(
+          "Seu teste grátis está terminando",
+          [
+            `${company}, o teste do plano <b>${plan}</b> termina${ends ? ` em <b>${ends}</b>` : " em breve"}. A partir daí a assinatura é cobrada no cartão cadastrado e a sua loja continua no ar sem interrupção.`,
+            "Quer trocar de plano, atualizar o cartão ou cancelar? É só abrir Gerenciar assinatura.",
+          ],
+          { label: "Gerenciar assinatura", href: `${input.orgUrl}/billing` },
+        ),
+      };
+  }
 }
 
 function escapeHtml(value: string): string {
@@ -32,11 +82,13 @@ function layout(title: string, paragraphs: string[], cta: { label: string; href:
 <p style="color:#6b7280;font-size:13px;margin-top:32px">Inboxy · Responda este e-mail se precisar de ajuda.</p></div>`;
 }
 
-export function trialEmail(input: TrialEmailInput): { subject: string; html: string } {
+/** Subject and HTML, or null when this e-mail is not sent to this kind of company. */
+export function trialEmail(input: TrialEmailInput): { subject: string; html: string } | null {
   const company = escapeHtml(input.companyName);
   const plan = escapeHtml(input.planName);
   const ends = input.trialEndsAt ? formatDatePtBr(input.trialEndsAt) : null;
   const start = `${input.orgUrl}/getting-started`;
+  if (input.audience === "creator") return creatorTrialEmail(input, company, plan, ends);
 
   switch (input.kind) {
     case "welcome":

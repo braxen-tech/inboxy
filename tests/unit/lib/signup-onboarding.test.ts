@@ -37,11 +37,22 @@ describe("signup and onboarding", () => {
       planName: "Profissional",
       orgUrl: "https://app.test/ana",
       trialEndsAt: new Date("2026-12-18T12:00:00Z"),
-    });
+    })!;
     expect(subject).toContain("Bem-vindo");
     expect(html).toContain("&lt;b&gt;Ana&lt;/b&gt;");
     expect(html).toContain("https://app.test/ana/getting-started");
     expect(html).toContain("18/12/2026");
+  });
+
+  it("creator stores get store e-mails, never AI or WhatsApp ones", () => {
+    const base = { companyName: "Ana", planName: "Loja", orgUrl: "https://app.test/ana", trialEndsAt: null, audience: "creator" as const };
+    for (const kind of ["welcome", "day3_no_channel", "trial_ending"] as const) {
+      const email = trialEmail({ ...base, kind })!;
+      expect(email.html, kind).not.toMatch(/WhatsApp|Telegram|\bIA\b|\bInbox\b|getting-started/);
+      expect(email.subject + email.html, kind).toMatch(/loja/i);
+    }
+    expect(trialEmail({ ...base, kind: "welcome" })!.html).toContain("https://app.test/ana/store");
+    expect(trialEmail({ ...base, kind: "day7_summary" })).toBeNull();
   });
 
   it("old Portuguese URLs redirect permanently to the English routes", () => {

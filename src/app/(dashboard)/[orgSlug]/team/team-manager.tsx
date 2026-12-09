@@ -33,23 +33,27 @@ const ROLE_HELP = {
   admin: "Configura a IA, canais, base de conhecimento e equipe; vê todas as conversas.",
   agent: "Acessa só o Inbox: vê as conversas atribuídas a ele e a fila sem dono.",
 } as const;
+/** Creator-only companies have no Inbox, so everyone invited is an admin of the store. */
+const CREATOR_ADMIN_HELP = "Acesso completo à loja, aos produtos, aos cursos e aos clientes.";
 
 export function TeamManager({
   orgSlug,
   currentUserId,
   members,
   invites,
+  hasInbox,
 }: {
   orgSlug: string;
   currentUserId: string;
   members: TeamMember[];
   invites: PendingInvite[];
+  hasInbox: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [role, setRole] = useState<"admin" | "agent">("agent");
+  const [role, setRole] = useState<"admin" | "agent">(hasInbox ? "agent" : "admin");
   const [error, setError] = useState<string | null>(null);
   const [lastLink, setLastLink] = useState<{ email: string; link: string } | null>(null);
 
@@ -70,7 +74,9 @@ export function TeamManager({
       <Box>
         <Typography variant="h5">Equipe</Typography>
         <Typography color="text.secondary">
-          Convide atendentes humanos. Eles recebem as conversas que a IA transferir.
+          {hasInbox
+            ? "Convide atendentes humanos. Eles recebem as conversas que a IA transferir."
+            : "Convide quem ajuda você a cuidar da loja."}
         </Typography>
       </Box>
 
@@ -100,17 +106,21 @@ export function TeamManager({
         >
           <TextField label="E-mail" type="email" required size="small" value={email} onChange={(e) => setEmail(e.target.value)} />
           <TextField label="Nome (opcional)" size="small" value={name} onChange={(e) => setName(e.target.value)} />
-          <TextField
-            select
-            label="Papel"
-            size="small"
-            value={role}
-            onChange={(e) => setRole(e.target.value as "admin" | "agent")}
-            helperText={ROLE_HELP[role]}
-          >
-            <MenuItem value="agent">{ROLE_LABEL.agent}</MenuItem>
-            <MenuItem value="admin">{ROLE_LABEL.admin}</MenuItem>
-          </TextField>
+          {hasInbox ? (
+            <TextField
+              select
+              label="Papel"
+              size="small"
+              value={role}
+              onChange={(e) => setRole(e.target.value as "admin" | "agent")}
+              helperText={ROLE_HELP[role]}
+            >
+              <MenuItem value="agent">{ROLE_LABEL.agent}</MenuItem>
+              <MenuItem value="admin">{ROLE_LABEL.admin}</MenuItem>
+            </TextField>
+          ) : (
+            <TextField label="Papel" size="small" value={ROLE_LABEL.admin} helperText={CREATOR_ADMIN_HELP} slotProps={{ input: { readOnly: true } }} />
+          )}
           <Button type="submit" variant="contained" color="secondary" disabled={pending} startIcon={<UserPlus size={16} />}>
             {pending ? "Enviando…" : "Convidar"}
           </Button>
@@ -153,7 +163,7 @@ export function TeamManager({
                     </Typography>
                   </TableCell>
                   <TableCell sx={{ minWidth: 170 }}>
-                    {locked ? (
+                    {locked || !hasInbox ? (
                       <Chip size="small" label={m.isOwner ? "Dono · Administrador" : ROLE_LABEL[m.role]} />
                     ) : (
                       <TextField

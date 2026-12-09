@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getPlan } from "@/lib/plans";
+import { planAudienceFor } from "@/lib/authz";
 import { sendEmail } from "@/lib/send-email";
 import { trialEmail, type TrialEmailKind } from "@/lib/trial-email-content";
 import { logger } from "@/lib/logger";
@@ -18,12 +19,16 @@ interface TrialOrg {
   subscription_status: string | null;
   trial_ends_at: string | null;
   trial_started_at: string | null;
+  modules: unknown;
+  store_enabled: boolean | null;
 }
 
 async function loadOrg(db: SupabaseClient, orgId: string): Promise<TrialOrg | null> {
   const { data, error } = await db
     .from("organizations")
-    .select("id, name, slug, owner_user_id, subscription_plan, subscription_status, trial_ends_at, trial_started_at")
+    .select(
+      "id, name, slug, owner_user_id, subscription_plan, subscription_status, trial_ends_at, trial_started_at, modules, store_enabled",
+    )
     .eq("id", orgId)
     .maybeSingle();
   if (error) throw new Error(`Could not load organization ${orgId}: ${error.message}`);
@@ -41,17 +46,19 @@ async function ownerEmail(db: SupabaseClient, ownerUserId: string | null): Promi
 }
 
 async function send(db: SupabaseClient, org: TrialOrg, kind: TrialEmailKind, extra: { aiReplies?: number; conversations?: number } = {}) {
-  const to = await ownerEmail(db, org.owner_user_id);
-  if (!to) return;
-  const { subject, html } = trialEmail({
+  const email = trialEmail({
     kind,
     companyName: org.name ?? org.slug,
     planName: getPlan(org.subscription_plan).name,
     orgUrl: `${appBaseUrl()}/${org.slug}`,
     trialEndsAt: org.trial_ends_at ? new Date(org.trial_ends_at) : null,
+    audience: planAudienceFor(org.modules),
     ...extra,
   });
-  await sendEmail({ to, subject, html });
+  if (!email) return;
+  const to = await ownerEmail(db, org.owner_user_id);
+  if (!to) return;
+  await sendEmail({ to, subject: email.subject, html: email.html });
   captureServerEvent("trial_email_sent", { orgId: org.id, kind });
 }
 
@@ -70,6 +77,14 @@ export async function sendScheduledTrialEmail(
 ): Promise<"sent" | "skipped"> {
   const org = await loadOrg(db, orgId);
   if (!org || org.subscription_status !== "trialing") return "skipped";
+
+  // Creator stores: no AI summary; the day-3 nudge only while the store is switched off.
+  if (planAudienceFor(org.modules) === "creator") {
+    if (kind === "day7_summary") return "skipped";
+    if (kind === "day3_no_channel" && org.store_enabled) return "skipped";
+    await send(db, org, kind);
+    return "sent";
+  }
 
   if (kind === "day3_no_channel") {
     const { count, error } = await db

@@ -80,4 +80,34 @@ describe("activeModules", () => {
     const { activeModules } = await import("@/lib/authz");
     expect(activeModules(["atendimento", "criador"], true)).toEqual(["atendimento", "criador"]);
   });
+
+  const influencer = ["criador"] as const;
+  const empresa = ["atendimento"] as const;
+  const completo = ["atendimento", "criador"] as const;
+
+  it("creator-only admins never reach customer-service pages", () => {
+    for (const section of ["home", "getting-started", "inbox", "leads", "payments", "kb", "agent", "catalog"]) {
+      expect(decideDashboardAccess({ orgSlug: "ju", section, role: "admin", modules: influencer }), section).toEqual({
+        kind: "redirect",
+        to: "/ju/store",
+      });
+    }
+    expect(decideDashboardAccess({ orgSlug: "ju", section: undefined, role: "admin", modules: influencer })).toEqual({ kind: "allow" });
+    expect(homePathFor("ju", "admin", influencer)).toBe("/ju/store");
+  });
+
+  it("customer-service-only admins never reach creator pages", () => {
+    for (const section of ["store", "products", "courses", "mentoring", "customers", "broadcasts", "finances", "catalog"]) {
+      expect(decideDashboardAccess({ orgSlug: "acme", section, role: "admin", modules: empresa }), section).toEqual({
+        kind: "redirect",
+        to: "/acme/inbox",
+      });
+    }
+  });
+
+  it("companies with both modules reach everything, including the AI catalog", () => {
+    for (const section of ["home", "inbox", "leads", "store", "courses", "catalog"]) {
+      expect(decideDashboardAccess({ orgSlug: "x", section, role: "admin", modules: completo }), section).toEqual({ kind: "allow" });
+    }
+  });
 });
