@@ -2,7 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getStripe } from "./client";
 import { logger } from "@/lib/logger";
 
-export type ConnectedAccountStatus = "pending" | "onboarding" | "active" | "restricted" | "disabled";
+import { connectedAccountStatus, type ConnectedAccountStatus } from "@/lib/connect-status";
+export type { ConnectedAccountStatus };
 
 export interface CreateConnectedAccountResult {
   accountId: string;
@@ -68,26 +69,15 @@ export async function syncAccountStatus(
   const stripe = getStripe();
   const account = await stripe.v2.core.accounts.retrieve(stripeAccountId);
 
-  const merchant = account.configuration?.merchant;
-  const cardStatus = merchant?.capabilities?.card_payments?.status;
-  // In v2, applied_configurations includes "merchant" when onboarding is complete.
-  // Sandbox capabilities never reach "active" automatically, so we use this instead.
-  const merchantApplied = account.applied_configurations?.includes("merchant") ?? false;
-  const chargesEnabled = merchantApplied || cardStatus === "active";
+  const { status, chargesEnabled } = connectedAccountStatus(account);
 
   logger.info("Stripe v2 account status", {
     orgId,
     accountId: stripeAccountId,
     applied_configurations: account.applied_configurations,
-    merchant_applied: merchantApplied,
-    card_payments_status: cardStatus,
+    card_payments_status: account.configuration?.merchant?.capabilities?.card_payments?.status,
+    status,
   });
-
-  const status: ConnectedAccountStatus = chargesEnabled
-    ? "active"
-    : merchant != null
-      ? "onboarding"
-      : "disabled";
 
   await db
     .from("organizations")
