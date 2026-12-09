@@ -163,6 +163,17 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
   | Negócio (`business`) | R$ 797 | 5.000 | 15 | + suporte prioritário e onboarding assistido |
   | Conecte sua IA (`byok`) | R$ 147 | uso justo de 20.000 | 5 | Recursos do Profissional; a IA roda só na chave da empresa |
 
+- **Planos de criador** (só na /creators, no onboarding e na cobrança de quem se cadastrou como criador):
+
+  | Plano | Preço/mês | Respostas de IA | Usuários | O que inclui |
+  |-------|-----------|-----------------|----------|--------------|
+  | Loja (`creator_store`) | R$ 97 | 300 | 1 | Página da loja, produtos digitais, mentorias, cupons, e-mail para a base |
+  | Loja + Cursos (`creator_courses`) | R$ 197 | 1.000 | 3 | Tudo da Loja, cursos com vídeo (Mux), aulas ao vivo, área do aluno |
+
+  Quem chega por `/login?mode=signup&plan=creator_*` ganha uma empresa só com o módulo `criador`. Preços na Stripe com
+  lookup key `inboxy_creator_store_monthly`, `inboxy_creator_courses_annual` etc. Os planos Profissional, Negócio e
+  Conecte sua IA continuam com a loja e os cursos.
+
   Anual: paga 10 meses, leva 12. A transferência da IA para humano e os Leads (com exportação) existem em todos os
   planos. A home mostra os cards e, em "Comparar todos os recursos", a tabela completa.
 - **Trial de 14 dias com cartão**, uma vez por empresa (`trial_started_at`), com 300 respostas de IA durante o

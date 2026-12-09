@@ -9,15 +9,26 @@ import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import { MaskedTextField } from "@/components/mui/masked-text-field";
-import { BUSINESS_SEGMENTS } from "@/lib/business-segments";
+import { BUSINESS_SEGMENTS, CREATOR_SEGMENT } from "@/lib/business-segments";
 import { companyFormSchema } from "@/lib/form-schemas";
 import { fieldErrors } from "@/lib/validation";
 import { saveCompanyAction } from "./actions";
 
-export function CompanyForm({ orgSlug, defaultName }: { orgSlug: string; defaultName: string }) {
+export function CompanyForm({
+  orgSlug,
+  defaultName,
+  audience = "business",
+}: {
+  orgSlug: string;
+  defaultName: string;
+  audience?: "business" | "creator";
+}) {
   const router = useRouter();
   const [name, setName] = useState(defaultName);
-  const [segment, setSegment] = useState("");
+  const creator = audience === "creator";
+  const [segment, setSegment] = useState<string>(
+    creator ? CREATOR_SEGMENT : "",
+  );
   const [whatsapp, setWhatsapp] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -32,7 +43,8 @@ export function CompanyForm({ orgSlug, defaultName }: { orgSlug: string; default
     startTransition(async () => {
       const r = await saveCompanyAction({ orgSlug, name, segment, whatsapp });
       if ("error" in r && r.error) return setError(r.error);
-      if (process.env.NEXT_PUBLIC_POSTHOG_KEY) posthog.capture("company_created", { segment });
+      if (process.env.NEXT_PUBLIC_POSTHOG_KEY)
+        posthog.capture("company_created", { segment });
       router.push(`/onboarding?org=${encodeURIComponent(r.slug!)}&step=plan`);
       router.refresh();
     });
@@ -41,7 +53,7 @@ export function CompanyForm({ orgSlug, defaultName }: { orgSlug: string; default
   return (
     <Stack component="form" spacing={2.5} onSubmit={submit}>
       <TextField
-        label="Nome da empresa"
+        label={creator ? "Seu nome ou o nome da sua marca" : "Nome da empresa"}
         value={name}
         onChange={(e) => setName(e.target.value)}
         required
@@ -49,15 +61,26 @@ export function CompanyForm({ orgSlug, defaultName }: { orgSlug: string; default
         error={!!errors.name}
         helperText={errors.name}
       />
-      <TextField select label="Segmento" value={segment} onChange={(e) => setSegment(e.target.value)} required
-        error={!!errors.segment}
-        helperText={errors.segment ?? "Usamos para preparar um modelo de instruções para a IA."}>
-        {BUSINESS_SEGMENTS.map((s) => (
-          <MenuItem key={s.id} value={s.id}>
-            {s.label}
-          </MenuItem>
-        ))}
-      </TextField>
+      {!creator && (
+        <TextField
+          select
+          label="Segmento"
+          value={segment}
+          onChange={(e) => setSegment(e.target.value)}
+          required
+          error={!!errors.segment}
+          helperText={
+            errors.segment ??
+            "Usamos para preparar um modelo de instruções para a IA."
+          }
+        >
+          {BUSINESS_SEGMENTS.map((s) => (
+            <MenuItem key={s.id} value={s.id}>
+              {s.label}
+            </MenuItem>
+          ))}
+        </TextField>
+      )}
       <MaskedTextField
         mask="phone"
         label="WhatsApp para contato"
@@ -65,7 +88,10 @@ export function CompanyForm({ orgSlug, defaultName }: { orgSlug: string; default
         onValueChange={setWhatsapp}
         required
         error={!!errors.whatsapp}
-        helperText={errors.whatsapp ?? "Para a nossa equipe falar com você, se precisar. Não é o número que a IA vai usar."}
+        helperText={
+          errors.whatsapp ??
+          "Para a nossa equipe falar com você, se precisar. Não é o número que a IA vai usar."
+        }
       />
       {error && <Alert severity="error">{error}</Alert>}
       <Button type="submit" variant="contained" size="large" disabled={pending}>

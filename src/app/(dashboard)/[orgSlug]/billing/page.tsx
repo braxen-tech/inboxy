@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getOrgBySlug } from "@/lib/get-org";
+import { planAudienceFor } from "@/lib/authz";
 import { needsBillingSetup } from "@/lib/billing-setup";
 import {
   PLANS,
-  PLAN_IDS,
+  plansFor,
   QUOTA_WARNING_RATIO,
   TRIAL_MESSAGE_QUOTA,
   effectiveMessageQuota,
@@ -81,7 +82,7 @@ export default async function BillingPage({ params, searchParams }: Props) {
   const showQuotaWarning = usageRatio >= QUOTA_WARNING_RATIO && usageRatio < 1;
   const quotaExceeded = usage.messagesOut >= quota;
 
-  const planCards = PLAN_IDS.map((id) => ({
+  const planCards = plansFor(planAudienceFor(org.modules)).map((id) => ({
     id,
     name: PLANS[id].name,
     tagline: PLANS[id].tagline,

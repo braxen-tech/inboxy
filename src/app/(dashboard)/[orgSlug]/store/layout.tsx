@@ -1,3 +1,4 @@
+import { hasFeature } from "@/lib/plans";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ExternalLink, ShoppingBag } from "lucide-react";
@@ -21,8 +22,7 @@ export default async function StoreLayout({ params, children }: Props) {
   ]);
   if (!org) notFound();
 
-  const isAllowedPlan =
-    org.subscription_plan === "professional" || org.subscription_plan === "business" || org.subscription_plan === "byok";
+  const isAllowedPlan = hasFeature(org, "creator_store");
 
   if (!isAllowedPlan) {
     return (

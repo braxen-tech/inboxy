@@ -42,6 +42,12 @@ export function activeModules(value: unknown, creatorEnabled: boolean = creatorM
   return modules.length ? modules : ["atendimento"];
 }
 
+/** Creator-only companies (no customer-service module) buy creator plans; everyone else buys business plans. */
+export function planAudienceFor(modules: unknown, creatorEnabled: boolean = creatorModuleEnabled()): "business" | "creator" {
+  const active = activeModules(modules, creatorEnabled);
+  return active.includes("criador") && !active.includes("atendimento") ? "creator" : "business";
+}
+
 export function hasModule(modules: readonly OrgModule[], m: OrgModule): boolean {
   return modules.includes(m);
 }

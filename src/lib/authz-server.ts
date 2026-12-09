@@ -55,7 +55,7 @@ export async function resolveMemberRole(
 export async function getActiveOrgBySlug(orgSlug: string): Promise<OrgSummary | null> {
   const { data } = await getAdminClient()
     .from("organizations")
-    .select("id, slug, name, owner_user_id, subscription_plan, subscription_status, trial_ends_at, suspended_at, modules")
+    .select("id, slug, name, owner_user_id, subscription_plan, subscription_status, trial_ends_at, suspended_at, modules, feature_overrides")
     .eq("slug", orgSlug)
     .is("deleted_at", null)
     .maybeSingle();

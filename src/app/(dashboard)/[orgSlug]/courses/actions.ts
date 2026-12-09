@@ -7,6 +7,7 @@ import { zBrl } from "@/lib/validation";
 import { randomUUID } from "node:crypto";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { hasFeature } from "@/lib/plans";
 import { courseBelongsToOrg, lessonCourseInOrg, moduleCourseInOrg } from "@/application/services/course-ownership";
 import { escapeHtml, safeExtension } from "@/lib/escape-html";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
@@ -26,6 +27,7 @@ const createCourseSchema = z.object({
 async function getAuthenticatedOrg(orgSlug: string) {
   const auth = await requireOrgAdminWithModule(orgSlug, "criador");
   if (!auth.ok) return { error: auth.error } as const;
+  if (!hasFeature(auth.org, "courses")) return { error: "Cursos fazem parte do plano Loja + Cursos." } as const;
   return { user: auth.user, org: auth.org, db: getAdminClient() } as const;
 }
 

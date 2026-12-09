@@ -1,3 +1,5 @@
+import { SIGNUP_PLAN_COOKIE } from "@/lib/auth-routes";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SignOutButton } from "@/components/sign-out-button";
 import { BusinessLanding } from "@/components/marketing/site/business-landing";
@@ -52,8 +54,9 @@ export default async function HomePage() {
 
   // Any company can sign up on its own: the first login creates its organization (it then picks a plan).
   if (orgs.length === 0) {
-    const created = await ensureUserOrganization(user);
-    if (created?.slug) orgs = [{ slug: created.slug, role: "admin", modules: ["atendimento"] }];
+    const signupPlan = (await cookies()).get(SIGNUP_PLAN_COOKIE)?.value;
+    const created = await ensureUserOrganization(user, { signupPlan });
+    if (created?.slug) orgs = await listUserOrgs(user.id);
   }
 
   if (orgs.length === 0) {

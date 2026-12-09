@@ -14,7 +14,8 @@ import { PlanCards } from "@/components/billing/plan-cards";
 import { getAdminClient, getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
 import { ensureUserOrganization } from "@/lib/ensure-user-organization";
 import { hasPaymentProblem, needsBillingSetup } from "@/lib/billing-setup";
-import { PLANS, PLAN_IDS, TRIAL_DAYS, isPlanId } from "@/lib/plans";
+import { PLANS, TRIAL_DAYS, isPlanId, plansFor } from "@/lib/plans";
+import { planAudienceFor } from "@/lib/authz";
 import { SIGNUP_PLAN_COOKIE } from "@/lib/auth-routes";
 import { CompanyForm } from "./company-form";
 
@@ -39,18 +40,18 @@ export default async function OnboardingPage({ searchParams }: Props) {
   const db = getAdminClient();
   let query = db
     .from("organizations")
-    .select("id, slug, name, owner_user_id, subscription_status, business_segment, trial_started_at")
+    .select("id, slug, name, owner_user_id, subscription_status, business_segment, trial_started_at, modules")
     .eq("owner_user_id", user.id)
     .is("deleted_at", null);
   if (orgParam) query = query.eq("slug", orgParam);
   let { data: org } = await query.limit(1).maybeSingle();
 
   if (!org && !orgParam) {
-    const created = await ensureUserOrganization(user);
+    const created = await ensureUserOrganization(user, { signupPlan: (await cookies()).get(SIGNUP_PLAN_COOKIE)?.value });
     if (created?.slug) {
       ({ data: org } = await db
         .from("organizations")
-        .select("id, slug, name, owner_user_id, subscription_status, business_segment, trial_started_at")
+        .select("id, slug, name, owner_user_id, subscription_status, business_segment, trial_started_at, modules")
         .eq("slug", created.slug)
         .maybeSingle());
     }
@@ -63,9 +64,11 @@ export default async function OnboardingPage({ searchParams }: Props) {
   const companyDone = Boolean(org.business_segment);
   const planStep = companyDone && step !== "company";
   const signupPlan = (await cookies()).get(SIGNUP_PLAN_COOKIE)?.value;
-  const highlightPlan = isPlanId(signupPlan) ? signupPlan : null;
+  const audience = planAudienceFor(org.modules);
+  const audiencePlans = plansFor(audience);
+  const highlightPlan = isPlanId(signupPlan) && audiencePlans.includes(signupPlan) ? signupPlan : null;
 
-  const planCards = PLAN_IDS.map((id) => ({
+  const planCards = audiencePlans.map((id) => ({
     id,
     name: PLANS[id].name,
     tagline: PLANS[id].tagline,
@@ -79,7 +82,7 @@ export default async function OnboardingPage({ searchParams }: Props) {
         <MarketingHeader showAuthButton={false} />
         <Box sx={{ maxWidth: planStep ? 1200 : 560, mx: "auto", px: 2, py: { xs: 3, md: 5 } }}>
           <Stepper activeStep={planStep ? 2 : 1} alternativeLabel sx={{ mb: 4 }}>
-            {["Criar conta", "Sua empresa", "Escolha o plano"].map((label) => (
+            {["Criar conta", audience === "creator" ? "Sua loja" : "Sua empresa", "Escolha o plano"].map((label) => (
               <Step key={label}>
                 <StepLabel>{label}</StepLabel>
               </Step>
@@ -110,11 +113,13 @@ export default async function OnboardingPage({ searchParams }: Props) {
             </Stack>
           ) : (
             <Paper variant="outlined" sx={{ p: { xs: 3, sm: 4 } }}>
-              <Typography variant="h5">Conte sobre a sua empresa</Typography>
+              <Typography variant="h5">{audience === "creator" ? "Como você quer aparecer" : "Conte sobre a sua empresa"}</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 3 }}>
-                Leva menos de um minuto. Depois é só escolher o plano.
+                {audience === "creator"
+                  ? "Esse nome vira o endereço da sua loja. Depois é só escolher o plano."
+                  : "Leva menos de um minuto. Depois é só escolher o plano."}
               </Typography>
-              <CompanyForm orgSlug={org.slug} defaultName={companyDone ? org.name : ""} />
+              <CompanyForm orgSlug={org.slug} defaultName={companyDone ? org.name : ""} audience={audience} />
             </Paper>
           )}
         </Box>

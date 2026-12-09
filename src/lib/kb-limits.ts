@@ -11,6 +11,8 @@ export const KB_PLAN_LIMITS: Record<PlanId, KbPlanLimits> = {
   professional: { maxFiles: 20, maxTotalBytes: 100 * 1024 * 1024 },
   business: { maxFiles: 50, maxTotalBytes: 500 * 1024 * 1024 },
   byok: { maxFiles: 20, maxTotalBytes: 100 * 1024 * 1024 },
+  creator_store: { maxFiles: 3, maxTotalBytes: 10 * 1024 * 1024 },
+  creator_courses: { maxFiles: 10, maxTotalBytes: 50 * 1024 * 1024 },
 };
 
 export function getKbPlanLimits(plan: string | null | undefined): KbPlanLimits {

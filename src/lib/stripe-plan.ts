@@ -2,7 +2,7 @@ import { isPlanId, type BillingInterval, type PlanId } from "@/lib/plans";
 
 /** Reads plan and interval from a price lookup key like "inboxy_professional_annual". */
 export function parseLookupKey(key: string | null | undefined): { plan: PlanId; interval: BillingInterval } | null {
-  const match = /^inboxy_([a-z]+)_(monthly|annual)$/.exec(key ?? "");
+  const match = /^inboxy_([a-z_]+?)_(monthly|annual)$/.exec(key ?? "");
   if (!match || !isPlanId(match[1])) return null;
   return { plan: match[1], interval: match[2] as BillingInterval };
 }

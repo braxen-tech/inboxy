@@ -2,7 +2,11 @@
  * Internal plan ids stay as they were stored (starter/professional/business) so existing rows keep working;
  * only names, prices and limits changed. "byok" is "Conecte sua IA": the company's own AI key.
  */
-export type PlanId = "agenda" | "starter" | "professional" | "business" | "byok";
+export type BusinessPlanId = "agenda" | "starter" | "professional" | "business" | "byok";
+/** Creator (influencer) plans: the public store, digital products and, on the higher one, courses. */
+export type CreatorPlanId = "creator_store" | "creator_courses";
+export type PlanId = BusinessPlanId | CreatorPlanId;
+export type PlanAudience = "business" | "creator";
 import {
   FEATURE_KEYS,
   FEATURE_SECTIONS,
@@ -15,7 +19,11 @@ import {
 export type PlanIntegration = "cal" | "store";
 export type BillingInterval = "monthly" | "annual";
 
-export const PLAN_IDS: PlanId[] = ["agenda", "starter", "professional", "business", "byok"];
+/** Business plans, in display order (home page, onboarding and billing for companies). */
+export const PLAN_IDS: BusinessPlanId[] = ["agenda", "starter", "professional", "business", "byok"];
+/** Creator plans, in display order (/creators, onboarding and billing for creators). */
+export const CREATOR_PLAN_IDS: CreatorPlanId[] = ["creator_store", "creator_courses"];
+export const ALL_PLAN_IDS: PlanId[] = [...PLAN_IDS, ...CREATOR_PLAN_IDS];
 
 /** Free trial on every plan; the card is collected up front by Stripe Checkout. */
 export const TRIAL_DAYS = 14;
@@ -26,6 +34,7 @@ export const ANNUAL_MONTHS_CHARGED = 10;
 
 export interface PlanDefinition {
   name: string;
+  audience: PlanAudience;
   /** Monthly price in BRL. */
   price: number;
   /** AI replies per month. For byok this is the fair-use ceiling, not a sold limit. */
@@ -60,6 +69,7 @@ const CORE: FeatureKey[] = [
 
 export const PLANS: Record<PlanId, PlanDefinition> = {
   agenda: {
+    audience: "business",
     name: "Agenda",
     price: 97,
     messageQuota: 500,
@@ -76,6 +86,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     ],
   },
   starter: {
+    audience: "business",
     name: "Essencial",
     price: 197,
     messageQuota: 1000,
@@ -93,12 +104,13 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     ],
   },
   professional: {
+    audience: "business",
     name: "Profissional",
     price: 397,
     messageQuota: 2500,
     maxMembers: 5,
     aiIncluded: true,
-    includes: [...CORE, "chat_payments", "store", "api_mcp"],
+    includes: [...CORE, "chat_payments", "store", "api_mcp", "creator_store", "digital_products", "mentoring", "broadcasts", "courses", "live_lessons"],
     tagline: "Para quem atende e vende pelo chat",
     highlights: [
       "2.500 respostas de IA por mês",
@@ -108,12 +120,13 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     ],
   },
   business: {
+    audience: "business",
     name: "Negócio",
     price: 797,
     messageQuota: 5000,
     maxMembers: 15,
     aiIncluded: true,
-    includes: [...CORE, "chat_payments", "store", "api_mcp", "priority_support", "assisted_onboarding"],
+    includes: [...CORE, "chat_payments", "store", "api_mcp", "priority_support", "assisted_onboarding", "creator_store", "digital_products", "mentoring", "broadcasts", "courses", "live_lessons"],
     tagline: "Para equipes com muito volume",
     highlights: [
       "5.000 respostas de IA por mês",
@@ -124,12 +137,13 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     ],
   },
   byok: {
+    audience: "business",
     name: "Conecte sua IA",
     price: 147,
     messageQuota: 20000,
     maxMembers: 5,
     aiIncluded: false,
-    includes: [...CORE, "chat_payments", "store", "api_mcp"],
+    includes: [...CORE, "chat_payments", "store", "api_mcp", "creator_store", "digital_products", "mentoring", "broadcasts", "courses", "live_lessons"],
     tagline: "Use a sua própria chave de IA",
     highlights: [
       "Respostas sem limite (uso justo de 20.000/mês)",
@@ -138,7 +152,61 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
       "A IA roda na sua chave Anthropic ou OpenAI",
     ],
   },
+  creator_store: {
+    audience: "creator",
+    name: "Loja",
+    price: 97,
+    messageQuota: 300,
+    maxMembers: 1,
+    aiIncluded: true,
+    includes: ["web_chat", "inbox", "handoff", "knowledge_base", "leads", "creator_store", "digital_products", "mentoring", "broadcasts"],
+    tagline: "Para vender produtos digitais e mentorias",
+    highlights: [
+      "Seu site com templates profissionais",
+      "Produtos digitais com entrega automática",
+      "Mentorias e agendamentos",
+      "Cupons e e-mail para a sua base",
+      "IA que tira dúvidas na sua página",
+    ],
+  },
+  creator_courses: {
+    audience: "creator",
+    name: "Loja + Cursos",
+    price: 197,
+    messageQuota: 1000,
+    maxMembers: 3,
+    aiIncluded: true,
+    includes: [
+      "web_chat",
+      "inbox",
+      "handoff",
+      "knowledge_base",
+      "leads",
+      "creator_store",
+      "digital_products",
+      "mentoring",
+      "broadcasts",
+      "courses",
+      "live_lessons",
+    ],
+    tagline: "Para quem ensina: cursos, aulas ao vivo e área do aluno",
+    highlights: [
+      "Tudo da Loja",
+      "Cursos com aulas em vídeo protegidas",
+      "Aulas ao vivo com replay",
+      "Área do aluno com progresso",
+      "3 usuários",
+    ],
+  },
 };
+
+export function plansFor(audience: PlanAudience): PlanId[] {
+  return audience === "creator" ? CREATOR_PLAN_IDS : PLAN_IDS;
+}
+
+export function isCreatorPlanId(value: unknown): value is CreatorPlanId {
+  return typeof value === "string" && (CREATOR_PLAN_IDS as string[]).includes(value);
+}
 
 /** One cell of the plan comparison: included (true), not included (false) or a short value ("2.500"). */
 export type PlanComparisonValue = boolean | string;
@@ -146,7 +214,7 @@ export type PlanComparisonValue = boolean | string;
 export interface PlanComparisonRow {
   label: string;
   hint?: string;
-  values: Record<PlanId, PlanComparisonValue>;
+  values: Partial<Record<PlanId, PlanComparisonValue>>;
 }
 
 function fmt(n: number): string {
@@ -186,14 +254,14 @@ export const PLAN_COMPARISON: { section: string; rows: PlanComparisonRow[] }[] =
       },
     ],
   },
-  ...FEATURE_SECTIONS.map((section) => ({
+  ...FEATURE_SECTIONS.filter((section) => section !== "Criador").map((section) => ({
     section,
     rows: FEATURE_KEYS.filter((k) => FEATURES[k].section === section && k !== "priority_support").map((k) => {
       const f: { label: string; hint?: string } = FEATURES[k];
       return {
         label: f.label,
         ...(f.hint ? { hint: f.hint } : {}),
-        values: Object.fromEntries(PLAN_IDS.map((id) => [id, PLANS[id].includes.includes(k)])) as Record<PlanId, PlanComparisonValue>,
+        values: Object.fromEntries(PLAN_IDS.map((id) => [id, PLANS[id].includes.includes(k)])) as Partial<Record<PlanId, PlanComparisonValue>>,
       };
     }),
   })).map((group) =>
@@ -205,7 +273,7 @@ export const PLAN_COMPARISON: { section: string; rows: PlanComparisonRow[] }[] =
               label: "Suporte",
               values: Object.fromEntries(
                 PLAN_IDS.map((id) => [id, PLANS[id].includes.includes("priority_support") ? "Prioritário" : "E-mail"]),
-              ) as Record<PlanId, PlanComparisonValue>,
+              ) as Partial<Record<PlanId, PlanComparisonValue>>,
             },
             ...group.rows,
           ],
@@ -217,8 +285,30 @@ export const PLAN_COMPARISON: { section: string; rows: PlanComparisonRow[] }[] =
 export const PLAN_COMPARISON_FOOTNOTE = `* Uso justo de ${fmt(PLANS.byok.messageQuota)} respostas por mês. A IA roda na chave da sua empresa, e o custo dela é pago direto à Anthropic ou à OpenAI.`;
 
 export function isPlanId(value: unknown): value is PlanId {
-  return typeof value === "string" && (PLAN_IDS as string[]).includes(value);
+  return typeof value === "string" && (ALL_PLAN_IDS as string[]).includes(value);
 }
+
+/** Creator plans comparison, in the same shape as PLAN_COMPARISON (creator features only). */
+export const CREATOR_PLAN_COMPARISON: { section: string; rows: PlanComparisonRow[] }[] = [
+  {
+    section: "Criador",
+    rows: [
+      {
+        label: "Respostas de IA por mês",
+        values: Object.fromEntries(CREATOR_PLAN_IDS.map((id) => [id, fmt(PLANS[id].messageQuota)])),
+      },
+      { label: "Usuários", values: Object.fromEntries(CREATOR_PLAN_IDS.map((id) => [id, String(PLANS[id].maxMembers)])) },
+      ...FEATURE_KEYS.filter((k) => FEATURES[k].section === "Criador").map((k) => {
+        const f: { label: string; hint?: string } = FEATURES[k];
+        return {
+          label: f.label,
+          ...(f.hint ? { hint: f.hint } : {}),
+          values: Object.fromEntries(CREATOR_PLAN_IDS.map((id) => [id, PLANS[id].includes.includes(k)])),
+        };
+      }),
+    ],
+  },
+];
 
 /** Unknown or legacy values (e.g. an old "free") fall back to Essencial. */
 export function getPlan(plan: string | null | undefined): PlanDefinition {

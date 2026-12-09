@@ -5,6 +5,7 @@ import {
   pilotSubscriptionFields,
 } from "@/lib/billing-setup";
 import { logger } from "@/lib/logger";
+import { isCreatorPlanId } from "@/lib/plans";
 import { captureServerEvent } from "@/lib/posthog-server";
 
 type AuthUser = {
@@ -66,7 +67,10 @@ async function grantPilotSubscriptionIfNeeded(
  * Ensures the authenticated user has an owned organization.
  * Idempotent — safe to call on every login for legacy accounts created before auto-provisioning.
  */
-export async function ensureUserOrganization(user: AuthUser): Promise<{ slug: string } | null> {
+export async function ensureUserOrganization(
+  user: AuthUser,
+  opts: { signupPlan?: string | null } = {},
+): Promise<{ slug: string } | null> {
   const db = getAdminClient();
 
   const { data: existing, error: selectError } = await db
@@ -98,6 +102,8 @@ export async function ensureUserOrganization(user: AuthUser): Promise<{ slug: st
       name,
       slug,
       owner_user_id: user.id,
+      // Signed up from /creators with a creator plan: the company starts as a creator store only.
+      ...(isCreatorPlanId(opts.signupPlan) ? { modules: ["criador"] } : {}),
       ...(isPilotMode() ? pilotSubscriptionFields() : {}),
     })
     .select("slug")
@@ -121,7 +127,7 @@ export async function ensureUserOrganization(user: AuthUser): Promise<{ slug: st
     organization_id: null,
     user_id: user.id,
     action: "organization.auto_provisioned",
-    details: { slug, email },
+    details: { slug, email, signupPlan: opts.signupPlan ?? null },
   });
 
   logger.info("Organization auto-provisioned", { userId: user.id, slug });

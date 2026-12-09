@@ -8,10 +8,13 @@ export const BUSINESS_SEGMENTS = [
   { id: "other", label: "Outro" },
 ] as const;
 
-export type BusinessSegment = (typeof BUSINESS_SEGMENTS)[number]["id"];
+/** Creators sign up from /creators and skip the segment question: their AI answers on the store page. */
+export const CREATOR_SEGMENT = "creator" as const;
+
+export type BusinessSegment = (typeof BUSINESS_SEGMENTS)[number]["id"] | typeof CREATOR_SEGMENT;
 
 export function isBusinessSegment(value: unknown): value is BusinessSegment {
-  return BUSINESS_SEGMENTS.some((s) => s.id === value);
+  return value === CREATOR_SEGMENT || BUSINESS_SEGMENTS.some((s) => s.id === value);
 }
 
 /** Left in the starter instructions until the company fills them in ("Ensine a IA" stays open while it's there). */
@@ -22,6 +25,11 @@ Quando não souber algo ou o cliente pedir para falar com uma pessoa, transfira 
 Nunca invente preços, prazos ou informações que não estejam aqui.`;
 
 const BY_SEGMENT: Record<BusinessSegment, string> = {
+  creator: `Você é o atendimento da página de {company}, criador(a) de conteúdo.
+Ajude os visitantes a escolher o produto, curso ou mentoria certo, explique o que cada um inclui e envie o link da página de compra.
+Quem já comprou e tem dúvida de acesso: oriente a entrar na área do aluno com o e-mail da compra.
+
+Preencha aqui: quem você é, para quem são os seus produtos, perguntas frequentes, política de reembolso e garantia.`,
   clinic: `Você é o atendimento da {company}, uma clínica.
 Ajude os pacientes a tirar dúvidas sobre especialidades, convênios aceitos, endereço e horários, e a marcar consultas.
 Não dê orientação médica nem diagnóstico: nesses casos, sugira uma consulta.

@@ -5,12 +5,12 @@ import { getServerClientFromCookies } from "@/infrastructure/repositories/supaba
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { StripeBillingAdapter } from "@/infrastructure/adapters/stripe";
 import { toOrgId } from "@/domain/value-objects";
-import { PLAN_IDS, type PlanId } from "@/lib/plans";
+import { ALL_PLAN_IDS, type PlanId } from "@/lib/plans";
 import { needsBillingSetup } from "@/lib/billing-setup";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 import { logger } from "@/lib/logger";
 
-const planSchema = z.enum(PLAN_IDS as [PlanId, ...PlanId[]]);
+const planSchema = z.enum(ALL_PLAN_IDS as [PlanId, ...PlanId[]]);
 const intervalSchema = z.enum(["monthly", "annual"]);
 
 async function getOwnedOrg(orgSlug: string, userId: string) {

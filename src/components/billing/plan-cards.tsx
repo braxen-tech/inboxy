@@ -17,6 +17,8 @@ import { createCheckoutSessionAction } from "@/app/(dashboard)/[orgSlug]/billing
 import {
   ANNUAL_MONTHS_CHARGED,
   PLAN_COMPARISON,
+  CREATOR_PLAN_COMPARISON,
+  PLANS,
   PLAN_COMPARISON_FOOTNOTE,
   TRIAL_DAYS,
   TRIAL_MESSAGE_QUOTA,
@@ -94,7 +96,7 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
   const [pendingPlan, setPendingPlan] = useState<PlanId | null>(null);
   const [, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const featured = highlightPlan ?? RECOMMENDED;
+  const featured = highlightPlan ?? (plans.every((p) => PLANS[p.id].audience === "creator") ? "creator_courses" : RECOMMENDED);
   const subscribed = !needsBillingSetup && plans.some((p) => p.isCurrent);
 
   function choose(planId: PlanId) {
@@ -227,7 +229,7 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
           })}
 
           {/* Feature rows */}
-          {PLAN_COMPARISON.map((group) => (
+          {(plans.every((p) => PLANS[p.id].audience === "creator") ? CREATOR_PLAN_COMPARISON : PLAN_COMPARISON).map((group) => (
             <Fragment key={group.section}>
               <Box
                 role="rowheader"
@@ -262,7 +264,7 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
                   </Box>
                   {plans.map((plan) => (
                     <Box key={plan.id} role="cell" sx={[{ ...cellSx, display: "flex", alignItems: "center", justifyContent: "center" }, columnSx(plan.id)]}>
-                      <Cell value={row.values[plan.id]} />
+                      <Cell value={row.values[plan.id] ?? false} />
                     </Box>
                   ))}
                 </Fragment>
@@ -273,7 +275,7 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
       </Box>
 
       <Typography variant="caption" color="text.secondary">
-        {PLAN_COMPARISON_FOOTNOTE}
+        {plans.some((p) => p.id === "byok") ? PLAN_COMPARISON_FOOTNOTE : null}
         {!subscribed && !trialUsed
           ? ` No teste grátis, os planos com IA inclusa têm até ${TRIAL_MESSAGE_QUOTA} respostas de IA.`
           : ""}

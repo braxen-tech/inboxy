@@ -32,7 +32,7 @@ import type { CompanyRow, CompanyStatus } from "@/application/services/platform-
 import type { ModulePreset, OrgModule } from "@/lib/authz";
 import { CopyField } from "@/components/mui/copy-field";
 import { SignOutButton } from "@/components/sign-out-button";
-import { PLANS, PLAN_IDS, type PlanId } from "@/lib/plans";
+import { PLANS, ALL_PLAN_IDS, type PlanId } from "@/lib/plans";
 import { FEATURE_KEYS, FEATURES, type FeatureKey, type FeatureOverrides } from "@/lib/plan-features";
 import { MaskedTextField } from "@/components/mui/masked-text-field";
 import {
@@ -55,7 +55,7 @@ const PRESET_LABEL: Record<ModulePreset, string> = {
   influencer: "Influencer (criador)",
   completo: "Completo (os dois)",
 };
-const PLAN_LABEL: Record<string, string> = Object.fromEntries(PLAN_IDS.map((id) => [id, PLANS[id].name]));
+const PLAN_LABEL: Record<string, string> = Object.fromEntries(ALL_PLAN_IDS.map((id) => [id, PLANS[id].name]));
 
 function slugify(name: string) {
   return name

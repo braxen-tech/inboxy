@@ -7,7 +7,7 @@
  * plans that include it, then check it with `hasFeature` where it is used.
  */
 
-export const FEATURE_SECTIONS = ["Canais", "Atendimento", "Vendas", "Integrações", "Suporte"] as const;
+export const FEATURE_SECTIONS = ["Canais", "Atendimento", "Vendas", "Integrações", "Suporte", "Criador"] as const;
 export type FeatureSection = (typeof FEATURE_SECTIONS)[number];
 
 export interface FeatureDefinition {
@@ -65,6 +65,17 @@ export const FEATURES = {
   },
   priority_support: { label: "Suporte prioritário", section: "Suporte", enforcement: "info" },
   assisted_onboarding: { label: "Onboarding assistido", section: "Suporte", enforcement: "info" },
+  creator_store: {
+    label: "Página da loja",
+    section: "Criador",
+    hint: "Seu site com templates profissionais, cupons e o chat da IA.",
+    enforcement: "screen",
+  },
+  digital_products: { label: "Produtos digitais", section: "Criador", hint: "E-books, planilhas, presets e arquivos até 100 MB.", enforcement: "screen" },
+  mentoring: { label: "Mentorias e agendamentos", section: "Criador", enforcement: "screen" },
+  broadcasts: { label: "E-mail para a sua base", section: "Criador", enforcement: "screen" },
+  courses: { label: "Cursos com aulas em vídeo", section: "Criador", hint: "Vídeos protegidos, área do aluno e progresso.", enforcement: "screen" },
+  live_lessons: { label: "Aulas ao vivo com replay", section: "Criador", enforcement: "screen" },
 } as const satisfies Record<string, FeatureDefinition>;
 
 export type FeatureKey = keyof typeof FEATURES;

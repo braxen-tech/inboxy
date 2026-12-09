@@ -376,7 +376,7 @@ export function Pricing({ id, title, lead, plans, trialDays }: { id: string; tit
                       <th scope="row">{row.label}{row.hint && <small>{row.hint}</small>}</th>
                       {plans.map((p) => (
                         <td key={p.id} className={p.featured ? "is-featured" : undefined}>
-                          <CompareValue value={row.values[p.id as PlanId]} />
+                          <CompareValue value={row.values[p.id as PlanId] ?? false} />
                         </td>
                       ))}
                     </tr>

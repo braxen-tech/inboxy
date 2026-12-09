@@ -1,3 +1,4 @@
+import { SIGNUP_PLAN_COOKIE } from "@/lib/auth-routes";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
       // End users (portal customers) never get an auto-provisioned organization —
       // that flow is only for org owners signing up for the platform itself.
       if (user && user.user_metadata?.role !== "end_user") {
-        await ensureUserOrganization(user);
+        await ensureUserOrganization(user, { signupPlan: request.cookies.get(SIGNUP_PLAN_COOKIE)?.value });
       }
       return response;
     }
