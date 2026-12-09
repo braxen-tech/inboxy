@@ -57,16 +57,21 @@ export const sectionSchema = z.discriminatedUnion("type", [
   z.object({
     ...base,
     type: z.literal("hero"),
-    /** split: photo beside the text; centered: avatar (and cover as a banner); cover: image fills the hero. */
-    variant: z.enum(["split", "centered", "cover"]).optional().default("split"),
+    /**
+     * split: photo beside the text; centered: avatar (and cover as a banner); cover: image fills the hero;
+     * cutout: the creator cut out of their photo (background removed in the browser), standing on the right.
+     */
+    variant: z.enum(["split", "centered", "cover", "cutout"]).optional().default("split"),
     props: z
       .object({
         headline: text(80),
         coverUrl: imageUrl,
         coverPosition: z.enum(IMAGE_POSITIONS).optional().default("center"),
+        /** Transparent image of the creator for the cutout layout. */
+        cutoutUrl: imageUrl,
       })
       .optional()
-      .default({ headline: "", coverUrl: null, coverPosition: "center" }),
+      .default({ headline: "", coverUrl: null, coverPosition: "center", cutoutUrl: null }),
   }),
   z.object({
     ...base,
@@ -216,7 +221,7 @@ export function newId(): string {
 /** A new section with friendly defaults, ready to edit. */
 export function newSection(type: SectionType): StorePageSection {
   const defaults: Record<SectionType, unknown> = {
-    hero: { headline: "", coverUrl: null, coverPosition: "center" },
+    hero: { headline: "", coverUrl: null, coverPosition: "center", cutoutUrl: null },
     offers: { title: "Escolha o seu próximo passo.", items: [] },
     about: { title: "", text: "", photoUrl: null },
     testimonials: { title: "O que dizem.", items: [] },

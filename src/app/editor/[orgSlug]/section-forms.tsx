@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ImageUpload } from "@/components/store/image-upload";
+import { CutoutUpload } from "./cutout-upload";
 import { formatBrl, type CatalogItem, type LegacyBlockRow } from "@/lib/store-page-offers";
 import { newId, videoEmbedUrl, type OfferItem, type SectionOf, type StorePage, type StorePageSection } from "@/lib/store-page";
 import type { PageAction } from "@/lib/store-page-editor";
@@ -152,7 +153,9 @@ function HeroForm({ s, ctx }: { s: SectionOf<"hero">; ctx: FormCtx }) {
       <Field
         label="Layout"
         hint={
-          s.variant === "cover"
+          s.variant === "cutout"
+            ? "Você recortado, sem fundo, ao lado do texto, com sombra e uma forma que muda conforme o template."
+            : s.variant === "cover"
             ? "A imagem de capa ocupa todo o topo, com o texto por cima."
             : s.variant === "centered"
               ? "Sua foto redonda no centro. A capa, se tiver, vira uma faixa acima."
@@ -165,17 +168,28 @@ function HeroForm({ s, ctx }: { s: SectionOf<"hero">; ctx: FormCtx }) {
             { value: "split", label: "Imagem ao lado" },
             { value: "centered", label: "Centralizado" },
             { value: "cover", label: "Capa" },
+            { value: "cutout", label: "Foto recortada" },
           ]}
           onChange={(v) => ctx.dispatch({ type: "updateSection", id: s.id, patch: { variant: v } })}
         />
       </Field>
-      <Field
+      {s.variant === "cutout" && (
+        <Field label="Sua foto recortada">
+          <CutoutUpload
+            orgSlug={ctx.orgSlug}
+            value={s.props.cutoutUrl}
+            profilePhotoUrl={profile.photoUrl}
+            onChange={(url) => set({ cutoutUrl: url })}
+          />
+        </Field>
+      )}
+      {s.variant !== "cutout" && <Field
         label="Imagem de capa (opcional)"
         hint="Horizontal, de pelo menos 1600 × 900 px. Fotos suas trabalhando, do seu espaço ou do seu produto funcionam bem. Evite imagens com texto."
       >
         <ImageUpload orgSlug={ctx.orgSlug} label="Capa" value={s.props.coverUrl ?? ""} onChange={(url) => set({ coverUrl: url || null })} />
-      </Field>
-      {s.props.coverUrl && (
+      </Field>}
+      {s.variant !== "cutout" && s.props.coverUrl && (
         <Field label="Parte da capa que aparece" hint="Use quando o corte esconder um rosto ou o produto.">
           <Variants
             value={s.props.coverPosition}

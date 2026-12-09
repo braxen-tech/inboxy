@@ -290,6 +290,10 @@ The owner will receive a magic link email to access the dashboard.
   `TEMPLATE_TRAITS`, bloco `.cs--{id}` em `site.css` e miniatura em `public/store-templates/{id}.svg`
   (`tests/unit/lib/store-templates.test.ts` cobra tudo isso e o contraste das paletas). A capa do topo fica em
   `hero.props.coverUrl` (só https) com `coverPosition` (top, center, bottom).
+- **Foto recortada:** `src/lib/cutout.ts` roda o MODNet no navegador do criador, sempre em WASM (em WebGPU o modelo
+  devolveu máscaras erradas nos testes). O navegador baixa o modelo de `huggingface.co` na primeira vez; se esse
+  domínio estiver bloqueado na rede do criador, o recorte falha com uma mensagem e ele pode usar outro layout. O
+  recorte (WebP com transparência) vai para `store-images` e fica em `hero.props.cutoutUrl`.
 - **Analytics:** eventos PostHog `store_page_view`, `store_block_click` (por item da página) e `store_social_click`,
   lidos por `/api/store/analytics` (precisa de `POSTHOG_PERSONAL_API_KEY` e `POSTHOG_PROJECT_ID`).
 

@@ -11,6 +11,39 @@ interface ImageUploadProps {
   label?: string;
 }
 
+const MAX_BYTES = 5 * 1024 * 1024;
+
+/** Phone photos are often over the 5 MB limit: shrink them (longest side 2400 px, JPEG) before sending. */
+async function shrinkIfNeeded(file: Blob): Promise<Blob> {
+  if (file.size <= MAX_BYTES || file.type === "image/gif") return file;
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const type = file.type === "image/png" || file.type === "image/webp" ? "image/webp" : "image/jpeg";
+  const out = await new Promise<Blob | null>((r) => canvas.toBlob(r, type, 0.88));
+  if (!out || out.size > MAX_BYTES) throw new Error("Imagem muito grande. Use uma de até 5 MB.");
+  return out;
+}
+
+/** Sends an image to the store's storage and returns its public URL. */
+export async function uploadStoreImage(orgSlug: string, image: Blob): Promise<string> {
+  const file = await shrinkIfNeeded(image);
+  const res = await fetch("/api/store/upload-image", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ orgSlug, contentType: file.type }),
+  });
+  const { signedUrl, publicUrl, error: apiError } = await res.json().catch(() => ({ error: "Erro ao fazer upload." }));
+  if (!res.ok || apiError) throw new Error(apiError ?? "Erro ao fazer upload.");
+  const uploadRes = await fetch(signedUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+  if (!uploadRes.ok) throw new Error("Erro ao fazer upload.");
+  return publicUrl as string;
+}
+
 export function ImageUpload({ value, onChange, orgSlug, label = "Imagem" }: ImageUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -20,22 +53,7 @@ export function ImageUpload({ value, onChange, orgSlug, label = "Imagem" }: Imag
     setError(null);
     setUploading(true);
     try {
-      const res = await fetch("/api/store/upload-image", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orgSlug, filename: file.name, contentType: file.type }),
-      });
-      const { signedUrl, publicUrl, error: apiError } = await res.json();
-      if (apiError) throw new Error(apiError);
-
-      const uploadRes = await fetch(signedUrl, {
-        method: "PUT",
-        headers: { "Content-Type": file.type },
-        body: file,
-      });
-      if (!uploadRes.ok) throw new Error("Erro ao fazer upload.");
-
-      onChange(publicUrl);
+      onChange(await uploadStoreImage(orgSlug, file));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erro ao fazer upload.");
     } finally {

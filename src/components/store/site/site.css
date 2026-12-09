@@ -840,3 +840,98 @@
   .cs--gradiente .cs-backdrop, .cs--codigo .cs-hero__title::after { animation: none; }
 }
 .cs--still .cs-backdrop, .cs--still .cs-hero__title::after { animation: none; }
+
+/* =================== hero: cutout photo =================== */
+/* The creator stands on the bottom edge of the hero. drop-shadow follows the outline (transparent image),
+   the bottom fades out, and a template-specific shape sits behind. */
+.cs-hero--cutout {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  align-items: stretch;
+  padding-bottom: 0;
+  overflow: clip;
+  --cut-shadow: drop-shadow(0 28px 34px rgb(0 0 0 / 0.22)) drop-shadow(0 4px 8px rgb(0 0 0 / 0.12));
+}
+.cs-hero--cutout .cs-hero__inner { align-self: center; padding-bottom: clamp(48px, 8vh, 96px); }
+.cs-hero__figure {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: min(72vh, 680px);
+  isolation: isolate;
+}
+.cs-hero__cutout {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: min(80vh, 760px);
+  object-fit: contain;
+  object-position: bottom center;
+  filter: var(--cut-shadow);
+  /* Portraits end in a straight crop (waist): fade it into the next section instead of a hard edge. */
+  -webkit-mask-image: linear-gradient(to top, transparent 0, #000 9%);
+  mask-image: linear-gradient(to top, transparent 0, #000 9%);
+}
+.cs-hero__backdrop {
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  bottom: 6%;
+  width: min(88%, 520px);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--accent) 22%, var(--bg));
+}
+
+/* Editor, before the photo: a silhouette placeholder. */
+.cs-hero__figure:not(:has(.cs-hero__cutout)) .cs-hero__backdrop { opacity: 0.6; }
+@media (max-width: 900px) {
+  .cs-hero--cutout { grid-template-columns: 1fr; padding-top: clamp(32px, 6vh, 64px); }
+  .cs-hero--cutout .cs-hero__inner { padding-bottom: 0; }
+  .cs-hero__figure { min-height: 0; margin-top: 8px; }
+  .cs-hero__cutout { max-height: 58vh; }
+  .cs-hero__backdrop { width: min(80%, 360px); }
+}
+
+/* Per template */
+.cs--editorial .cs-hero__backdrop {
+  background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--accent) 34%, var(--bg)), color-mix(in oklab, var(--accent) 14%, var(--bg)) 70%);
+}
+.cs--noite .cs-hero--cutout { --cut-shadow: drop-shadow(0 0 1.5px color-mix(in oklab, var(--accent) 80%, white)) drop-shadow(0 0 28px color-mix(in oklab, var(--accent) 55%, transparent)) drop-shadow(0 30px 40px rgb(0 0 0 / 0.5)); }
+.cs--noite .cs-hero__backdrop { border-radius: 50%; background: radial-gradient(closest-side, color-mix(in oklab, var(--accent) 45%, transparent), transparent); filter: blur(10px); width: min(100%, 620px); }
+.cs--estudio .cs-hero__backdrop { border-radius: calc(var(--radius) * 2); transform: translateX(-50%) rotate(-5deg); background: var(--accent); bottom: 10%; width: min(76%, 440px); aspect-ratio: 4 / 5; }
+.cs--minimal .cs-hero--cutout { border-bottom: 1px solid var(--ink); --cut-shadow: drop-shadow(0 18px 22px rgb(0 0 0 / 0.14)); }
+.cs--minimal .cs-hero__backdrop { border-radius: 0; background: none; border: 1px solid var(--ink); width: min(72%, 420px); aspect-ratio: 3 / 4; bottom: 0; transform: translateX(-42%); }
+.cs--revista .cs-hero__backdrop { border-radius: 0; aspect-ratio: 4 / 5; width: min(74%, 430px); bottom: 0; background: color-mix(in oklab, var(--accent) 88%, var(--bg)); box-shadow: 12px 12px 0 color-mix(in oklab, var(--ink) 12%, transparent); }
+.cs--revista .cs-hero__cutout { filter: var(--cut-shadow) saturate(0.9) contrast(1.05); }
+.cs--poster .cs-hero--cutout { --cut-shadow: drop-shadow(10px 10px 0 var(--ink)); }
+.cs--poster .cs-hero__backdrop { border-radius: 0; background: var(--ink); width: min(70%, 400px); aspect-ratio: 3 / 4; bottom: 0; transform: translateX(-38%); }
+.cs--sereno .cs-hero__backdrop { border-radius: 999px 999px 0 0; aspect-ratio: 3 / 4; width: min(78%, 440px); bottom: 0; background: color-mix(in oklab, var(--accent) 26%, var(--bg)); }
+.cs--sereno .cs-hero--cutout { --cut-shadow: drop-shadow(0 24px 30px color-mix(in oklab, var(--accent) 30%, rgb(0 0 0 / 0.15))); }
+.cs--codigo .cs-hero--cutout { --cut-shadow: drop-shadow(0 0 1px var(--accent)) drop-shadow(0 0 22px color-mix(in oklab, var(--accent) 40%, transparent)); }
+.cs--codigo .cs-hero__backdrop {
+  border-radius: 12px;
+  aspect-ratio: 4 / 5;
+  width: min(76%, 430px);
+  bottom: 4%;
+  border: 1px solid color-mix(in oklab, var(--accent) 60%, transparent);
+  background:
+    linear-gradient(color-mix(in oklab, var(--accent) 14%, transparent) 1px, transparent 1px) 0 0 / 100% 22px,
+    color-mix(in oklab, var(--accent) 6%, var(--card));
+}
+.cs--atelier .cs-hero--cutout { --cut-shadow: drop-shadow(0 34px 40px rgb(0 0 0 / 0.55)); }
+.cs--atelier .cs-hero__backdrop { border-radius: 999px 999px 0 0; background: none; border: 1px solid var(--accent); aspect-ratio: 3 / 4.2; width: min(74%, 420px); bottom: 0; }
+.cs--atelier .cs-hero__backdrop::after { content: ""; position: absolute; inset: 14px 14px 0; border-radius: inherit; background: color-mix(in oklab, var(--accent) 10%, var(--bg)); }
+.cs--gradiente .cs-hero__backdrop {
+  border-radius: 42% 58% 54% 46% / 48% 40% 60% 52%;
+  background: linear-gradient(135deg, var(--accent), color-mix(in oklab, var(--accent) 50%, #ff6ad5), color-mix(in oklab, var(--accent) 40%, #4fd8ff));
+  animation: cs-blob 14s ease-in-out infinite alternate;
+}
+@keyframes cs-blob {
+  50% { border-radius: 58% 42% 40% 60% / 56% 52% 48% 44%; transform: translateX(-50%) rotate(8deg); }
+}
+@media (prefers-reduced-motion: reduce) { .cs--gradiente .cs-hero__backdrop { animation: none; } }
+.cs--still .cs-hero__backdrop { animation: none; }

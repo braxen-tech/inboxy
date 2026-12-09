@@ -68,3 +68,14 @@ describe("hero cover image", () => {
     expect(r.success).toBe(false);
   });
 });
+
+describe("hero cutout", () => {
+  it("accepts the cutout layout with an https image", () => {
+    const hero = sectionSchema.parse({ id: "h", type: "hero", variant: "cutout", props: { cutoutUrl: "https://cdn.example.com/me.webp" } });
+    expect(hero.type === "hero" && hero.props.cutoutUrl).toBe("https://cdn.example.com/me.webp");
+  });
+
+  it("rejects a cutout that is not https", () => {
+    expect(sectionSchema.safeParse({ id: "h", type: "hero", props: { cutoutUrl: "data:image/png;base64,AAAA" } }).success).toBe(false);
+  });
+});

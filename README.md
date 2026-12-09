@@ -178,7 +178,10 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
   Noite, Estúdio, Minimal, Revista, Pôster, Sereno, Código, Atelier e Gradiente. Cada um muda a estrutura, não só as
   cores (`TEMPLATE_TRAITS`: layout automático das ofertas, 3D, granulado, faixa de produtos; estilos `.cs--{id}` em
   `site.css`). Imagens têm lugares fixos: a foto do criador e uma capa opcional no topo, com três layouts (imagem ao
-  lado, centralizado com a capa em faixa, capa ocupando o topo) e a escolha da parte visível do corte. Usa Lenis +
+  lado, centralizado com a capa em faixa, capa ocupando o topo) e a escolha da parte visível do corte. O layout
+  **Foto recortada** remove o fundo da foto do criador no próprio navegador (transformers.js + modelo MODNet,
+  Apache-2.0, ~25 MB baixados uma vez do Hugging Face; a foto não vai para nenhum serviço de IA) e guarda só o recorte.
+  Uploads de imagem da loja: `/api/store/upload-image` (URL assinada no bucket público `store-images`, 5 MB). Usa Lenis +
   GSAP para o scroll e Three.js (`@react-three/fiber`) no hero de Editorial, Noite e Estúdio, carregado só no desktop,
   quando visível e sem `prefers-reduced-motion`. A home é uma lista de seções prontas (topo, ofertas, sobre,
   depoimentos, FAQ, vídeo, links, chamada final, captura de e-mail), montada no **editor da página** (`/editor/{slug}`):

@@ -164,7 +164,10 @@ function HeroSection({ s, ctx }: { s: SectionOf<"hero">; ctx: Ctx }) {
   const headline = s.props.headline || store.displayName;
   const cover = s.props.coverUrl;
   const objectPosition = OBJECT_POSITION[s.props.coverPosition ?? "center"];
-  const variant = s.variant === "cover" && !cover && !ctx.edit ? "centered" : s.variant;
+  const cutout = s.props.cutoutUrl;
+  // Without its image a layout falls back to the closest one on the public page (the editor shows a hint).
+  const variant =
+    s.variant === "cover" && !cover && !ctx.edit ? "centered" : s.variant === "cutout" && !cutout && !ctx.edit ? "split" : s.variant;
   const sideImage = cover ?? store.photoUrl;
 
   const inner = (
@@ -197,6 +200,7 @@ function HeroSection({ s, ctx }: { s: SectionOf<"hero">; ctx: Ctx }) {
         )}
       </div>
       {variant === "cover" && !cover && <Hint ctx={ctx}>Escolha uma imagem de capa no painel: ela ocupa todo o topo.</Hint>}
+      {variant === "cutout" && !cutout && <Hint ctx={ctx}>Envie sua foto no painel: o fundo é removido e você aparece aqui.</Hint>}
     </div>
   );
 
@@ -210,6 +214,22 @@ function HeroSection({ s, ctx }: { s: SectionOf<"hero">; ctx: Ctx }) {
           </div>
         )}
         {inner}
+      </section>
+    );
+  }
+
+  if (variant === "cutout") {
+    return (
+      <section className="cs-hero cs-hero--cutout">
+        <div className="cs-hero__art" aria-hidden />
+        {inner}
+        <div className="cs-hero__figure">
+          <div className="cs-hero__backdrop" aria-hidden />
+          {cutout && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={cutout} alt={store.displayName} className="cs-hero__cutout" fetchPriority="high" />
+          )}
+        </div>
       </section>
     );
   }
