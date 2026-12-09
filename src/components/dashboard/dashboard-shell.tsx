@@ -113,7 +113,7 @@ function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOp
           icon: ListChecks,
           badge: nav.setupPending,
         },
-        atendimento && { href: "inbox", label: t("inbox"), icon: MessagesSquare, badge: nav.unassignedCount },
+        { href: "inbox", label: t("inbox"), icon: MessagesSquare, badge: nav.unassignedCount },
         atendimento && { href: "leads", label: t("leads"), icon: Contact },
         atendimento && isAdmin && { href: "agent", label: t("aiAgent"), icon: Bot },
         // Products the AI agent sells in the chat (Stripe catalog): only useful with the agent.

@@ -1,7 +1,7 @@
 /* Inboxy website chat. Usage:
  *   <script src="https://inboxy.braxentech.com/widget.js" data-key="pk_..." async></script>
  * Draws a chat button; the conversation runs in an isolated iframe served by Inboxy.
- * Optional API: window.Inboxy.open() / .close() / .toggle()
+ * Optional API: window.Inboxy.open() / .close() / .toggle() / .isOpen() / .wasOpened()
  */
 (function () {
   if (window.Inboxy && window.Inboxy.__loaded) return;
@@ -48,8 +48,10 @@
     btn.innerHTML = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
 
     var isOpen = false;
+    var wasOpened = false;
     function setOpen(v) {
       isOpen = v;
+      if (v) wasOpened = true;
       if (v && !frame.src) frame.src = src;
       frame.classList.toggle("open", v);
       btn.setAttribute("aria-label", v ? "Fechar chat" : "Abrir chat");
@@ -69,6 +71,8 @@
       open: function () { setOpen(true); },
       close: function () { setOpen(false); },
       toggle: function () { setOpen(!isOpen); },
+      isOpen: function () { return isOpen; },
+      wasOpened: function () { return wasOpened; },
     };
   }
 

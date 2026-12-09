@@ -35,7 +35,7 @@ export default async function DashboardLayout({ children, params }: LayoutProps)
 
   const atendimento = org.modules.includes("atendimento");
   const [unassignedCount, setupPending] = await Promise.all([
-    atendimento ? countUnassignedConversations(org.id) : Promise.resolve(0),
+    countUnassignedConversations(org.id),
     atendimento && role === "admin"
       ? getOnboardingState(getAdminClient(), org.id, org.owner_user_id).then(pendingRequiredSteps)
       : Promise.resolve(0),

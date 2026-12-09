@@ -175,6 +175,26 @@ export type StorePageSection = z.infer<typeof sectionSchema>;
 export type SectionType = StorePageSection["type"];
 export type SectionOf<T extends SectionType> = Extract<StorePageSection, { type: T }>;
 
+/** Seconds on the page before the AI opens by itself; 0 = never. */
+export const ASSISTANT_AUTO_OPEN = [0, 10, 20, 30, 60] as const;
+
+export const assistantSchema = z.object({
+  enabled: z.boolean().optional().default(false),
+  autoOpenSeconds: z
+    .number()
+    .int()
+    .optional()
+    .default(0)
+    .transform((n) => ((ASSISTANT_AUTO_OPEN as readonly number[]).includes(n) ? n : 0)),
+  sound: z.boolean().optional().default(false),
+  /** First words the AI says when it opens by itself. */
+  greeting: text(140),
+  /** How the AI should talk and anything it must know beyond the catalog. */
+  instructions: text(1500),
+});
+export type StoreAssistant = z.infer<typeof assistantSchema>;
+export const DEFAULT_ASSISTANT: StoreAssistant = { enabled: false, autoOpenSeconds: 0, sound: false, greeting: "", instructions: "" };
+
 export const storePageSchema = z.object({
   version: z.literal(1).optional().default(1),
   theme: z.unknown().transform((v) => parseStoreTheme(v)),
@@ -193,6 +213,8 @@ export const storePageSchema = z.object({
     .default({ displayName: "", bio: "", photoUrl: null, socialLinks: [] }),
   /** Shown next to the price on every sales page (/p and /c), not on the home. */
   salesPage: z.object({ guarantee: text(300) }).optional().default({ guarantee: "" }),
+  /** The AI on the store pages (site chat channel). It learns the catalog from the store itself. */
+  assistant: assistantSchema.optional().default(DEFAULT_ASSISTANT),
   sections: z.array(sectionSchema).max(30),
 });
 export type StorePage = Omit<z.infer<typeof storePageSchema>, "theme"> & { theme: StoreTheme };

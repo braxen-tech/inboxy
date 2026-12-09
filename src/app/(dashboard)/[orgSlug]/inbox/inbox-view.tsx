@@ -119,8 +119,10 @@ export function InboxView(props: {
   initialCursor: Cursor | null;
   initialConversationId: string | null;
   members: Member[];
+  /** Payment links from the chat (customer-service companies only). */
+  canCharge: boolean;
 }) {
-  const { orgSlug, role, currentUserId, tabs, members } = props;
+  const { orgSlug, role, currentUserId, tabs, members, canCharge } = props;
   const router = useRouter();
   const isDesktop = useMediaQuery((t) => t.breakpoints.up("md"));
   const [tab, setTab] = useState<InboxTab>(props.initialTab);
@@ -306,6 +308,7 @@ export function InboxView(props: {
               currentUserId={currentUserId}
               conversationId={selectedId}
               members={members}
+              canCharge={canCharge}
               memberName={memberName}
               onBack={isDesktop ? undefined : () => setSelectedId(null)}
               onChanged={() => {
@@ -331,12 +334,13 @@ function ThreadPane(props: {
   currentUserId: string;
   conversationId: string;
   members: Member[];
+  canCharge: boolean;
   memberName: (id: string | null) => string | null;
   onBack?: () => void;
   onChanged: () => void;
   onGone: () => void;
 }) {
-  const { orgSlug, role, currentUserId, conversationId, members, memberName, onBack, onChanged, onGone } = props;
+  const { orgSlug, role, currentUserId, conversationId, members, canCharge, memberName, onBack, onChanged, onGone } = props;
   const [thread, setThread] = useState<ConversationThread | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -501,7 +505,7 @@ function ThreadPane(props: {
               Resolver
             </Button>
           )}
-          {thread.status !== "closed" && canReply && (
+          {thread.status !== "closed" && canReply && canCharge && (
             <Button size="small" variant="outlined" startIcon={<Receipt size={14} />} disabled={pending}
               onClick={() => setChargeOpen(true)}>
               Cobrar

@@ -54,6 +54,8 @@ export interface Storefront {
   banner: StoreBannerData | null;
   bannerPromoCodeId?: string;
   chatWidgetKey: string | null;
+  /** How the AI behaves on the store (set in the editor's "IA" tab); null when it is off. */
+  assistant?: { autoOpenSeconds: number; sound: boolean; greeting: string } | null;
 }
 
 const LEGACY_BLOCK_COLUMNS =
@@ -126,7 +128,7 @@ export async function loadOfferCatalog(db: SupabaseClient, orgId: string, page: 
 
 /** Assembles the site data from a page and its resolved offers (also used by the editor preview). */
 export function buildStorefront(
-  base: Pick<Storefront, "org" | "banner" | "bannerPromoCodeId" | "chatWidgetKey">,
+  base: Pick<Storefront, "org" | "banner" | "bannerPromoCodeId" | "chatWidgetKey" | "assistant">,
   page: StorePage,
   offersBySection: Record<string, StoreOffer[]>,
 ): Storefront {
@@ -182,12 +184,16 @@ export async function getStorefront(db: SupabaseClient, slug: string): Promise<S
   }
 
   const webKey = (web?.config as { public_key?: string } | null)?.public_key ?? null;
+  const chatOn = (page.assistant.enabled || !!org.store_chat_enabled) && web?.status === "active" && !!webKey;
   return buildStorefront(
     {
       org: { id: org.id, slug: org.slug, name: org.name },
       banner: bannerRow ?? null,
       bannerPromoCodeId,
-      chatWidgetKey: org.store_chat_enabled && web?.status === "active" && webKey ? webKey : null,
+      chatWidgetKey: chatOn ? webKey : null,
+      assistant: chatOn
+        ? { autoOpenSeconds: page.assistant.autoOpenSeconds, sound: page.assistant.sound, greeting: page.assistant.greeting }
+        : null,
     },
     page,
     resolvePageOffers(page, catalog),

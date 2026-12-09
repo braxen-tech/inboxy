@@ -1,3 +1,4 @@
+import { loadStoreAssistantContext } from "@/application/services/store-assistant";
 import { orgAiCredentials } from "@/infrastructure/adapters/ai/language-model";
 import { parseLeadCapture } from "@/lib/lead-capture";
 import { isAuthErrorMessage } from "@/lib/ai-models";
@@ -244,11 +245,16 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
       historyLength: history.length,
     });
 
+    // Creator stores: the AI knows the live catalog (prices, links, course contents) and the store's FAQ.
+    const store = await loadStoreAssistantContext(db, org);
+    const systemPrompt = store && !org.system_prompt?.trim() ? store.prompt : org.system_prompt;
+    const knowledgeBase = [org.knowledge_base, store?.knowledge].filter((k) => k && String(k).trim()).join("\n\n");
+
     const aiCredentials = orgAiCredentials(org);
     let keyRejected = false;
     const agentResult = await agentRunner.run({
-      systemPrompt: org.system_prompt,
-      knowledgeBase: org.knowledge_base,
+      systemPrompt,
+      knowledgeBase,
       history,
       tools,
       toolContext,

@@ -294,6 +294,13 @@ The owner will receive a magic link email to access the dashboard.
   devolveu máscaras erradas nos testes). O navegador baixa o modelo de `huggingface.co` na primeira vez; se esse
   domínio estiver bloqueado na rede do criador, o recorte falha com uma mensagem e ele pode usar outro layout. O
   recorte (WebP com transparência) vai para `store-images` e fica em `hero.props.cutoutUrl`.
+- **IA na loja:** ligada em `store_page.assistant.enabled` (aba IA do editor). Publicar com ela ligada cria ou reativa
+  o canal `web` (mantém a configuração de quem já usa o chat no próprio site) e grava `store_chat_enabled`. A cada
+  resposta, `loadStoreAssistantContext` (`src/application/services/store-assistant.ts`) monta a base de
+  conhecimento com o catálogo ativo e usa `storeAssistantPrompt` como instruções quando a empresa não escreveu as
+  suas. As conversas caem no Inbox, que agora vale para os dois módulos (agentes inclusive); a cota de mensagens é a
+  do plano (Loja 300, Loja + Cursos 1.000). IA "não responde" na loja: confira se o canal `web` está ativo, se a loja
+  está ligada e se a página foi publicada depois de ligar a IA.
 - **Analytics:** eventos PostHog `store_page_view`, `store_block_click` (por item da página) e `store_social_click`,
   lidos por `/api/store/analytics` (precisa de `POSTHOG_PERSONAL_API_KEY` e `POSTHOG_PROJECT_ID`).
 

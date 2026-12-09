@@ -7,6 +7,7 @@ import { requireOrgAdminWithModule } from "@/lib/authz-server";
 import { hasFeature } from "@/lib/plans";
 import { storePageSchema, type StorePage } from "@/lib/store-page";
 import { logger } from "@/lib/logger";
+import { ensureStoreChatConnection } from "@/application/services/store-assistant";
 
 /** Server side of the page editor: autosave the draft, publish it, discard it. */
 
@@ -97,6 +98,7 @@ export async function publishStorePage(raw: { orgSlug: string; page: unknown }):
       store_display_name: page.profile.displayName || null,
       store_bio: page.profile.bio || null,
       store_photo_url: page.profile.photoUrl || null,
+      store_chat_enabled: page.assistant.enabled,
     })
     .eq("id", org.id);
   if (error) {
@@ -112,7 +114,13 @@ export async function publishStorePage(raw: { orgSlug: string; page: unknown }):
       .insert(links.map((l, i) => ({ organization_id: org.id, platform: l.platform, url: l.url.trim(), position: i })));
   }
 
+  if (page.assistant.enabled) {
+    const chat = await ensureStoreChatConnection(db, org.id, page);
+    if (!chat.ok) logger.error("Store page published but the AI chat could not be turned on", { orgId: org.id });
+  }
+
   revalidatePath(`/s/${org.slug}`, "layout");
+  revalidatePath(`/${org.slug}/integrations`);
   return { ok: true, publishedAt: now };
 }
 

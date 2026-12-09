@@ -5,7 +5,7 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { notifyHandoff } from "@/application/services/handoff-notifications";
 import { AesSecretStore } from "@/infrastructure/crypto/aes-secret-store";
 import { createMessagingChannel } from "@/infrastructure/adapters/messaging-channel-factory";
-import { requireOrgMemberWithModule } from "@/lib/authz-server";
+import { requireOrgMember } from "@/lib/authz-server";
 import {
   canActOnConversation,
   canViewConversation,
@@ -23,9 +23,9 @@ import { cancelPendingFollowups } from "@/application/services/cancel-pending-fo
 import { listTeamMembers } from "@/application/services/team";
 import { logger } from "@/lib/logger";
 
-/** Every Inbox action: member of a company with the "atendimento" module. */
+/** Every Inbox action: any member (companies and creator stores both have an Inbox). */
 function requireInbox(orgSlug: string) {
-  return requireOrgMemberWithModule(orgSlug, "atendimento");
+  return requireOrgMember(orgSlug);
 }
 
 /** One page of a tab. Without `cursor`: the newest page (also used by the 5s poll). */

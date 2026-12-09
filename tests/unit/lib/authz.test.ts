@@ -46,8 +46,10 @@ describe("decideDashboardAccess", () => {
     }
   });
 
-  it("agents of a creator-only company get 404 (no Inbox there)", () => {
-    expect(decideDashboardAccess({ orgSlug: "ju", section: "inbox", role: "agent", modules: influencer })).toEqual({ kind: "not_found" });
+  it("creator stores have the Inbox too: agents answer what the store's AI hands off", () => {
+    expect(decideDashboardAccess({ orgSlug: "ju", section: "inbox", role: "agent", modules: influencer })).toEqual({ kind: "allow" });
+    expect(decideDashboardAccess({ orgSlug: "ju", section: "store", role: "agent", modules: influencer })).toEqual({ kind: "redirect", to: "/ju/inbox" });
+    expect(decideDashboardAccess({ orgSlug: "ju", section: "inbox", role: "admin", modules: influencer })).toEqual({ kind: "allow" });
   });
 
   it("admins are limited to the company's modules", () => {
@@ -55,7 +57,7 @@ describe("decideDashboardAccess", () => {
       kind: "redirect",
       to: "/acme/inbox",
     });
-    expect(decideDashboardAccess({ orgSlug: "ju", section: "inbox", role: "admin", modules: influencer })).toEqual({
+    expect(decideDashboardAccess({ orgSlug: "ju", section: "leads", role: "admin", modules: influencer })).toEqual({
       kind: "redirect",
       to: "/ju/store",
     });
@@ -86,7 +88,7 @@ describe("activeModules", () => {
   const completo = ["atendimento", "criador"] as const;
 
   it("creator-only admins never reach customer-service pages", () => {
-    for (const section of ["home", "getting-started", "inbox", "leads", "payments", "kb", "agent", "catalog"]) {
+    for (const section of ["home", "getting-started", "leads", "payments", "kb", "agent", "catalog"]) {
       expect(decideDashboardAccess({ orgSlug: "ju", section, role: "admin", modules: influencer }), section).toEqual({
         kind: "redirect",
         to: "/ju/store",

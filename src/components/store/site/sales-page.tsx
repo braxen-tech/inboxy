@@ -55,6 +55,7 @@ export function SalesPage({
       cta={{ href: "#comprar", label: "Comprar" }}
       socialLinks={store.socialLinks}
       chatWidgetKey={store.chatWidgetKey}
+      assistant={store.assistant}
     >
       <div className="cs-sale-page">
         <section className="cs-section cs-hero cs-sale" style={{ minHeight: 0 }}>

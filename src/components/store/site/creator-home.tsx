@@ -64,6 +64,7 @@ export function CreatorHome({ store, cancelled, edit = false }: { store: Storefr
       cta={hasOffers && offersAnchor ? { href: offersAnchor, label: "Ver produtos" } : undefined}
       socialLinks={store.socialLinks}
       chatWidgetKey={edit ? null : store.chatWidgetKey}
+      assistant={edit ? null : store.assistant}
       still={edit}
       banner={
         store.banner ? (

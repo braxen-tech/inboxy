@@ -181,7 +181,12 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
   lado, centralizado com a capa em faixa, capa ocupando o topo) e a escolha da parte visível do corte. O layout
   **Foto recortada** remove o fundo da foto do criador no próprio navegador (transformers.js + modelo MODNet,
   Apache-2.0, ~25 MB baixados uma vez do Hugging Face; a foto não vai para nenhum serviço de IA) e guarda só o recorte.
-  Uploads de imagem da loja: `/api/store/upload-image` (URL assinada no bucket público `store-images`, 5 MB). Usa Lenis +
+  Uploads de imagem da loja: `/api/store/upload-image` (URL assinada no bucket público `store-images`, 5 MB).
+  **IA na loja** (aba IA do editor, `store_page.assistant`): o chat do site aparece nas páginas da loja, a IA conhece o
+  catálogo vivo (cursos com módulos e aulas, produtos, agendamentos, FAQ, garantia; preço e link de compra sempre do
+  banco) e pode abrir sozinha depois de alguns segundos, com som opcional (no celular, um balão). Criadores também
+  têm Conversas (Inbox) e agentes humanos; nas Integrações, só a IA na loja, e WhatsApp, Instagram, Messenger e
+  Telegram aparecem como "Em breve". Usa Lenis +
   GSAP para o scroll e Three.js (`@react-three/fiber`) no hero de Editorial, Noite e Estúdio, carregado só no desktop,
   quando visível e sem `prefers-reduced-motion`. A home é uma lista de seções prontas (topo, ofertas, sobre,
   depoimentos, FAQ, vídeo, links, chamada final, captura de e-mail), montada no **editor da página** (`/editor/{slug}`):

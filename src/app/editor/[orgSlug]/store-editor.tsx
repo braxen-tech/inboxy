@@ -43,6 +43,7 @@ import { PREVIEW_EDITOR, PREVIEW_FRAME, type FrameMessage } from "@/lib/store-pr
 import { discardStorePageDraft, publishStorePage, saveStorePageDraft } from "./actions";
 import { SalesPageForm, SectionForm, type FormCtx } from "./section-forms";
 import { StylePanel } from "./style-panel";
+import { AssistantPanel } from "./assistant-panel";
 import { PromoBannerForm, type CourseOption, type DigitalProductOption, type DiscountOption, type StoreBanner } from "./promo-banner-form";
 
 type SaveState = "idle" | "saving" | "saved" | "error" | "conflict";
@@ -62,7 +63,7 @@ interface Props {
   banner: StoreBanner | null;
   discounts: DiscountOption[];
   initialSection: string | null;
-  initialTab: "sections" | "style";
+  initialTab: "sections" | "style" | "ai";
 }
 
 export function StoreEditor(props: Props) {
@@ -71,7 +72,7 @@ export function StoreEditor(props: Props) {
   const page = history.present;
   const dispatch = useCallback((a: PageAction) => dispatchHistory(a), []);
 
-  const [tab, setTab] = useState<"sections" | "style">(props.initialTab);
+  const [tab, setTab] = useState<"sections" | "style" | "ai">(props.initialTab);
   const [selected, setSelected] = useState<Selected>(() => {
     if (!props.initialSection) return null;
     if (props.initialSection === "banner" || props.initialSection === "sales") return props.initialSection;
@@ -385,6 +386,7 @@ export function StoreEditor(props: Props) {
                   [
                     ["sections", "Seções"],
                     ["style", "Estilo"],
+                    ["ai", "IA"],
                   ] as const
                 ).map(([v, l]) => (
                   <button
@@ -400,7 +402,9 @@ export function StoreEditor(props: Props) {
                 ))}
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-3">
-                {tab === "style" ? (
+                {tab === "ai" ? (
+                  <AssistantPanel orgSlug={props.orgSlug} assistant={page.assistant} dispatch={dispatch} />
+                ) : tab === "style" ? (
                   <StylePanel theme={page.theme} dispatch={dispatch} />
                 ) : (
                   <SectionsList

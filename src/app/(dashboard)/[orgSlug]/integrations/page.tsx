@@ -32,6 +32,8 @@ import { ApiKeysForm } from "./api-keys-form";
 import { listApiKeys } from "@/application/services/api-keys";
 import { PlugZap } from "lucide-react";
 import { isComingSoon } from "@/lib/coming-soon";
+import Button from "@mui/material/Button";
+import { parseStorePage } from "@/lib/store-page";
 
 export const metadata: Metadata = { title: "Integrações · Inboxy" };
 
@@ -180,6 +182,7 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
   const web = connections.find((c) => c.channel === "web");
   const isWebActive = web?.status === "active";
   const webCfg = (web?.config ?? {}) as Record<string, unknown>;
+  const storeAiOn = isWebActive && !!parseStorePage(org.store_page)?.assistant.enabled;
 
   const { data: payRows } = await getAdminClient()
     .from("payment_connections")
@@ -333,6 +336,39 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
             }}
           />
         </IntegrationCard>
+        </IntegrationSection>
+      )}
+
+      {!atendimento && criador && (
+        <IntegrationSection
+          title="Conversas"
+          description="Onde a IA conversa com o seu público. As conversas aparecem em Conversas, e você ou a sua equipe respondem quando a IA transferir."
+        >
+          <IntegrationCard
+            name="IA na sua loja"
+            description="Tira dúvidas sobre os seus cursos, produtos e mentorias e envia o link de compra"
+            summary={storeAiOn ? "Ativa na sua loja" : "Desligada"}
+            icon={<WebChatIcon />}
+            status={storeAiOn ? "active" : "pending"}
+          >
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              A IA aparece no canto das páginas da sua loja e já conhece tudo o que você vende: preços, descrições, aulas,
+              perguntas frequentes e garantia. Ligue, escolha se ela abre sozinha e publique no editor.
+            </Typography>
+            <Button variant="contained" color="secondary" href={`/editor/${orgSlug}?tab=ia`}>
+              {storeAiOn ? "Ajustar no editor" : "Ligar no editor"}
+            </Button>
+          </IntegrationCard>
+          {[
+            { name: "WhatsApp", description: "A IA responde no seu WhatsApp", icon: <WhatsAppIcon /> },
+            { name: "Instagram Direct", description: "A IA responde as mensagens diretas do seu Instagram", icon: <InstagramIcon /> },
+            { name: "Messenger", description: "A IA responde as mensagens da sua Página do Facebook", icon: <MessengerIcon /> },
+            { name: "Telegram", description: "A IA responde no seu bot do Telegram", icon: <TelegramIcon /> },
+          ].map((c) => (
+            <IntegrationCard key={c.name} name={c.name} description={c.description} summary="" icon={c.icon} status="pending" comingSoon>
+              {null}
+            </IntegrationCard>
+          ))}
         </IntegrationSection>
       )}
 

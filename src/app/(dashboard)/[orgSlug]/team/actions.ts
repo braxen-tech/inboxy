@@ -21,9 +21,6 @@ export async function inviteMemberAction(raw: z.infer<typeof inviteSchema>) {
   if (!parsed.success) return { error: "Informe um e-mail válido." };
   const auth = await requireOrgAdmin(parsed.data.orgSlug);
   if (!auth.ok) return { error: auth.error };
-  if (parsed.data.role === "agent" && !auth.org.modules.includes("atendimento")) {
-    return { error: "Agentes atendem no Inbox, que não faz parte do seu plano. Convide como administrador." };
-  }
 
   const db = getAdminClient();
   const email = normalizeEmail(parsed.data.email);
@@ -65,9 +62,6 @@ export async function changeMemberRoleAction(orgSlug: string, userId: string, ro
   if (!auth.ok) return { error: auth.error };
   if (userId === auth.org.owner_user_id) return { error: "O dono da empresa é sempre administrador." };
   if (userId === auth.user.id) return { error: "Você não pode alterar o seu próprio papel." };
-  if (role === "agent" && !auth.org.modules.includes("atendimento")) {
-    return { error: "Agentes atendem no Inbox, que não faz parte do seu plano." };
-  }
 
   const { error } = await getAdminClient()
     .from("organization_members")

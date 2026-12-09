@@ -74,7 +74,7 @@ export default async function EditorPage({ params, searchParams }: Props) {
       banner={banner ?? null}
       discounts={discounts ?? []}
       initialSection={section ?? null}
-      initialTab={tab === "estilo" ? "style" : "sections"}
+      initialTab={tab === "estilo" ? "style" : tab === "ia" ? "ai" : "sections"}
     />
   );
 }

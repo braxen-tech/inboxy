@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Script from "next/script";
+import { StoreAssistantNudge } from "./store-assistant-nudge";
 import { useRef, type CSSProperties, type ReactNode } from "react";
 import { storeThemeToCssVars, TEMPLATE_TRAITS, type StoreTheme } from "@/lib/store-theme";
 import { useCreatorMotion } from "./use-creator-motion";
@@ -34,6 +35,7 @@ export function CreatorSiteShell({
   cta,
   socialLinks,
   chatWidgetKey,
+  assistant = null,
   banner,
   still = false,
   children,
@@ -46,6 +48,8 @@ export function CreatorSiteShell({
   cta?: ShellNavLink;
   socialLinks: { platform: string; url: string }[];
   chatWidgetKey: string | null;
+  /** Auto-open settings of the store's AI (editor "IA" tab). */
+  assistant?: { autoOpenSeconds: number; sound: boolean; greeting: string } | null;
   banner?: ReactNode;
   /** Editor preview: no scroll motion (content changes on every keystroke and must show at once). */
   still?: boolean;
@@ -114,6 +118,9 @@ export function CreatorSiteShell({
 
       {chatWidgetKey && (
         <Script src="/widget.js" data-key={chatWidgetKey} strategy="lazyOnload" />
+      )}
+      {chatWidgetKey && assistant && assistant.autoOpenSeconds > 0 && (
+        <StoreAssistantNudge orgSlug={orgSlug} {...assistant} />
       )}
     </div>
   );

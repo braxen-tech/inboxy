@@ -8,7 +8,7 @@ import { creatorModuleEnabled } from "@/lib/features";
  * - agent: member with role "agent" — only the Inbox
  *
  * What (per company, `organizations.modules`):
- * - atendimento: Inbox, AI agent, knowledge base, channels, Google Agenda
+ * - atendimento: AI agent setup, knowledge base, every channel, Google Agenda, Leads, payments in the chat
  * - criador: store, digital products, courses, mentoring, customers, e-mails, finances
  */
 
@@ -76,7 +76,7 @@ export function isPlatformAdminEmail(
 export const SECTION_MODULE: Record<string, OrgModule | readonly OrgModule[]> = {
   home: "atendimento",
   "getting-started": "atendimento",
-  inbox: "atendimento",
+  // The Inbox is shared: creators answer the conversations from the AI on their store (and their agents too).
   leads: "atendimento",
   payments: "atendimento",
   kb: "atendimento",
@@ -121,8 +121,6 @@ export function decideDashboardAccess(p: {
 }): DashboardDecision {
   const { orgSlug, section, role, modules } = p;
   if (!role) return { kind: "not_found" };
-  // Agents only work in the Inbox: a company without "atendimento" has nothing for them.
-  if (role === "agent" && !hasModule(modules, "atendimento")) return { kind: "not_found" };
   const home = homePathFor(orgSlug, role, modules);
 
   if (role === "agent" && (!section || !AGENT_SECTIONS.has(section))) {

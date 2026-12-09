@@ -14,7 +14,8 @@ export type PageAction =
   | { type: "setField"; id: string; path: string; value: string }
   | { type: "setTheme"; theme: StoreTheme }
   | { type: "setProfile"; profile: Partial<StorePage["profile"]> }
-  | { type: "setGuarantee"; text: string };
+  | { type: "setGuarantee"; text: string }
+  | { type: "setAssistant"; assistant: Partial<StorePage["assistant"]> };
 
 export function applyPageAction(page: StorePage, action: PageAction): StorePage {
   switch (action.type) {
@@ -69,6 +70,8 @@ export function applyPageAction(page: StorePage, action: PageAction): StorePage 
       return { ...page, profile: { ...page.profile, ...action.profile } };
     case "setGuarantee":
       return { ...page, salesPage: { ...page.salesPage, guarantee: action.text } };
+    case "setAssistant":
+      return { ...page, assistant: { ...page.assistant, ...action.assistant } };
   }
 }
 
@@ -115,6 +118,8 @@ function coalesceKey(action: PageAction): string | undefined {
       return `profile:${Object.keys(action.profile).sort().join(",")}`;
     case "setGuarantee":
       return "guarantee";
+    case "setAssistant":
+      return `assistant:${Object.keys(action.assistant).sort().join(",")}`;
     default:
       return undefined;
   }

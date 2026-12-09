@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgMemberWithModule } from "@/lib/authz-server";
+import { requireOrgMember } from "@/lib/authz-server";
 import { listInboxConversations, normalizeTab, tabsFor } from "@/application/services/inbox";
 import { listTeamMembers } from "@/application/services/team";
 import { InboxView } from "./inbox-view";
@@ -15,7 +15,7 @@ export const metadata = { title: "Inbox · Inboxy" };
 export default async function InboxPage({ params, searchParams }: Props) {
   const { orgSlug } = await params;
   const { tab: rawTab, c } = await searchParams;
-  const auth = await requireOrgMemberWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgMember(orgSlug);
   if (!auth.ok) notFound();
 
   const db = getAdminClient();
@@ -36,6 +36,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
       initialCursor={firstPage.nextCursor}
       initialConversationId={c ?? null}
       members={members.map((m) => ({ id: m.userId, name: m.displayName }))}
+      canCharge={auth.org.modules.includes("atendimento")}
     />
   );
 }
