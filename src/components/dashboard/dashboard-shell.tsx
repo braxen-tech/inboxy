@@ -30,7 +30,6 @@ import {
   Store,
   Sun,
   Tag,
-  User,
   Users,
   UsersRound,
   Wallet,
@@ -129,10 +128,8 @@ function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOp
                 label: t("myStore"),
                 icon: Store,
                 subItems: [
-                  { href: "store/profile", label: t("profile"), icon: User },
-                  { href: "store/content", label: t("content"), icon: LayoutGrid },
+                  { href: "/editor/{org}", label: t("editPage"), icon: LayoutGrid },
                   { href: "store/analytics", label: t("analytics"), icon: BarChart3 },
-                  { href: "store/theme", label: t("theme"), icon: Palette },
                   { href: "store/discounts", label: t("discounts"), icon: Tag },
                 ],
               },
@@ -381,7 +378,7 @@ function NavList({
                             <List component="div" disablePadding>
                               {[{ href, label, icon: ItemIcon }, ...subItems!].map(
                                 ({ href: subHref, label: subLabel, icon: SubIcon }) => {
-                                  const subPath = `/${orgSlug}/${subHref}`;
+                                  const subPath = subHref.startsWith("/") ? subHref.replace("{org}", orgSlug) : `/${orgSlug}/${subHref}`;
                                   return (
                                     <ListItemButton
                                       key={subHref}

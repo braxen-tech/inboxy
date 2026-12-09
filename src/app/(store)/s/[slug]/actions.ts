@@ -201,3 +201,30 @@ export async function createCourseCheckout(orgSlug: string, courseId: string, di
 
   return { url: checkoutResult.value.url };
 }
+
+const subscribeSchema = z.object({
+  orgSlug: z.string().trim().min(1).max(100),
+  email: z.email("Confira o e-mail.").max(200),
+  name: z.string().trim().max(120).optional(),
+});
+
+/** "Captura de e-mail" section: saves the visitor's e-mail in the creator's subscriber list. */
+export async function subscribeToStore(raw: z.infer<typeof subscribeSchema>): Promise<{ ok: true } | { error: string }> {
+  const parsed = subscribeSchema.safeParse(raw);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Confira o e-mail." };
+  const db = getAdminClient();
+  const { data: org } = await db.from("organizations").select("id").eq("slug", parsed.data.orgSlug).eq("store_enabled", true).maybeSingle();
+  if (!org) return { error: "Loja não encontrada." };
+
+  const { error } = await db
+    .from("store_subscribers")
+    .upsert(
+      { organization_id: org.id, email: parsed.data.email.trim().toLowerCase(), name: parsed.data.name || null },
+      { onConflict: "organization_id,email", ignoreDuplicates: true },
+    );
+  if (error) {
+    logger.error("Store e-mail capture failed", { orgSlug: parsed.data.orgSlug, error: error.message });
+    return { error: "Não foi possível cadastrar agora. Tente de novo." };
+  }
+  return { ok: true };
+}

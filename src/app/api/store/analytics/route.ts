@@ -1,6 +1,6 @@
 import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
-import { getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
+import { requireOrgAdminWithModule } from "@/lib/authz-server";
 
 const POSTHOG_HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com";
 const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "";
@@ -30,27 +30,17 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "PostHog não configurado. Verifique POSTHOG_PERSONAL_API_KEY e POSTHOG_PROJECT_ID." }, { status: 503 });
   }
 
-  const supabase = await getServerClientFromCookies();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  const orgSlug = req.nextUrl.searchParams.get("orgSlug") ?? "";
+  const days = req.nextUrl.searchParams.get("days") === "30" ? 30 : 7;
+  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: 403 });
 
-  const orgSlug = req.nextUrl.searchParams.get("orgSlug");
-  const days = parseInt(req.nextUrl.searchParams.get("days") ?? "7");
-  if (!orgSlug) return NextResponse.json({ error: "orgSlug obrigatório." }, { status: 400 });
-
-  const { data: org } = await supabase
-    .from("organizations")
-    .select("id")
-    .eq("slug", orgSlug)
-    .eq("owner_user_id", user.id)
-    .maybeSingle();
-  if (!org) return NextResponse.json({ error: "Org não encontrada." }, { status: 404 });
-
-  const orgId = org.id;
+  const orgId = auth.org.id;
   const since = `now() - interval ${days} day`;
+  const prevSince = `now() - interval ${days * 2} day`;
 
   try {
-    const [viewsRows, clicksRows, chatsRows, dailyRows, socialRows] = await Promise.all([
+    const [viewsRows, clicksRows, chatsRows, dailyRows, socialRows, prevRows] = await Promise.all([
       // Total page views
       hogql(`SELECT count() FROM events WHERE event = 'store_page_view' AND properties.org_id = '${orgId}' AND timestamp >= ${since}`),
       // Clicks per block
@@ -61,6 +51,8 @@ export async function GET(req: NextRequest) {
       hogql(`SELECT toDate(timestamp) as day, count() as views FROM events WHERE event = 'store_page_view' AND properties.org_id = '${orgId}' AND timestamp >= ${since} GROUP BY day ORDER BY day ASC`),
       // Social link clicks per platform
       hogql(`SELECT properties.platform, count() as clicks FROM events WHERE event = 'store_social_click' AND properties.org_id = '${orgId}' AND timestamp >= ${since} GROUP BY properties.platform ORDER BY clicks DESC`),
+      // Same numbers for the period before, to compare
+      hogql(`SELECT countIf(event = 'store_page_view'), countIf(event = 'store_block_click') FROM events WHERE event IN ('store_page_view', 'store_block_click') AND properties.org_id = '${orgId}' AND timestamp >= ${prevSince} AND timestamp < ${since}`),
     ]);
 
     const totalViews = Number(viewsRows?.[0]?.[0] ?? 0);
@@ -71,6 +63,7 @@ export async function GET(req: NextRequest) {
       totalViews,
       totalClicks,
       totalChats,
+      previous: { totalViews: Number(prevRows?.[0]?.[0] ?? 0), totalClicks: Number(prevRows?.[0]?.[1] ?? 0) },
       ctr: totalViews > 0 ? Math.round((totalClicks / totalViews) * 100) : 0,
       blockClicks: clicksRows.map((r) => ({
         blockId: r[0],

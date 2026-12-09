@@ -11,13 +11,13 @@ import type { SiteTemplate } from "@/lib/store-theme";
  * Editorial = character reveals and image wipes, Noite = pinned horizontal offers and a glow that follows the
  * mouse, Estúdio = stacked cards and a velocity marquee. With prefers-reduced-motion nothing moves.
  */
-export function useCreatorMotion(rootRef: RefObject<HTMLDivElement | null>, template: SiteTemplate) {
+export function useCreatorMotion(rootRef: RefObject<HTMLDivElement | null>, template: SiteTemplate, still = false) {
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     const $$ = <T extends Element = HTMLElement>(s: string) => Array.from(root.querySelectorAll<T>(s));
 
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (still || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       root.classList.add("cs--still");
       return;
     }
@@ -199,5 +199,5 @@ export function useCreatorMotion(rootRef: RefObject<HTMLDivElement | null>, temp
       gsap.ticker.remove(tick);
       lenis.destroy();
     };
-  }, [rootRef, template]);
+  }, [rootRef, template, still]);
 }

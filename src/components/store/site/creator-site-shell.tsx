@@ -34,6 +34,7 @@ export function CreatorSiteShell({
   socialLinks,
   chatWidgetKey,
   banner,
+  still = false,
   children,
 }: {
   theme: StoreTheme;
@@ -45,10 +46,12 @@ export function CreatorSiteShell({
   socialLinks: { platform: string; url: string }[];
   chatWidgetKey: string | null;
   banner?: ReactNode;
+  /** Editor preview: no scroll motion (content changes on every keystroke and must show at once). */
+  still?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  useCreatorMotion(ref, theme.template);
+  useCreatorMotion(ref, theme.template, still);
 
   const style = {
     ...storeThemeToCssVars(theme),
@@ -92,7 +95,7 @@ export function CreatorSiteShell({
         <div className="cs-footer__row">
           <div className="cs-footer__social">
             {socialLinks.map((s) => (
-              <a key={s.url} href={s.url} target="_blank" rel="noreferrer">
+              <a key={s.url} href={s.url} target="_blank" rel="noreferrer" data-track-social={s.platform}>
                 {s.platform}
               </a>
             ))}

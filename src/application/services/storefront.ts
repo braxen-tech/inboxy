@@ -1,94 +1,164 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { parseStoreTheme, type StoreTheme } from "@/lib/store-theme";
-import { parseStoreSections, type StoreSections } from "@/lib/store-sections";
+import type { StoreTheme } from "@/lib/store-theme";
+import type { StoreSections } from "@/lib/store-sections";
+import { parseStoreSections } from "@/lib/store-sections";
+import {
+  legacyToStorePage,
+  offerRefs,
+  pageToLegacySections,
+  parseStorePage,
+  type LegacyBlock,
+  type StorePage,
+} from "@/lib/store-page";
+import {
+  resolvePageOffers,
+  type CatalogItem,
+  type LegacyBlockRow,
+  type OfferCatalog,
+  type StoreOffer,
+} from "@/lib/store-page-offers";
+
+export { formatBrl } from "@/lib/store-page-offers";
+export type { StoreOffer } from "@/lib/store-page-offers";
 
 /**
- * Read model of a creator's public site (/s/{slug}): the store, its offers (store_blocks resolved against the
- * product or course they sell), and the data of one product or course for its sales page.
- * Everything here is public: never select secrets or buyer data.
+ * Read model of a creator's public site (/s/{slug}): the published page (or the legacy columns for stores that
+ * never used the editor), its offers resolved against the catalog, and the data of one product or course for its
+ * sales page. Everything here is public: never select secrets or buyer data.
  */
 
-export interface StoreOffer {
+export interface StoreBannerData {
   id: string;
-  type: "product" | "booking" | "link" | "course";
-  title: string | null;
-  description: string | null;
-  image_url: string | null;
-  cta_text: string;
-  external_url: string | null;
-  price_display: string | null;
-  price_brl: number | null;
-  payment_type: string | null;
-  billing_cycle: string | null;
-  duration_minutes: number | null;
-  link_icon: string | null;
-  digital_product_id: string | null;
-  course_id: string | null;
+  text: string;
+  link_url: string | null;
+  link_product_id: string | null;
+  link_course_id: string | null;
+  link_label: string | null;
+  discount_id: string | null;
 }
 
 export interface Storefront {
   org: { id: string; slug: string; name: string };
+  page: StorePage;
+  /** Cards of each visible offers section (section id → cards). */
+  offersBySection: Record<string, StoreOffer[]>;
   displayName: string;
   bio: string | null;
   photoUrl: string | null;
   theme: StoreTheme;
+  /** Text sections in the older shape (sales pages). */
   sections: StoreSections;
+  /** Every card on the page, in order. */
   offers: StoreOffer[];
   socialLinks: { platform: string; url: string }[];
-  banner: {
-    id: string;
-    text: string;
-    link_url: string | null;
-    link_product_id: string | null;
-    link_course_id: string | null;
-    link_label: string | null;
-    discount_id: string | null;
-  } | null;
+  banner: StoreBannerData | null;
   bannerPromoCodeId?: string;
   chatWidgetKey: string | null;
 }
 
-export function formatBrl(value: number | null | undefined): string | null {
-  if (value == null) return null;
-  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
-}
+const LEGACY_BLOCK_COLUMNS =
+  "id, type, visible, title, description, image_url, cta_text, external_url, price_display, price_brl, payment_type, billing_cycle, duration_minutes, digital_product_id, course_id";
+const CATALOG_COLUMNS = "id, title, description, thumbnail_url, price_brl, payment_type, active, archived_at";
 
-type Linked = {
+type OrgPageRow = {
   id: string;
-  title: string;
-  description: string | null;
-  thumbnail_url: string | null;
-  price_brl: number | null;
-  payment_type: string | null;
-  billing_cycle?: string | null;
-  active: boolean;
-  archived_at?: string | null;
+  name: string;
+  store_display_name: string | null;
+  store_bio: string | null;
+  store_photo_url: string | null;
+  store_theme: unknown;
+  store_sections: unknown;
+  store_page: unknown;
 };
 
-function one<T>(v: T | T[] | null | undefined): T | null {
-  return Array.isArray(v) ? (v[0] ?? null) : (v ?? null);
+/** The published page, or the legacy columns converted (same look) when the creator never published one. */
+export async function loadStorePage(db: SupabaseClient, org: OrgPageRow, source: "published" | "draft" = "published"): Promise<StorePage> {
+  if (source === "draft") {
+    const { data } = await db.from("organizations").select("store_page_draft").eq("id", org.id).maybeSingle();
+    const draft = parseStorePage(data?.store_page_draft);
+    if (draft) return draft;
+  }
+  const published = parseStorePage(org.store_page);
+  if (published) return withProfileFallback(published, org);
+
+  const [{ data: blocks }, { data: socialLinks }] = await Promise.all([
+    db.from("store_blocks").select(LEGACY_BLOCK_COLUMNS).eq("organization_id", org.id).order("position", { ascending: true }),
+    db.from("store_social_links").select("platform, url").eq("organization_id", org.id).order("position", { ascending: true }),
+  ]);
+  return legacyToStorePage({
+    theme: org.store_theme,
+    displayName: org.store_display_name,
+    bio: org.store_bio,
+    photoUrl: org.store_photo_url,
+    socialLinks: socialLinks ?? [],
+    sections: parseStoreSections(org.store_sections),
+    blocks: (blocks ?? []) as LegacyBlock[],
+  });
+}
+
+function withProfileFallback(page: StorePage, org: OrgPageRow): StorePage {
+  return page.profile.displayName ? page : { ...page, profile: { ...page.profile, displayName: org.store_display_name || org.name } };
+}
+
+/** Loads what the page's offer items point to, one query per kind. */
+export async function loadOfferCatalog(db: SupabaseClient, orgId: string, page: StorePage): Promise<OfferCatalog> {
+  const refs = offerRefs(page);
+  const none = Promise.resolve({ data: [] as unknown[] });
+  const [{ data: products }, { data: courses }, { data: blocks }] = await Promise.all([
+    refs.productIds.length
+      ? db.from("digital_products").select(`${CATALOG_COLUMNS}, billing_cycle`).eq("organization_id", orgId).in("id", refs.productIds)
+      : none,
+    refs.courseIds.length ? db.from("courses").select(CATALOG_COLUMNS).eq("organization_id", orgId).in("id", refs.courseIds) : none,
+    refs.blockIds.length
+      ? db
+          .from("store_blocks")
+          .select("id, title, description, image_url, price_brl, price_display, payment_type, billing_cycle")
+          .eq("organization_id", orgId)
+          .in("id", refs.blockIds)
+      : none,
+  ]);
+  return {
+    products: new Map(((products ?? []) as CatalogItem[]).map((p) => [p.id, p])),
+    courses: new Map(((courses ?? []) as CatalogItem[]).map((c) => [c.id, c])),
+    blocks: new Map(((blocks ?? []) as LegacyBlockRow[]).map((b) => [b.id, b])),
+  };
+}
+
+/** Assembles the site data from a page and its resolved offers (also used by the editor preview). */
+export function buildStorefront(
+  base: Pick<Storefront, "org" | "banner" | "bannerPromoCodeId" | "chatWidgetKey">,
+  page: StorePage,
+  offersBySection: Record<string, StoreOffer[]>,
+): Storefront {
+  const offers = page.sections.flatMap((s) => (s.type === "offers" && !s.hidden ? (offersBySection[s.id] ?? []) : []));
+  return {
+    ...base,
+    page,
+    offersBySection,
+    displayName: page.profile.displayName || base.org.name,
+    bio: page.profile.bio || null,
+    photoUrl: page.profile.photoUrl,
+    theme: page.theme,
+    sections: pageToLegacySections(page),
+    offers,
+    socialLinks: page.profile.socialLinks,
+  };
 }
 
 export async function getStorefront(db: SupabaseClient, slug: string): Promise<Storefront | null> {
   const { data: org } = await db
     .from("organizations")
-    .select("id, slug, name, store_enabled, store_display_name, store_bio, store_photo_url, store_theme, store_sections, store_chat_enabled")
+    .select(
+      "id, slug, name, store_enabled, store_display_name, store_bio, store_photo_url, store_theme, store_sections, store_page, store_chat_enabled",
+    )
     .eq("slug", slug)
     .eq("store_enabled", true)
     .maybeSingle();
   if (!org) return null;
 
   const now = new Date().toISOString();
-  const [{ data: rawBlocks }, { data: socialLinks }, { data: bannerRow }, { data: web }] = await Promise.all([
-    db
-      .from("store_blocks")
-      .select(
-        "id, type, title, description, image_url, cta_text, external_url, price_display, price_brl, payment_type, billing_cycle, duration_minutes, link_icon, digital_product_id, course_id, digital_products(id, title, description, thumbnail_url, price_brl, payment_type, billing_cycle, active, archived_at), courses(id, title, description, thumbnail_url, price_brl, payment_type, active, archived_at)",
-      )
-      .eq("organization_id", org.id)
-      .eq("visible", true)
-      .order("position", { ascending: true }),
-    db.from("store_social_links").select("platform, url").eq("organization_id", org.id).order("position", { ascending: true }),
+  const [page, { data: bannerRow }, { data: web }] = await Promise.all([
+    loadStorePage(db, org),
     db
       .from("store_banners")
       .select("id, text, link_url, link_product_id, link_course_id, link_label, discount_id")
@@ -99,35 +169,7 @@ export async function getStorefront(db: SupabaseClient, slug: string): Promise<S
       .maybeSingle(),
     db.from("channel_connections").select("status, config").eq("organization_id", org.id).eq("channel", "web").maybeSingle(),
   ]);
-
-  const offers: StoreOffer[] = [];
-  for (const row of rawBlocks ?? []) {
-    const { digital_products, courses, ...b } = row as typeof row & { digital_products: unknown; courses: unknown };
-    const product = one(digital_products as Linked | Linked[] | null);
-    const course = one(courses as Linked | Linked[] | null);
-    // A block that sells a paused or archived item disappears from the site.
-    if (b.digital_product_id && (!product || !product.active || product.archived_at)) continue;
-    if (b.course_id && (!course || course.active === false || course.archived_at)) continue;
-
-    const price = course?.price_brl ?? (product ? product.price_brl : b.price_brl);
-    offers.push({
-      id: b.id,
-      type: b.type,
-      title: course?.title ?? product?.title ?? b.title,
-      description: course?.description ?? product?.description ?? b.description,
-      image_url: course?.thumbnail_url ?? product?.thumbnail_url ?? b.image_url,
-      cta_text: b.cta_text,
-      external_url: b.external_url,
-      price_display: b.price_display || formatBrl(price),
-      price_brl: price,
-      payment_type: course?.payment_type ?? product?.payment_type ?? b.payment_type,
-      billing_cycle: product?.billing_cycle ?? b.billing_cycle,
-      duration_minutes: b.duration_minutes,
-      link_icon: b.link_icon,
-      digital_product_id: b.digital_product_id,
-      course_id: b.course_id,
-    });
-  }
+  const catalog = await loadOfferCatalog(db, org.id, page);
 
   let bannerPromoCodeId: string | undefined;
   if (bannerRow?.discount_id) {
@@ -140,20 +182,16 @@ export async function getStorefront(db: SupabaseClient, slug: string): Promise<S
   }
 
   const webKey = (web?.config as { public_key?: string } | null)?.public_key ?? null;
-
-  return {
-    org: { id: org.id, slug: org.slug, name: org.name },
-    displayName: org.store_display_name || org.name,
-    bio: org.store_bio,
-    photoUrl: org.store_photo_url,
-    theme: parseStoreTheme(org.store_theme),
-    sections: parseStoreSections(org.store_sections),
-    offers,
-    socialLinks: socialLinks ?? [],
-    banner: bannerRow ?? null,
-    bannerPromoCodeId,
-    chatWidgetKey: org.store_chat_enabled && web?.status === "active" && webKey ? webKey : null,
-  };
+  return buildStorefront(
+    {
+      org: { id: org.id, slug: org.slug, name: org.name },
+      banner: bannerRow ?? null,
+      bannerPromoCodeId,
+      chatWidgetKey: org.store_chat_enabled && web?.status === "active" && webKey ? webKey : null,
+    },
+    page,
+    resolvePageOffers(page, catalog),
+  );
 }
 
 export interface ProductPage {

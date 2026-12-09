@@ -2,11 +2,24 @@ import type { StoreSections } from "@/lib/store-sections";
 
 /** Text sections shared by the home and the sales pages. Each renders nothing when the creator left it empty. */
 
-export function SectionTitle({ eyebrow, title, id }: { eyebrow: string; title: string; id?: string }) {
+export function SectionTitle({
+  eyebrow,
+  title,
+  id,
+  edit,
+}: {
+  eyebrow: string;
+  title: string;
+  id?: string;
+  /** Editor preview: data attributes that make the title editable in place. */
+  edit?: Record<string, string>;
+}) {
   return (
     <div className="cs-head" id={id}>
       <span className="cs-eyebrow cs-reveal">{eyebrow}</span>
-      <h2 className="cs-title cs-split">{title}</h2>
+      <h2 className="cs-title cs-split" {...edit}>
+        {title}
+      </h2>
     </div>
   );
 }

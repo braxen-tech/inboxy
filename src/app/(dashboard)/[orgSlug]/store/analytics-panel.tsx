@@ -11,6 +11,7 @@ interface AnalyticsData {
   totalClicks: number;
   totalChats: number;
   ctr: number;
+  previous?: { totalViews: number; totalClicks: number };
   blockClicks: { blockId: string; blockTitle: string; blockType: string; clicks: number; ctr: number }[];
   dailyViews: { day: string; views: number }[];
   socialClicks: { platform: string; clicks: number }[];
@@ -77,16 +78,29 @@ export function StoreAnalyticsPanel({ orgSlug }: { orgSlug: string }) {
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {[
-              { label: t("pageViews"), value: data.totalViews },
-              { label: t("clicks"), value: data.totalClicks },
-              { label: t("avgCtr"), value: `${data.ctr}%` },
+              { label: t("pageViews"), value: data.totalViews, prev: data.previous?.totalViews },
+              { label: t("clicks"), value: data.totalClicks, prev: data.previous?.totalClicks },
+              { label: t("avgCtr"), value: `${data.ctr}%`, prev: undefined },
             ].map((stat) => (
               <Card key={stat.label} className="p-4 text-center">
-                <p className="text-2xl font-bold">{stat.value}</p>
+                <p className="text-2xl font-bold tabular-nums">{stat.value}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{stat.label}</p>
+                {stat.prev !== undefined && <Delta now={Number(stat.value)} prev={stat.prev} />}
               </Card>
             ))}
           </div>
+
+          {data.totalViews === 0 && (
+            <Card className="p-5 text-center">
+              <p className="font-medium">Ainda sem visitas neste período</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Coloque o link da loja na bio do Instagram e do TikTok e compartilhe nos stories.
+              </p>
+              <p className="mt-3 text-sm">
+                <code className="rounded bg-muted px-2 py-1">{typeof window !== "undefined" ? window.location.origin : ""}/s/{orgSlug}</code>
+              </p>
+            </Card>
+          )}
 
           {data.dailyViews.length > 0 && (
             <Card className="p-4">
@@ -115,7 +129,7 @@ export function StoreAnalyticsPanel({ orgSlug }: { orgSlug: string }) {
 
           {data.blockClicks.length > 0 && (
             <Card className="p-4">
-              <p className="mb-3 text-sm font-medium">{t("clicksByBlock")}</p>
+              <p className="mb-3 text-sm font-medium">Cliques por item da página</p>
               <div className="space-y-2">
                 {data.blockClicks.map((b) => (
                   <div key={b.blockId} className="flex items-center justify-between text-sm">
@@ -146,5 +160,19 @@ export function StoreAnalyticsPanel({ orgSlug }: { orgSlug: string }) {
         </>
       )}
     </div>
+  );
+}
+
+/** Change against the previous period of the same length. */
+function Delta({ now, prev }: { now: number; prev: number }) {
+  if (!prev && !now) return null;
+  if (!prev) return <p className="mt-1 text-xs text-green-600">novo neste período</p>;
+  const pct = Math.round(((now - prev) / prev) * 100);
+  const tone = pct > 0 ? "text-green-600" : pct < 0 ? "text-destructive" : "text-muted-foreground";
+  return (
+    <p className={`mt-1 text-xs ${tone}`}>
+      {pct > 0 ? "+" : ""}
+      {pct}% vs. período anterior
+    </p>
   );
 }

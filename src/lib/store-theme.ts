@@ -151,3 +151,51 @@ export function storeThemeToCssVars(theme: StoreTheme): Record<string, string> {
     "--store-radius": radiusMap[theme.borderRadius],
   };
 }
+
+export interface StorePalette {
+  name: string;
+  colorScheme: "light" | "dark";
+  primaryColor: string;
+  backgroundColor: string;
+  cardColor: string;
+  textColor: string;
+}
+
+/** Ready-made color sets per template (the editor offers these plus a free accent color). */
+export const STORE_PALETTES: Record<SiteTemplate, StorePalette[]> = {
+  editorial: [
+    { name: "Papel", colorScheme: "light", primaryColor: "#2340ff", backgroundColor: "#f2efea", cardColor: "#ffffff", textColor: "#0e0e10" },
+    { name: "Areia", colorScheme: "light", primaryColor: "#b4532a", backgroundColor: "#f4ece1", cardColor: "#fffaf3", textColor: "#231a14" },
+    { name: "Sálvia", colorScheme: "light", primaryColor: "#2f6b4f", backgroundColor: "#eef1ea", cardColor: "#ffffff", textColor: "#132019" },
+    { name: "Tinta", colorScheme: "dark", primaryColor: "#f5d547", backgroundColor: "#121212", cardColor: "#1c1c1c", textColor: "#f3f0e8" },
+  ],
+  noite: [
+    { name: "Violeta", colorScheme: "dark", primaryColor: "#8b7bff", backgroundColor: "#07080f", cardColor: "#12142a", textColor: "#f4f3ff" },
+    { name: "Oceano", colorScheme: "dark", primaryColor: "#3dd6c6", backgroundColor: "#051114", cardColor: "#0c2126", textColor: "#e9fbf8" },
+    { name: "Brasa", colorScheme: "dark", primaryColor: "#ff7a45", backgroundColor: "#0f0806", cardColor: "#221410", textColor: "#fff2ea" },
+    { name: "Rosa", colorScheme: "dark", primaryColor: "#ff5fa2", backgroundColor: "#0d0710", cardColor: "#1e1022", textColor: "#fdeef6" },
+  ],
+  estudio: [
+    { name: "Laranja", colorScheme: "light", primaryColor: "#ff5b3a", backgroundColor: "#fff4e6", cardColor: "#ffffff", textColor: "#1a1023" },
+    { name: "Limão", colorScheme: "light", primaryColor: "#c6f432", backgroundColor: "#f7f7f2", cardColor: "#ffffff", textColor: "#111111" },
+    { name: "Céu", colorScheme: "light", primaryColor: "#3a7bff", backgroundColor: "#eaf2ff", cardColor: "#ffffff", textColor: "#0d1530" },
+    { name: "Chiclete", colorScheme: "light", primaryColor: "#ff4fb8", backgroundColor: "#fff0f8", cardColor: "#ffffff", textColor: "#2a0a1d" },
+  ],
+};
+
+/** WCAG contrast ratio between two hex colors (1 to 21). */
+export function contrastRatio(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
+    if (!m) return 0;
+    let h = m[1];
+    if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+    const [r, g, bl] = [0, 2, 4].map((i) => {
+      const c = parseInt(h.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}

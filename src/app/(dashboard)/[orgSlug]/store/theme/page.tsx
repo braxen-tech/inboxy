@@ -1,18 +1,7 @@
-import { notFound } from "next/navigation";
-import { getOrgBySlug } from "@/lib/get-org";
-import { parseStoreTheme } from "@/lib/store-theme";
-import { StoreTemaEditor } from "../tema-editor";
+import { redirect } from "next/navigation";
 
-interface Props {
-  params: Promise<{ orgSlug: string }>;
-}
-
-export default async function StoreThemePage({ params }: Props) {
+/** Old screen, replaced by the page editor. */
+export default async function Page({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;
-  const org = await getOrgBySlug(orgSlug);
-  if (!org) notFound();
-
-  const theme = parseStoreTheme(org.store_theme);
-
-  return <StoreTemaEditor orgSlug={orgSlug} initialTheme={theme} />;
+  redirect(`/editor/${orgSlug}?tab=estilo`);
 }

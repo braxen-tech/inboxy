@@ -23,7 +23,7 @@ export function OfferCard({
   const number = String(index + 1).padStart(2, "0");
 
   return (
-    <article className={className}>
+    <article className={className} data-track-offer={offer.id} data-track-title={offer.title} data-track-kind={kind}>
       <div className="cs-card__media">
         {offer.image_url ? (
           // eslint-disable-next-line @next/next/no-img-element

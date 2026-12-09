@@ -45,6 +45,7 @@ export const AUTH_RESERVED_SLUGS = new Set([
   "admin",
   "invite",
   "sem-empresa",
+  "editor",
   "widget",
   "privacy",
   "terms",

@@ -1,12 +1,11 @@
 import { hasFeature } from "@/lib/plans";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ExternalLink, ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getOrgBySlug } from "@/lib/get-org";
-import { StoreToggleButton } from "./store-toggle-button";
 
 interface Props {
   params: Promise<{ orgSlug: string }>;
@@ -42,21 +41,7 @@ export default async function StoreLayout({ params, children }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
-        <div className="flex items-center gap-3">
-          {org.store_enabled && (
-            <Link
-              href={`/s/${orgSlug}`}
-              target="_blank"
-              className="flex items-center gap-1 text-sm text-blue-600 hover:underline"
-            >
-              {t("viewStore")} <ExternalLink className="size-3" />
-            </Link>
-          )}
-          <StoreToggleButton orgSlug={orgSlug} initialEnabled={org.store_enabled ?? false} />
-        </div>
-      </div>
+      <h1 className="text-2xl font-bold">{t("title")}</h1>
       {children}
     </div>
   );

@@ -93,6 +93,8 @@ export default function DiscountsClient({ orgSlug, initialDiscounts }: Props) {
   }
 
   function handleDelete(id: string) {
+    const d = discounts.find((x) => x.id === id);
+    if (!window.confirm(`Excluir o desconto ${d?.code ?? ""}? Quem ainda não usou o código não vai conseguir mais.`)) return;
     startTransition(async () => {
       const res = await deleteDiscount(orgSlug, id);
       if ("error" in res) { setError(res.error ?? "Erro desconhecido."); return; }
@@ -234,6 +236,9 @@ export default function DiscountsClient({ orgSlug, initialDiscounts }: Props) {
             <Tag className="mx-auto size-10 opacity-30 mb-3" />
             <p className="text-sm">Nenhum desconto criado ainda.</p>
             <p className="text-xs mt-1">Crie um código e compartilhe com seus compradores.</p>
+            <p className="text-xs mt-1">
+              Dica: ligue o desconto a uma faixa promocional no topo da página (Editar página › Faixa promocional).
+            </p>
           </CardContent>
         </Card>
       ) : (

@@ -273,6 +273,22 @@ curl -X POST https://your-domain.vercel.app/api/admin/organizations \
 If the owner already exists, the API updates their organization instead of failing.
 The owner will receive a magic link email to access the dashboard.
 
+## Loja do criador: editor da página
+
+- **Rotas:** `/{org}/store` (visão geral: no ar/fora do ar, link, checklist, 7 dias, inscritos), `/editor/{org}`
+  (editor em tela cheia), `/s/{slug}/preview` (prévia do editor, só admins, `noindex`). As rotas antigas
+  `store/profile`, `store/content` e `store/theme` redirecionam para o editor.
+- **Dados:** `organizations.store_page_draft` (rascunho, salvo a cada ~0,8 s de pausa) e `store_page` (publicada).
+  Publicar também grava `store_theme`, `store_display_name`, `store_bio`, `store_photo_url` e `store_social_links`,
+  que o portal do aluno e outras telas ainda leem. Sem `store_page`, a loja pública monta a página a partir de
+  `store_blocks` e `store_sections` (`legacyToStorePage`), então nada muda até o criador publicar.
+- **Duas abas:** salvar compara `store_page_draft_updated_at`; se outra aba salvou antes, o editor mostra
+  "Alterada em outra aba" e pede para recarregar.
+- **Descartar rascunho:** o botão Descartar apaga `store_page_draft`; a próxima abertura volta à versão publicada.
+- **Captura de e-mail:** linhas em `store_subscribers` (única por empresa + e-mail); CSV em `/api/store/subscribers`.
+- **Analytics:** eventos PostHog `store_page_view`, `store_block_click` (por item da página) e `store_social_click`,
+  lidos por `/api/store/analytics` (precisa de `POSTHOG_PERSONAL_API_KEY` e `POSTHOG_PROJECT_ID`).
+
 ## Monitoring
 
 ### Health Check
