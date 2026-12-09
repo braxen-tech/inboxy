@@ -1,4 +1,9 @@
+/** Site templates: each one sets the layout, motion, texture and 3D of the creator's site. */
+export const SITE_TEMPLATES = ["editorial", "noite", "estudio"] as const;
+export type SiteTemplate = (typeof SITE_TEMPLATES)[number];
+
 export interface StoreTheme {
+  template: SiteTemplate;
   colorScheme: "light" | "dark";
   primaryColor: string;
   backgroundColor: string;
@@ -12,7 +17,7 @@ export interface StoreTheme {
 }
 
 export interface StoreTemplate {
-  id: string;
+  id: SiteTemplate;
   name: string;
   description: string;
   category: string;
@@ -21,8 +26,9 @@ export interface StoreTemplate {
   theme: StoreTheme;
 }
 
-/** The Inboxy design system theme: default for every new store. */
+/** Editorial: light, giant type, paper grain, a slow 3D sculpture. The default for every new store. */
 export const INBOXY_STORE_THEME: StoreTheme = {
+  template: "editorial",
   colorScheme: "light",
   primaryColor: "#2340ff",
   backgroundColor: "#f2efea",
@@ -31,58 +37,60 @@ export const INBOXY_STORE_THEME: StoreTheme = {
   fontFamily: "bricolage",
   borderRadius: "lg",
   cardLayout: "horizontal",
-  profileLayout: "centered",
+  profileLayout: "hero",
   coverImageUrl: null,
 };
 
 export const STORE_TEMPLATES: StoreTemplate[] = [
   {
-    id: "inboxy",
-    name: "Inboxy",
-    description: "O visual padrão do Inboxy — claro, direto e com destaque em azul",
-    category: "Padrão",
-    previewDesktop: "/store-templates/inboxy-desktop.svg",
-    previewMobile: "/store-templates/inboxy-mobile.svg",
+    id: "editorial",
+    name: "Editorial",
+    description: "Claro e elegante: tipografia gigante, textura de papel e uma escultura 3D em movimento lento",
+    category: "Claro",
+    previewDesktop: "/store-templates/editorial.svg",
+    previewMobile: "/store-templates/editorial.svg",
     theme: INBOXY_STORE_THEME,
   },
   {
-    id: "wellness",
-    name: "Bem-estar",
-    description: "Elegante e acolhedor — spa, estética, terapias, saúde",
-    category: "Bem-estar",
-    previewDesktop: "/store-templates/wellness-desktop.png",
-    previewMobile: "/store-templates/wellness-mobile.png",
+    id: "noite",
+    name: "Noite",
+    description: "Escuro e premium: brilho que segue o mouse, cartões de vidro e seções que deslizam presas à tela",
+    category: "Escuro",
+    previewDesktop: "/store-templates/noite.svg",
+    previewMobile: "/store-templates/noite.svg",
     theme: {
-      colorScheme: "light",
-      primaryColor: "#b8860b",
-      backgroundColor: "#faf6f0",
-      cardColor: "#f5ede3",
-      textColor: "#3d2e1f",
-      fontFamily: "playfair",
+      template: "noite",
+      colorScheme: "dark",
+      primaryColor: "#8b7bff",
+      backgroundColor: "#07080f",
+      cardColor: "#12142a",
+      textColor: "#f4f3ff",
+      fontFamily: "geist",
       borderRadius: "lg",
-      cardLayout: "horizontal",
+      cardLayout: "vertical",
       profileLayout: "hero",
-      coverImageUrl: "/store-templates/wellness-desktop.png",
+      coverImageUrl: null,
     },
   },
   {
-    id: "fitness",
-    name: "Fitness",
-    description: "Forte e energético — academia, personal, esporte",
-    category: "Fitness",
-    previewDesktop: "/store-templates/fitness-desktop.png",
-    previewMobile: "/store-templates/fitness-mobile.png",
+    id: "estudio",
+    name: "Estúdio",
+    description: "Colorido e enérgico: cartões que se empilham no scroll, letreiro de produtos e um objeto 3D na sua cor",
+    category: "Colorido",
+    previewDesktop: "/store-templates/estudio.svg",
+    previewMobile: "/store-templates/estudio.svg",
     theme: {
-      colorScheme: "dark",
-      primaryColor: "#d4af37",
-      backgroundColor: "#0c1118",
-      cardColor: "#1a2033",
-      textColor: "#f5f5f0",
-      fontFamily: "inter",
-      borderRadius: "md",
+      template: "estudio",
+      colorScheme: "light",
+      primaryColor: "#ff5b3a",
+      backgroundColor: "#fff4e6",
+      cardColor: "#ffffff",
+      textColor: "#1a1023",
+      fontFamily: "poppins",
+      borderRadius: "full",
       cardLayout: "vertical",
       profileLayout: "hero",
-      coverImageUrl: "/store-templates/fitness-desktop.png",
+      coverImageUrl: null,
     },
   },
 ];
@@ -92,7 +100,14 @@ export const DEFAULT_STORE_THEME: StoreTheme = { ...INBOXY_STORE_THEME };
 export function parseStoreTheme(raw: unknown): StoreTheme {
   if (!raw || typeof raw !== "object") return { ...DEFAULT_STORE_THEME };
   const obj = raw as Record<string, unknown>;
+  // Themes saved before the site templates existed: dark ones become Noite, the rest Editorial.
+  const template: SiteTemplate = (SITE_TEMPLATES as readonly string[]).includes(obj.template as string)
+    ? (obj.template as SiteTemplate)
+    : obj.colorScheme === "dark"
+      ? "noite"
+      : "editorial";
   return {
+    template,
     colorScheme: obj.colorScheme === "dark" ? "dark" : "light",
     primaryColor: typeof obj.primaryColor === "string" ? obj.primaryColor : DEFAULT_STORE_THEME.primaryColor,
     backgroundColor: typeof obj.backgroundColor === "string" ? obj.backgroundColor : DEFAULT_STORE_THEME.backgroundColor,

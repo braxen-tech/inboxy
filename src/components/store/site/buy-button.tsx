@@ -1,0 +1,62 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { createCourseCheckout, createDigitalProductCheckout, createDirectCheckout } from "@/app/(store)/s/[slug]/actions";
+
+declare global {
+  interface Window {
+    posthog?: { capture: (event: string, props?: Record<string, unknown>) => void };
+  }
+}
+
+export type BuyTarget =
+  | { kind: "product"; id: string }
+  | { kind: "course"; id: string }
+  | { kind: "block"; id: string };
+
+/** Sends the buyer to Stripe Checkout. Errors show inline, in the store's language. */
+export function BuyButton({
+  orgSlug,
+  target,
+  label,
+  promoCodeId,
+  className = "cs-btn cs-btn--primary",
+}: {
+  orgSlug: string;
+  target: BuyTarget;
+  label: string;
+  promoCodeId?: string;
+  className?: string;
+}) {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  function buy() {
+    setError(null);
+    window.posthog?.capture("store_checkout_started", { orgSlug, kind: target.kind, id: target.id });
+    start(async () => {
+      const r =
+        target.kind === "product"
+          ? await createDigitalProductCheckout(orgSlug, target.id, promoCodeId)
+          : target.kind === "course"
+            ? await createCourseCheckout(orgSlug, target.id, promoCodeId)
+            : await createDirectCheckout(orgSlug, target.id);
+      if ("url" in r && r.url) window.location.href = r.url;
+      else setError(("error" in r && r.error) || "Não foi possível abrir o pagamento.");
+    });
+  }
+
+  return (
+    <span className="cs-buy">
+      <button type="button" className={className} onClick={buy} disabled={pending}>
+        {pending ? "Abrindo pagamento…" : label}
+        {!pending && <span className="cs-btn__arrow" aria-hidden>→</span>}
+      </button>
+      {error && (
+        <span className="cs-buy__error" role="alert">
+          {error}
+        </span>
+      )}
+    </span>
+  );
+}

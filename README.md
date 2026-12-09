@@ -174,6 +174,13 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
   lookup key `inboxy_creator_store_monthly`, `inboxy_creator_courses_annual` etc. Os planos Profissional, Negócio e
   Conecte sua IA continuam com a loja e os cursos.
 
+  **Site do criador** (`/s/{slug}`), em 3 templates escolhidos em Loja → Tema: Editorial (claro), Noite (escuro) e
+  Estúdio (colorido). Usa Lenis + GSAP para o scroll e Three.js (`@react-three/fiber`) no hero, carregado só no desktop,
+  quando visível e sem `prefers-reduced-motion`. Páginas: home com produtos, Sobre, Depoimentos e FAQ
+  (`organizations.store_sections`, editadas em Loja → Conteúdo); venda de produto `/s/{slug}/p/{id}`; venda de curso
+  `/s/{slug}/c/{id}` com grade e aula grátis; `/s/{slug}/obrigado` depois do pagamento; `?cancelado=1` quando o
+  comprador desiste. O chat do site (`/widget.js`) aparece quando a loja liga o chat e o canal web está ativo.
+
   Anual: paga 10 meses, leva 12. A transferência da IA para humano e os Leads (com exportação) existem em todos os
   planos. A home mostra os cards e, em "Comparar todos os recursos", a tabela completa.
 - **Trial de 14 dias com cartão**, uma vez por empresa (`trial_started_at`), com 300 respostas de IA durante o

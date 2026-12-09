@@ -38,7 +38,7 @@ export function StoreTemaEditor({ orgSlug, initialTheme }: Props) {
   }
 
   return (
-    <div className="space-y-4 max-w-lg">
+    <div className="space-y-4 max-w-3xl">
       {message && (
         <p className={message.type === "ok" ? "text-sm text-green-600" : "text-sm text-destructive"}>
           {message.text}
@@ -49,16 +49,13 @@ export function StoreTemaEditor({ orgSlug, initialTheme }: Props) {
         <Label>{t("templates")}</Label>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {STORE_TEMPLATES.map((template) => {
-            const isActive =
-              theme.primaryColor === template.theme.primaryColor &&
-              theme.backgroundColor === template.theme.backgroundColor &&
-              theme.colorScheme === template.theme.colorScheme;
+            const isActive = theme.template === template.theme.template;
             return (
               <TemplatePreviewCard
                 key={template.id}
                 template={template}
                 isActive={isActive}
-                onSelect={() => setTheme({ ...template.theme })}
+                onSelect={() => setTheme({ ...template.theme, coverImageUrl: theme.coverImageUrl ?? null })}
               />
             );
           })}
@@ -140,18 +137,6 @@ export function StoreTemaEditor({ orgSlug, initialTheme }: Props) {
         </select>
       </div>
 
-      <div className="space-y-2">
-        <Label>{t("cardLayout")}</Label>
-        <select
-          value={theme.cardLayout}
-          onChange={(e) => setTheme({ ...theme, cardLayout: e.target.value as "horizontal" | "vertical" })}
-          className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-        >
-          <option value="horizontal">{t("cardLayoutHorizontal")}</option>
-          <option value="vertical">{t("cardLayoutVertical")}</option>
-        </select>
-      </div>
-
       <hr />
       <p className="text-sm font-medium text-muted-foreground">{t("coverImage")}</p>
       <ImageUpload
@@ -164,9 +149,19 @@ export function StoreTemaEditor({ orgSlug, initialTheme }: Props) {
         <p className="text-xs text-muted-foreground">{t("coverImageHelp")}</p>
       )}
 
-      <Button onClick={handleSave} disabled={pending}>
-        {pending ? tc("saving") : t("saveTheme")}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={handleSave} disabled={pending}>
+          {pending ? tc("saving") : t("saveTheme")}
+        </Button>
+        <a
+          href={`/s/${orgSlug}`}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex h-9 items-center rounded-md border border-input px-4 text-sm font-medium hover:bg-muted"
+        >
+          Ver minha página
+        </a>
+      </div>
     </div>
   );
 }

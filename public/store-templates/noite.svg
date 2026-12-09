@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500"><defs><radialGradient id="a" cx=".72" cy=".38" r=".5"><stop offset="0" stop-color="#8b7bff" stop-opacity=".7"/><stop offset=".5" stop-color="#8b7bff" stop-opacity=".15"/><stop offset="1" stop-color="#8b7bff" stop-opacity="0"/></radialGradient><radialGradient id="b" cx=".1" cy="1.1" r=".6"><stop offset="0" stop-color="#8b7bff" stop-opacity=".35"/><stop offset="1" stop-color="#8b7bff" stop-opacity="0"/></radialGradient></defs>
+<rect width="800" height="500" fill="#07080f"/><rect width="800" height="500" fill="url(#a)"/><rect width="800" height="500" fill="url(#b)"/>
+<circle cx="580" cy="200" r="120" fill="none" stroke="#b9b0ff" stroke-opacity=".5" stroke-width="2"/>
+<rect x="24" y="18" width="752" height="40" rx="20" fill="#ffffff0d" stroke="#ffffff22"/><circle cx="48" cy="38" r="11" fill="#8b7bff"/><rect x="66" y="32" width="90" height="12" rx="6" fill="#eee"/><rect x="660" y="27" width="100" height="22" rx="11" fill="#8b7bff"/>
+<text x="48" y="190" font-family="Helvetica,Arial" font-weight="800" font-size="74" letter-spacing="-4" fill="#f3f2ff">Sua próxima</text><text x="48" y="260" font-family="Helvetica,Arial" font-weight="800" font-size="74" letter-spacing="-4" fill="#d9d3ff">fase começa.</text>
+<rect x="50" y="290" width="280" height="12" rx="6" fill="#ffffff44"/>
+<rect x="48" y="322" width="150" height="44" rx="22" fill="#8b7bff"/>
+<g fill="#ffffff10" stroke="#ffffff26"><rect x="48" y="392" width="220" height="140" rx="18"/><rect x="288" y="392" width="220" height="140" rx="18"/><rect x="528" y="392" width="220" height="140" rx="18"/></g>
+<g fill="#8b7bff" opacity=".6"><rect x="60" y="404" width="196" height="60" rx="10"/><rect x="300" y="404" width="196" height="60" rx="10"/><rect x="540" y="404" width="196" height="60" rx="10"/></g>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+<rect width="800" height="500" fill="#fff4e6"/><path d="M560 120c90-40 210 10 220 120s-60 220-170 230-200-60-190-170 50-150 140-180z" fill="#ff5b3a" opacity=".14"/>
+<rect x="24" y="18" width="752" height="40" rx="20" fill="#fff4e6" stroke="#1a102333"/><circle cx="48" cy="38" r="11" fill="#ff5b3a"/><rect x="66" y="32" width="90" height="12" rx="6" fill="#1a1023"/><rect x="660" y="27" width="100" height="22" rx="11" fill="#ff5b3a" stroke="#1a1023" stroke-width="2"/>
+<text x="48" y="180" font-family="Helvetica,Arial" font-weight="900" font-size="72" letter-spacing="-3" fill="#1a1023">Bora criar</text><text x="48" y="248" font-family="Helvetica,Arial" font-weight="900" font-size="72" letter-spacing="-3" fill="#1a1023">junto?</text>
+<rect x="48" y="278" width="150" height="44" rx="22" fill="#ff5b3a" stroke="#1a1023" stroke-width="3"/><rect x="53" y="283" width="150" height="44" rx="22" fill="none" stroke="#1a1023" stroke-width="3" opacity=".9" transform="translate(0 0)"/>
+<g stroke="#1a1023" stroke-width="3"><rect x="540" y="110" width="120" height="120" rx="30" fill="#ff5b3a" transform="rotate(12 600 170)"/><rect x="660" y="80" width="60" height="60" rx="16" fill="#ffc2b3" transform="rotate(-18 690 110)"/><rect x="500" y="240" width="70" height="70" rx="18" fill="#7a2a1c" transform="rotate(20 535 275)"/></g>
+<g transform="rotate(-2 400 400)"><rect x="-20" y="360" width="840" height="56" fill="#ff5b3a"/><text x="10" y="400" font-family="Helvetica,Arial" font-weight="800" font-size="30" fill="#fff">CURSO ✦ E-BOOK ✦ MENTORIA ✦ COMUNIDADE ✦ CURSO ✦</text></g>
+<rect x="48" y="440" width="704" height="80" rx="30" fill="#fff" stroke="#1a1023" stroke-width="3"/>
+</svg>

@@ -1,0 +1,49 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
+import { getStorefront } from "@/application/services/storefront";
+import { CreatorSiteShell } from "@/components/store/site/creator-site-shell";
+
+export const metadata: Metadata = { title: "Compra confirmada", robots: { index: false } };
+
+interface Props {
+  params: Promise<{ slug: string }>;
+}
+
+/** Stripe sends the buyer here after paying. Access itself arrives by e-mail (stripe-connect webhook). */
+export default async function ThankYouPage({ params }: Props) {
+  const { slug } = await params;
+  const store = await getStorefront(getAdminClient(), slug);
+  if (!store) notFound();
+
+  return (
+    <CreatorSiteShell
+      theme={store.theme}
+      orgSlug={store.org.slug}
+      displayName={store.displayName}
+      photoUrl={store.photoUrl}
+      nav={[]}
+      socialLinks={store.socialLinks}
+      chatWidgetKey={store.chatWidgetKey}
+    >
+      <section className="cs-section cs-thanks">
+        <div className="cs-thanks__check" aria-hidden>
+          ✓
+        </div>
+        <h1 className="cs-title cs-split">Compra confirmada.</h1>
+        <p className="cs-sale__lead" style={{ marginTop: 0 }}>
+          Enviamos o acesso para o seu e-mail. Use o mesmo e-mail da compra para entrar na sua área do aluno.
+        </p>
+        <div className="cs-hero__actions" style={{ justifyContent: "center", marginTop: 8 }}>
+          <Link href={`/portal/${store.org.slug}/login`} className="cs-btn cs-btn--primary cs-btn--lg">
+            Entrar na área do aluno <span className="cs-btn__arrow" aria-hidden>→</span>
+          </Link>
+          <Link href={`/s/${store.org.slug}`} className="cs-btn cs-btn--ghost cs-btn--lg">
+            Voltar para a loja
+          </Link>
+        </div>
+      </section>
+    </CreatorSiteShell>
+  );
+}

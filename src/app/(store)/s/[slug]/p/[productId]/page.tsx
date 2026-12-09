@@ -1,0 +1,85 @@
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
+import { getStorefront, getStoreProduct } from "@/application/services/storefront";
+import { SalesPage } from "@/components/store/site/sales-page";
+import { priceSuffix } from "@/lib/store-offers";
+
+export const revalidate = 60;
+
+interface Props {
+  params: Promise<{ slug: string; productId: string }>;
+}
+
+const UUID_RE = /^[0-9a-f-]{36}$/i;
+
+async function load(slug: string, productId: string) {
+  if (!UUID_RE.test(productId)) return null;
+  const db = getAdminClient();
+  const store = await getStorefront(db, slug);
+  if (!store) return null;
+  const product = await getStoreProduct(db, store.org.id, productId);
+  return product ? { store, product } : null;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug, productId } = await params;
+  const data = await load(slug, productId);
+  if (!data) return { title: "Produto não encontrado" };
+  const title = `${data.product.title} | ${data.store.displayName}`;
+  const description = data.product.description?.slice(0, 160) ?? `Produto digital de ${data.store.displayName}.`;
+  return {
+    title,
+    description,
+    alternates: { canonical: `/s/${slug}/p/${productId}` },
+    openGraph: { title, description, type: "website", ...(data.product.imageUrl ? { images: [data.product.imageUrl] } : {}) },
+    twitter: { card: "summary_large_image", title, description },
+  };
+}
+
+function fileSize(bytes: number | null): string | null {
+  if (!bytes) return null;
+  return bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.ceil(bytes / 1024)} KB`;
+}
+
+export default async function ProductSalesPage({ params }: Props) {
+  const { slug, productId } = await params;
+  const data = await load(slug, productId);
+  if (!data) notFound();
+  const { store, product } = data;
+  const recurring = product.paymentType === "recurring";
+  const ext = product.fileName?.split(".").pop()?.toUpperCase();
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.title,
+    description: product.description ?? undefined,
+    image: product.imageUrl ?? undefined,
+    brand: { "@type": "Person", name: store.displayName },
+    offers: { "@type": "Offer", price: product.priceBrl.toFixed(2), priceCurrency: "BRL", availability: "https://schema.org/InStock" },
+  };
+
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <SalesPage
+        store={store}
+        eyebrow={recurring ? "Assinatura" : "Produto digital"}
+        title={product.title}
+        description={product.description}
+        imageUrl={product.imageUrl}
+        priceBrl={product.priceBrl}
+        priceSuffix={priceSuffix(product.paymentType, product.billingCycle)}
+        target={{ kind: "product", id: product.id }}
+        ctaLabel={recurring ? "Assinar agora" : "Comprar agora"}
+        includes={[
+          "Acesso imediato depois do pagamento",
+          [ext ? `Arquivo ${ext}` : "Arquivo para download", fileSize(product.fileSizeBytes)].filter(Boolean).join(" · "),
+          "Disponível na sua área do aluno",
+          ...(recurring ? ["Cancele quando quiser"] : []),
+        ]}
+      />
+    </>
+  );
+}

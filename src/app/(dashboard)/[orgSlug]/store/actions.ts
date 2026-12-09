@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { storeSectionsSchema, type StoreSections } from "@/lib/store-sections";
 
 /** Admin of the company with the creator module; then the admin client, always filtered by organization_id. */
 async function getOrgForOwner(orgSlug: string) {
@@ -94,6 +95,7 @@ export async function toggleStoreEnabled(orgSlug: string, enabled: boolean) {
 const themeSchema = z.object({
   orgSlug: z.string().min(1),
   theme: z.object({
+    template: z.enum(["editorial", "noite", "estudio"]),
     colorScheme: z.enum(["light", "dark"]),
     primaryColor: z.string().max(20),
     backgroundColor: z.string().max(20),
@@ -124,6 +126,23 @@ export async function saveStoreTheme(raw: z.infer<typeof themeSchema>) {
   if (error) return { error: "Erro ao salvar tema." };
 
   revalidatePath(`/s/${orgSlug}`);
+  return { success: true };
+}
+
+// --- Site sections (headline, about, testimonials, FAQ, guarantee) ---
+
+export async function saveStoreSections(orgSlug: string, raw: StoreSections) {
+  const parsed = storeSectionsSchema.safeParse(raw);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+
+  const result = await getOrgForOwner(orgSlug);
+  if ("error" in result) return { error: result.error };
+  const { org, supabase } = result;
+
+  const { error } = await supabase.from("organizations").update({ store_sections: parsed.data }).eq("id", org.id);
+  if (error) return { error: "Não foi possível salvar as seções." };
+
+  revalidatePath(`/s/${orgSlug}`, "layout");
   return { success: true };
 }
 

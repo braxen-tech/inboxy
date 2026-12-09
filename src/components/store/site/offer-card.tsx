@@ -1,0 +1,74 @@
+import Link from "next/link";
+import type { StoreOffer } from "@/application/services/storefront";
+import { OFFER_KIND_LABEL, offerAction, offerCta, offerKind, priceSuffix } from "@/lib/store-offers";
+import { BuyButton } from "./buy-button";
+
+/** One product, course, mentoring or link on the creator's site. Same markup in every template; CSS sets the look. */
+export function OfferCard({
+  offer,
+  orgSlug,
+  index,
+  className = "cs-card",
+  promoCodeId,
+}: {
+  offer: StoreOffer;
+  orgSlug: string;
+  index: number;
+  className?: string;
+  promoCodeId?: string;
+}) {
+  const kind = offerKind(offer);
+  const action = offerAction(orgSlug, offer);
+  const cta = offerCta(offer, action);
+  const number = String(index + 1).padStart(2, "0");
+
+  return (
+    <article className={className}>
+      <div className="cs-card__media">
+        {offer.image_url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={offer.image_url} alt="" loading="lazy" />
+        ) : (
+          <div className="cs-card__placeholder" aria-hidden>
+            <span>{number}</span>
+          </div>
+        )}
+        <span className="cs-card__kind">{OFFER_KIND_LABEL[kind]}</span>
+      </div>
+      <div className="cs-card__body">
+        <span className="cs-card__num" aria-hidden>
+          {number}
+        </span>
+        <h3 className="cs-card__title">{offer.title}</h3>
+        {offer.description && <p className="cs-card__desc">{offer.description}</p>}
+        <div className="cs-card__foot">
+          {offer.price_display && (
+            <span className="cs-card__price">
+              {offer.price_display}
+              <small>{priceSuffix(offer.payment_type, offer.billing_cycle)}</small>
+            </span>
+          )}
+          {action.kind === "page" && (
+            <Link href={action.href} className="cs-btn cs-btn--primary">
+              {cta}
+              <span className="cs-btn__arrow" aria-hidden>
+                →
+              </span>
+            </Link>
+          )}
+          {action.kind === "external" && (
+            <a href={action.href} target="_blank" rel="noreferrer" className="cs-btn cs-btn--primary">
+              {cta}
+              <span className="cs-btn__arrow" aria-hidden>
+                ↗
+              </span>
+            </a>
+          )}
+          {action.kind === "buy" && (
+            <BuyButton orgSlug={orgSlug} target={{ kind: "block", id: action.blockId }} label={cta} promoCodeId={promoCodeId} />
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
