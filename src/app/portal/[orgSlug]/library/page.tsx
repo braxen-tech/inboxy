@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { getServerClientFromCookies, getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { Button } from "@/components/ui/button";
+import { linkUnclaimedPurchases } from "@/application/services/course-access";
 
 interface Props {
   params: Promise<{ orgSlug: string }>;
@@ -22,6 +23,8 @@ export default async function PortalLibraryPage({ params }: Props) {
   const db = getAdminClient();
   const { data: store } = await db.from("organizations").select("id").eq("slug", orgSlug).maybeSingle();
   if (!store) redirect("/");
+
+  await linkUnclaimedPurchases(db, user);
 
   // Only this creator's items: a student may have bought from several stores.
   const [{ data: purchases }, { data: enrollments }] = await Promise.all([

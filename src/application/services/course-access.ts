@@ -1,3 +1,4 @@
+import { normalizeBuyerEmail } from "@/lib/buyer-email";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
@@ -50,4 +51,21 @@ export function canDownloadPurchase(
   const a = purchase.buyer_email?.trim().toLowerCase();
   const b = user.email?.trim().toLowerCase();
   return !!a && a === b;
+}
+
+/**
+ * Attach purchases and enrollments made with this e-mail that are not linked to any account yet: covers buyers
+ * who already had an account, bought again, or whose account was created before e-mails were normalized.
+ * Only for confirmed e-mails, so nobody can claim purchases by signing up with someone else's address.
+ */
+export async function linkUnclaimedPurchases(
+  db: SupabaseClient,
+  user: { id: string; email?: string | null; email_confirmed_at?: string | null },
+): Promise<void> {
+  const email = normalizeBuyerEmail(user.email);
+  if (!email || !user.email_confirmed_at) return;
+  await Promise.all([
+    db.from("digital_product_purchases").update({ end_user_id: user.id }).eq("buyer_email", email).is("end_user_id", null),
+    db.from("course_enrollments").update({ end_user_id: user.id }).eq("buyer_email", email).is("end_user_id", null),
+  ]);
 }

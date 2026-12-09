@@ -19,7 +19,9 @@ export default function PortalSignupPage() {
   const t = useTranslations("portal");
 
   const [name, setName] = useState("");
-  const [email, setEmail] = useState(searchParams.get("email") ?? "");
+  // Coming from the purchase e-mail: keep the address the purchase was made with, so it links to the new account.
+  const purchaseEmail = searchParams.get("email");
+  const [email, setEmail] = useState(purchaseEmail ?? "");
   const [password, setPassword] = useState("");
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -99,7 +101,8 @@ export default function PortalSignupPage() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="email">{t("email")}</Label>
-            <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder={t("emailPlaceholder")} />
+            <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder={t("emailPlaceholder")} readOnly={!!purchaseEmail} />
+            {purchaseEmail && <p className="text-xs text-muted-foreground">Use o mesmo e-mail da compra para ter acesso ao conteúdo.</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">{t("password")}</Label>

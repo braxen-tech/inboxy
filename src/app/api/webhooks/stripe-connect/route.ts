@@ -9,6 +9,7 @@ import { escapeHtml } from "@/lib/escape-html";
 import { getEventBus } from "@/infrastructure/events/get-event-bus";
 import { toOrgId, toConversationId, toMessageId } from "@/domain/value-objects";
 import { sendEmail } from "@/lib/send-email";
+import { normalizeBuyerEmail } from "@/lib/buyer-email";
 import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
@@ -131,7 +132,7 @@ async function handleCheckoutCompleted(
     return;
   }
 
-  const buyerEmail = session.customer_details?.email ?? null;
+  const buyerEmail = normalizeBuyerEmail(session.customer_details?.email);
   const buyerName = session.customer_details?.name ?? null;
 
   // Increment uses_count for any applied promotion code
