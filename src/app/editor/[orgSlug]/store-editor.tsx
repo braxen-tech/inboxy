@@ -93,25 +93,47 @@ export function StoreEditor(props: Props) {
   const dirty = pageJson !== savedJson;
 
   // ---------- autosave ----------
+  // One save at a time: a second request sent before the first answers would carry the old timestamp and be
+  // refused as an edit from another tab. Changes made meanwhile are saved when the running save finishes.
+  const saving = useRef(false);
+  const [failedJson, setFailedJson] = useState<string | null>(null);
+  const [saveTick, setSaveTick] = useState(0);
   useEffect(() => {
-    if (!dirty || saveState === "conflict") return;
+    // Don't retry the exact same content after an error (the next edit retries); stop on a conflict.
+    if (!dirty || saveState === "conflict" || pageJson === failedJson || saving.current) return;
     const snapshot = page;
+    const snapshotJson = pageJson;
     const t = setTimeout(async () => {
+      saving.current = true;
       setSaveState("saving");
-      const r = await saveStorePageDraft({ orgSlug, page: snapshot, baseUpdatedAt: baseUpdatedAt.current });
-      if (r.ok) {
-        baseUpdatedAt.current = r.updatedAt;
-        setSavedJson(JSON.stringify(snapshot));
-        setSaveState("saved");
-        setSaveError(null);
-        setUnpublished(true);
-      } else {
-        setSaveState(r.conflict ? "conflict" : "error");
-        setSaveError(r.error);
+      try {
+        const r = await saveStorePageDraft({ orgSlug, page: snapshot, baseUpdatedAt: baseUpdatedAt.current });
+        if (r.ok) {
+          // Keep the newest stamp: a publish may have finished while this save was running.
+          if (!baseUpdatedAt.current || r.updatedAt > baseUpdatedAt.current) baseUpdatedAt.current = r.updatedAt;
+          setSavedJson(snapshotJson);
+          setFailedJson(null);
+          setSaveState("saved");
+          setSaveError(null);
+          setUnpublished(true);
+        } else {
+          setFailedJson(snapshotJson);
+          setSaveState(r.conflict ? "conflict" : "error");
+          setSaveError(r.error);
+        }
+      } catch {
+        setFailedJson(snapshotJson);
+        setSaveState("error");
+        setSaveError("Sem conexão. Vamos tentar de novo na próxima alteração.");
+      } finally {
+        saving.current = false;
+        setSaveTick((n) => n + 1); // re-check: the page may have changed while saving
       }
     }, 800);
     return () => clearTimeout(t);
-  }, [page, dirty, orgSlug, saveState]);
+    // saveState is read but not a trigger: changing it must not schedule another save.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, pageJson, dirty, orgSlug, failedJson, saveTick]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -236,13 +258,14 @@ export function StoreEditor(props: Props) {
   const formCtx: FormCtx = { orgSlug, page, dispatch, products: props.products, courses: props.courses, legacyBlocks: props.legacyBlocks };
   const selectedSection = page.sections.find((s) => s.id === selectedSectionId);
 
+  // Problems first: a pending change must not hide an error or a conflict behind "Salvando…".
   const status =
-    saveState === "saving" || dirty
-      ? { icon: <Loader2 className="size-3.5 animate-spin" />, text: "Salvando…" }
-      : saveState === "error"
+    saveState === "conflict"
+      ? { icon: <X className="size-3.5 text-destructive" />, text: "Alterada em outra aba. Recarregue a página." }
+      : saveState === "error" && pageJson === failedJson
         ? { icon: <X className="size-3.5 text-destructive" />, text: saveError ?? "Erro ao salvar" }
-        : saveState === "conflict"
-          ? { icon: <X className="size-3.5 text-destructive" />, text: "Alterada em outra aba" }
+        : saveState === "saving" || dirty
+          ? { icon: <Loader2 className="size-3.5 animate-spin" />, text: "Salvando…" }
           : unpublished
             ? { icon: <span className="size-2 rounded-full bg-amber-500" />, text: "Alterações não publicadas" }
             : { icon: <Check className="size-3.5 text-green-600" />, text: publishedAt ? "Tudo publicado" : "Rascunho" };
@@ -303,6 +326,11 @@ export function StoreEditor(props: Props) {
             <a href={`/s/${orgSlug}`} target="_blank" rel="noreferrer" className="hidden items-center gap-1 rounded-md px-2 py-1.5 text-sm hover:bg-muted lg:flex">
               Ver loja <ExternalLink className="size-3.5" />
             </a>
+          )}
+          {saveState === "conflict" && (
+            <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+              Recarregar
+            </Button>
           )}
           {unpublished && (
             <Button variant="ghost" size="sm" className="hidden lg:inline-flex" onClick={discard}>
