@@ -15,16 +15,19 @@ export async function createStripeConnectedAccount(
 ): Promise<CreateConnectedAccountResult> {
   const stripe = getStripe();
 
+  // Direct charges: the creator is the merchant of record. Sales, refunds and disputes live on the creator's own
+  // Stripe account (full Dashboard), Stripe charges its fees from that account and covers negative balances, and
+  // the platform only takes application_fee_amount. Responsibilities and dashboard can't be changed later.
   const account = await stripe.v2.core.accounts.create({
     contact_email: email,
     display_name: `Org ${orgId}`,
-    dashboard: "none",
+    dashboard: "full",
     identity: {
       country: "BR",
     },
     defaults: {
       responsibilities: {
-        fees_collector: "application",
+        fees_collector: "stripe",
         losses_collector: "stripe",
       },
     },
@@ -32,13 +35,6 @@ export async function createStripeConnectedAccount(
       merchant: {
         capabilities: {
           card_payments: { requested: true },
-        },
-      },
-      recipient: {
-        capabilities: {
-          stripe_balance: {
-            stripe_transfers: { requested: true },
-          },
         },
       },
     },

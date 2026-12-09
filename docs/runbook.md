@@ -226,7 +226,18 @@ Variáveis em Vercel:
 - `STRIPE_WEBHOOK_SECRET` — signing secret do endpoint de assinatura
 - `STRIPE_PRICE_ID_STARTER` / `STRIPE_PRICE_ID_PROFESSIONAL` / `STRIPE_PRICE_ID_BUSINESS` — Price IDs de cada plano (`src/infrastructure/adapters/stripe/billing-adapter.ts`)
 - `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`
-- Loja do módulo Criador (Stripe Connect): `STRIPE_CONNECT_WEBHOOK_SECRET` (endpoint `/api/webhooks/stripe-connect`) e `STRIPE_PLATFORM_FEE_PERCENT`.
+- Loja do módulo Criador (Stripe Connect, **cobrança direta**): `STRIPE_CONNECT_WEBHOOK_SECRET` e `STRIPE_PLATFORM_FEE_PERCENT`.
+  - A venda acontece na conta Stripe do próprio criador (painel Stripe completo): ele é o vendedor, a Stripe cobra
+    a taxa dela da conta dele e responde por saldo negativo. O Inboxy só recebe a taxa da plataforma
+    (`application_fee_amount`). O dinheiro nunca passa pelo saldo do Inboxy e não guardamos chave de criador.
+  - Webhook: na Stripe, crie o endpoint `/api/webhooks/stripe-connect` em **"Eventos em contas conectadas"**, com
+    `checkout.session.completed`, `customer.subscription.deleted`, `charge.refunded` e `account.updated`. O segredo
+    vai em `STRIPE_CONNECT_WEBHOOK_SECRET`. Eventos sem conta conectada e vendas cuja conta não é a da empresa do
+    metadata são ignorados.
+  - Reembolso e disputa: o criador resolve na tela Finanças ou no painel Stripe dele. Reembolso total remove o
+    acesso (status `refunded`). A taxa da plataforma não volta sozinha no reembolso.
+  - Cupons ficam na conta do criador. Contas conectadas criadas antes da cobrança direta (com a plataforma pagando
+    as taxas) não mudam de configuração: precisam ser recriadas.
   As vendas usam cobranças com destino, então o checkout acontece na conta da plataforma: o endpoint é do tipo
   **"Sua conta"** (não "Contas conectadas") e assina `checkout.session.completed`, `customer.subscription.deleted` e
   `account.updated`. As assinaturas de alunos levam `kind: creator_sale` e o webhook de planos as ignora.

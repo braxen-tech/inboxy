@@ -4,9 +4,14 @@ import { Ok, Err } from "@/domain/errors";
 import { getStripe } from "./client";
 import { logger } from "@/lib/logger";
 
-function platformFeeAmount(totalAmountCents: number): number {
-  const feePct = Number(process.env.STRIPE_PLATFORM_FEE_PERCENT ?? "10");
-  return Math.round(totalAmountCents * (feePct / 100));
+export function platformFeePercent(raw = process.env.STRIPE_PLATFORM_FEE_PERCENT): number {
+  const pct = Number(raw ?? "10");
+  return Number.isFinite(pct) && pct >= 0 && pct < 100 ? pct : 10;
+}
+
+/** Platform fee in cents. Stripe's own fee is charged separately to the creator's account (fees_collector "stripe"). */
+export function platformFeeAmount(totalAmountCents: number, pct = platformFeePercent()): number {
+  return Math.round(totalAmountCents * (pct / 100));
 }
 
 export class StripePaymentAdapter implements PaymentGateway {
@@ -33,6 +38,7 @@ export class StripePaymentAdapter implements PaymentGateway {
 
       const isSubscription = mode === "subscription";
 
+      // Direct charge: the session, payment, subscription and customer are created on the creator's account.
       const session = await stripe.checkout.sessions.create({
         mode,
         line_items: lineItems.map((item) => ({
@@ -55,16 +61,14 @@ export class StripePaymentAdapter implements PaymentGateway {
         ...(isSubscription
           ? {
               subscription_data: {
-                application_fee_percent: Number(process.env.STRIPE_PLATFORM_FEE_PERCENT ?? "10"),
-                transfer_data: { destination: stripeAccountId },
+                application_fee_percent: platformFeePercent(),
                 // Tagged so the platform billing webhook never mistakes a student's subscription for the plan.
                 metadata: { ...metadata, kind: "creator_sale" },
               },
             }
           : {
               payment_intent_data: {
-                application_fee_amount: feeAmount,
-                transfer_data: { destination: stripeAccountId },
+                ...(feeAmount > 0 ? { application_fee_amount: feeAmount } : {}),
               },
             }),
         success_url: input.successUrl ?? `${appUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
@@ -75,7 +79,7 @@ export class StripePaymentAdapter implements PaymentGateway {
           : allowPromoCodes
             ? { allow_promotion_codes: true }
             : {}),
-      });
+      }, { stripeAccount: stripeAccountId });
 
       if (!session.url) {
         return Err({ code: "PROVIDER_ERROR", message: "Stripe did not return a checkout URL." });

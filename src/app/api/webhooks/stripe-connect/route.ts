@@ -4,6 +4,7 @@ import type Stripe from "stripe";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getStripe, syncAccountStatus } from "@/infrastructure/adapters/stripe";
 import { subscriptionPeriodEnd } from "@/lib/stripe-plan";
+import { saleBelongsToOrg } from "@/lib/stripe-connect-sale";
 import { escapeHtml } from "@/lib/escape-html";
 import { getEventBus } from "@/infrastructure/events/get-event-bus";
 import { toOrgId, toConversationId, toMessageId } from "@/domain/value-objects";
@@ -55,12 +56,17 @@ async function handleConnectEvent(
   switch (event.type) {
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
+      // Direct charges: sales happen on the creator's account, so the event must come from it.
+      if (!event.account) {
+        logger.info("Stripe connect: checkout without connected account ignored", { sessionId: session.id });
+        break;
+      }
       // subscriptions: payment_status is "no_payment_required" until invoice is collected,
       // but session.status === "complete" is enough to grant access
       if (session.mode === "subscription") {
-        if (session.status === "complete") await handleCheckoutCompleted(db, session);
+        if (session.status === "complete") await handleCheckoutCompleted(db, session, event.account);
       } else {
-        if (session.payment_status === "paid") await handleCheckoutCompleted(db, session);
+        if (session.payment_status === "paid") await handleCheckoutCompleted(db, session, event.account);
       }
       break;
     }
@@ -68,7 +74,14 @@ async function handleConnectEvent(
     case "customer.subscription.deleted": {
       // Access ends at period end — revoke when subscription is actually deleted
       const sub = event.data.object as Stripe.Subscription;
-      await handleCourseSubscriptionCanceled(db, sub);
+      if (event.account) await handleCourseSubscriptionCanceled(db, sub);
+      break;
+    }
+
+    case "charge.refunded": {
+      // The creator refunded the sale in their Stripe account: a full refund removes the access it granted.
+      const charge = event.data.object as Stripe.Charge;
+      if (event.account && charge.refunded) await handleSaleRefunded(db, charge);
       break;
     }
 
@@ -88,6 +101,7 @@ async function handleConnectEvent(
 async function handleCheckoutCompleted(
   db: ReturnType<typeof getAdminClient>,
   session: Stripe.Checkout.Session,
+  connectedAccountId: string,
 ) {
   const meta = session.metadata ?? {};
   const { orgId, orderId, productId, courseId } = meta;
@@ -97,12 +111,23 @@ async function handleCheckoutCompleted(
 
   const { data: org } = await db
     .from("organizations")
-    .select("id, slug, name")
+    .select("id, slug, name, stripe_account_id")
     .eq("id", orgId)
     .maybeSingle();
 
   if (!org) {
     logger.warn("Stripe connect: org not found for session", { sessionId: session.id, orgId });
+    return;
+  }
+
+  // Creators control their own Stripe account and could create sessions with any metadata: only grant access
+  // in the company that owns the account the sale happened on.
+  if (!saleBelongsToOrg(org.stripe_account_id as string | null, connectedAccountId)) {
+    logger.warn("Stripe connect: session account does not match the company", {
+      sessionId: session.id,
+      orgId,
+      account: connectedAccountId,
+    });
     return;
   }
 
@@ -330,6 +355,28 @@ async function handleCourseSubscriptionCanceled(
   }
 
   logger.warn("Stripe connect: no enrollment/purchase found for canceled subscription", { subId: sub.id });
+}
+
+async function handleSaleRefunded(db: ReturnType<typeof getAdminClient>, charge: Stripe.Charge) {
+  const paymentIntentId = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
+  if (!paymentIntentId) return;
+
+  const { data: enrollments } = await db
+    .from("course_enrollments")
+    .update({ status: "refunded" })
+    .eq("stripe_payment_intent_id", paymentIntentId)
+    .select("id");
+  const { data: purchases } = await db
+    .from("digital_product_purchases")
+    .update({ status: "refunded" })
+    .eq("stripe_payment_intent_id", paymentIntentId)
+    .select("id");
+
+  logger.info("Stripe connect: sale refunded, access removed", {
+    paymentIntentId,
+    enrollments: enrollments?.length ?? 0,
+    purchases: purchases?.length ?? 0,
+  });
 }
 
 async function handleOrderConfirmed(

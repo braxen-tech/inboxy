@@ -28,7 +28,10 @@ describe("StripePaymentAdapter recurring items", () => {
     expect(params.mode).toBe("subscription");
     expect(params.line_items[0].price_data.recurring).toEqual({ interval: "month", interval_count: 3 });
     expect(params.line_items[1].price_data.recurring).toBeUndefined();
-    expect(params.subscription_data.transfer_data).toEqual({ destination: "acct_org" });
+    // Direct charge on the creator's account: no transfer, only the platform fee.
+    expect(params.subscription_data.transfer_data).toBeUndefined();
+    expect(params.subscription_data.application_fee_percent).toBe(10);
+    expect(create.mock.calls[0][1]).toEqual({ stripeAccount: "acct_org" });
   });
 
   it("stays a one-time payment when no item is recurring", async () => {

@@ -32,7 +32,8 @@ function useStripeConnect(orgSlug: string, stripeAccountId: string | null) {
             body: JSON.stringify({
               orgSlug,
               components: {
-                payments: { enabled: true },
+                // Direct charges: refunds and disputes are the creator's, handled here or in their Stripe Dashboard.
+                payments: { enabled: true, features: { refund_management: true, dispute_management: true, capture_payments: true } },
                 payouts: { enabled: true },
                 balances: { enabled: true },
                 notification_banner: { enabled: true },

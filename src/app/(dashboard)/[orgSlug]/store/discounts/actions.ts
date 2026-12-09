@@ -54,16 +54,16 @@ export async function createDiscount(orgSlug: string, input: CreateDiscountInput
       metadata: { orgSlug, code: code.toUpperCase() },
     };
 
-    // Coupons/PromotionCodes are created on the platform account because
-    // checkout sessions use destination charges (not direct charges).
-    const coupon = await stripe.coupons.create(couponParams);
+    // Checkout uses direct charges, so coupons and promotion codes live on the creator's account.
+    const onCreator = { stripeAccount: org.stripe_account_id as string };
+    const coupon = await stripe.coupons.create(couponParams, onCreator);
 
     const promoCode = await stripe.promotionCodes.create({
       promotion: { coupon: coupon.id, type: "coupon" },
       code: code.toUpperCase(),
       ...(maxUses ? { max_redemptions: maxUses } : {}),
       ...(expiresAt ? { expires_at: Math.floor(new Date(expiresAt).getTime() / 1000) } : {}),
-    });
+    }, onCreator);
 
     const db = getAdminClient();
     const { error: dbErr } = await db.from("store_discounts").insert({
@@ -111,7 +111,7 @@ export async function deactivateDiscount(orgSlug: string, discountId: string) {
   if (discount.stripe_promo_code_id) {
     try {
       const stripe = getStripe();
-      await stripe.promotionCodes.update(discount.stripe_promo_code_id, { active: false });
+      await stripe.promotionCodes.update(discount.stripe_promo_code_id, { active: false }, { stripeAccount: org.stripe_account_id });
     } catch (err) {
       logger.warn("deactivateDiscount: Stripe promo code update failed", { discountId, error: String(err) });
     }
@@ -147,7 +147,7 @@ export async function reactivateDiscount(orgSlug: string, discountId: string) {
   if (discount.stripe_promo_code_id) {
     try {
       const stripe = getStripe();
-      await stripe.promotionCodes.update(discount.stripe_promo_code_id, { active: true });
+      await stripe.promotionCodes.update(discount.stripe_promo_code_id, { active: true }, { stripeAccount: org.stripe_account_id });
     } catch (err) {
       logger.warn("reactivateDiscount: Stripe promo code update failed", { discountId, error: String(err) });
     }
@@ -177,7 +177,7 @@ export async function deleteDiscount(orgSlug: string, discountId: string) {
   if (discount.stripe_coupon_id) {
     try {
       const stripe = getStripe();
-      await stripe.coupons.del(discount.stripe_coupon_id);
+      await stripe.coupons.del(discount.stripe_coupon_id, {}, { stripeAccount: org.stripe_account_id });
     } catch (err) {
       logger.warn("deleteDiscount: Stripe coupon delete failed", { discountId, error: String(err) });
     }
