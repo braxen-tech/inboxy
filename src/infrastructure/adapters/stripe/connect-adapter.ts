@@ -67,7 +67,8 @@ export async function syncAccountStatus(
   stripeAccountId: string,
 ): Promise<ConnectedAccountStatus> {
   const stripe = getStripe();
-  const account = await stripe.v2.core.accounts.retrieve(stripeAccountId);
+  // v2 only returns the configuration blocks that are asked for; without it every account looks unconfigured.
+  const account = await stripe.v2.core.accounts.retrieve(stripeAccountId, { include: ["configuration.merchant"] });
 
   const { status, chargesEnabled } = connectedAccountStatus(account);
 
