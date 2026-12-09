@@ -20,41 +20,52 @@ const createProductSchema = z.object({
   billingCycle: z.enum(["monthly", "yearly"]).optional(),
 });
 
+const MAX_FILE_BYTES = 100 * 1024 * 1024;
+
+/**
+ * Step 1 of a product upload: a one-time signed URL so the browser sends the file straight to Storage.
+ * Server actions are capped at a few MB, which is too small for courses' PDFs, videos and zips.
+ */
+export async function prepareDigitalProductUpload(orgSlug: string, fileName: string, sizeBytes: number) {
+  scheduleTelemetryFlush();
+  if (!fileName || !Number.isFinite(sizeBytes) || sizeBytes <= 0) return { error: "Selecione um arquivo." };
+  if (sizeBytes > MAX_FILE_BYTES) return { error: "Arquivo deve ter no máximo 100 MB." };
+
+  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  if (!auth.ok) return { error: auth.error };
+
+  const path = `${auth.org.id}/${randomUUID()}/${safeFileName(fileName)}`;
+  const { data, error } = await getAdminClient().storage.from(BUCKET).createSignedUploadUrl(path);
+  if (error || !data) return { error: "Não foi possível preparar o envio do arquivo." };
+  return { path: data.path, token: data.token };
+}
+
+/** Step 2: the file is already in Storage under the company's folder; save the product. */
 export async function createDigitalProduct(formData: FormData) {
   scheduleTelemetryFlush();
 
   const raw = Object.fromEntries(formData.entries());
-  const file = formData.get("file") as File | null;
-
-  if (!file || file.size === 0) return { error: "Selecione um arquivo." };
-  if (file.size > 100 * 1024 * 1024) return { error: "Arquivo deve ter no máximo 100 MB." };
-
   const parsed = createProductSchema.safeParse(raw);
   if (!parsed.success) return { error: "Dados inválidos. Verifique os campos." };
 
   const { orgSlug, title, description, priceBrl, paymentType, billingCycle } = parsed.data;
+  const storagePath = String(raw.filePath ?? "");
+  const contentType = String(raw.contentType ?? "") || null;
 
   const auth = await requireOrgAdminWithModule(orgSlug, "criador");
   if (!auth.ok) return { error: auth.error };
   const org = auth.org;
 
+  // The path must be one we issued for this company (step 1), never someone else's file.
+  if (!storagePath.startsWith(`${org.id}/`) || storagePath.includes("..")) return { error: "Arquivo inválido." };
+
   const db = getAdminClient();
-
-  const fileName = safeFileName(file.name);
-  const storagePath = `${org.id}/${randomUUID()}/${fileName}`;
-
-  const fileBuffer = Buffer.from(await file.arrayBuffer());
-
-  const { error: uploadError } = await db.storage
-    .from(BUCKET)
-    .upload(storagePath, fileBuffer, {
-      contentType: file.type || "application/octet-stream",
-      upsert: false,
-    });
-
-  if (uploadError) {
-    return { error: `Erro ao enviar arquivo: ${uploadError.message}` };
-  }
+  const folder = storagePath.slice(0, storagePath.lastIndexOf("/"));
+  const fileName = storagePath.slice(storagePath.lastIndexOf("/") + 1);
+  const { data: listed } = await db.storage.from(BUCKET).list(folder, { search: fileName });
+  const stored = listed?.find((f) => f.name === fileName);
+  if (!stored) return { error: "O arquivo não terminou de enviar. Tente de novo." };
+  const sizeBytes = Number((stored.metadata as { size?: number } | null)?.size ?? 0) || null;
 
   const { error: insertError } = await db.from("digital_products").insert({
     organization_id: org.id,
@@ -62,8 +73,8 @@ export async function createDigitalProduct(formData: FormData) {
     description: description || null,
     file_path: storagePath,
     file_name: fileName,
-    file_size_bytes: file.size,
-    content_type: file.type || null,
+    file_size_bytes: sizeBytes,
+    content_type: contentType,
     price_brl: priceBrl,
     payment_type: paymentType,
     billing_cycle: billingCycle ?? null,
@@ -117,9 +128,21 @@ export async function deleteDigitalProduct(orgSlug: string, productId: string) {
 
   if (!product) return { error: "Produto não encontrado." };
 
-  await db.storage.from(BUCKET).remove([product.file_path]);
-
-  await db.from("digital_products").delete().eq("id", productId).eq("organization_id", org.id);
+  // Sold products are archived, never deleted: buyers keep the file they paid for.
+  const { count: sold } = await db
+    .from("digital_product_purchases")
+    .select("id", { count: "exact", head: true })
+    .eq("product_id", productId);
+  if (sold) {
+    await db
+      .from("digital_products")
+      .update({ active: false, archived_at: new Date().toISOString() })
+      .eq("id", productId)
+      .eq("organization_id", org.id);
+  } else {
+    await db.storage.from(BUCKET).remove([product.file_path]);
+    await db.from("digital_products").delete().eq("id", productId).eq("organization_id", org.id);
+  }
 
   revalidatePath(`/${orgSlug}/products`);
   return { success: true as const };

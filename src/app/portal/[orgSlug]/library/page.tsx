@@ -20,7 +20,10 @@ export default async function PortalLibraryPage({ params }: Props) {
   }
 
   const db = getAdminClient();
+  const { data: store } = await db.from("organizations").select("id").eq("slug", orgSlug).maybeSingle();
+  if (!store) redirect("/");
 
+  // Only this creator's items: a student may have bought from several stores.
   const [{ data: purchases }, { data: enrollments }] = await Promise.all([
     db
       .from("digital_product_purchases")
@@ -29,8 +32,9 @@ export default async function PortalLibraryPage({ params }: Props) {
         status,
         purchased_at,
         download_count,
-        digital_products (
+        digital_products!inner (
           id,
+          organization_id,
           title,
           description,
           file_name,
@@ -39,6 +43,7 @@ export default async function PortalLibraryPage({ params }: Props) {
       `)
       .eq("end_user_id", user.id)
       .eq("status", "active")
+      .eq("digital_products.organization_id", store.id)
       .order("purchased_at", { ascending: false }),
 
     db
@@ -47,8 +52,9 @@ export default async function PortalLibraryPage({ params }: Props) {
         id,
         status,
         enrolled_at,
-        courses (
+        courses!inner (
           id,
+          organization_id,
           title,
           description,
           thumbnail_url
@@ -56,6 +62,7 @@ export default async function PortalLibraryPage({ params }: Props) {
       `)
       .eq("end_user_id", user.id)
       .eq("status", "active")
+      .eq("courses.organization_id", store.id)
       .order("enrolled_at", { ascending: false }),
   ]);
 

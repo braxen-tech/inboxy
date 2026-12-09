@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
+import { getAdminClient, getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
+import { canDownloadPurchase } from "@/application/services/course-access";
 import { logger } from "@/lib/logger";
 
 const BUCKET = "digital-products";
@@ -18,11 +19,21 @@ export async function GET(
 
   const { data: purchase } = await db
     .from("digital_product_purchases")
-    .select("id, status, product_id, download_count, last_downloaded_at")
+    .select("id, status, product_id, download_count, last_downloaded_at, end_user_id, buyer_email")
     .eq("id", purchaseId)
     .maybeSingle();
 
   if (!purchase) {
+    return NextResponse.json({ error: "Compra não encontrada." }, { status: 404 });
+  }
+
+  // Only the buyer may download: a purchase id alone is not a credential.
+  const supabase = await getServerClientFromCookies();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Entre na sua conta para baixar." }, { status: 401 });
+  if (!canDownloadPurchase(purchase, user)) {
     return NextResponse.json({ error: "Compra não encontrada." }, { status: 404 });
   }
 
@@ -32,11 +43,12 @@ export async function GET(
 
   const { data: product } = await db
     .from("digital_products")
-    .select("file_path, file_name, active")
+    .select("file_path, file_name")
     .eq("id", purchase.product_id)
     .maybeSingle();
 
-  if (!product || !product.active) {
+  // Access comes from the purchase: an archived or paused product still delivers to its buyers.
+  if (!product) {
     return NextResponse.json({ error: "Produto não disponível." }, { status: 404 });
   }
 

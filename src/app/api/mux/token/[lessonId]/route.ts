@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerClientFromCookies, getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { createMuxSignedToken } from "@/infrastructure/adapters/mux";
 import { logger } from "@/lib/logger";
+import { hasActiveEnrollment, lessonScope } from "@/application/services/course-access";
 
 export async function GET(
   _request: Request,
@@ -13,7 +14,7 @@ export async function GET(
 
   const { data: lesson } = await db
     .from("course_lessons")
-    .select("id, mux_playback_id, is_preview, published, module_id, course_modules!inner(course_id)")
+    .select("id, mux_playback_id, is_preview, published")
     .eq("id", lessonId)
     .maybeSingle();
 
@@ -30,16 +31,8 @@ export async function GET(
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
     }
 
-    const module_ = Array.isArray(lesson.course_modules) ? lesson.course_modules[0] : lesson.course_modules;
-    const courseId = (module_ as { course_id: string })?.course_id;
-
-    const { data: enrollment } = await db
-      .from("course_enrollments")
-      .select("id")
-      .eq("course_id", courseId)
-      .eq("end_user_id", user.id)
-      .eq("status", "active")
-      .maybeSingle();
+    const scope = await lessonScope(db, lessonId);
+    const enrollment = scope ? await hasActiveEnrollment(db, user.id, scope.courseId) : null;
 
     if (!enrollment) {
       return NextResponse.json({ error: "Sem acesso a este curso." }, { status: 403 });

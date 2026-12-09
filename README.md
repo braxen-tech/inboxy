@@ -256,7 +256,7 @@ Por funcionalidade:
 | `ADMIN_SECRET` | Header `x-admin-secret` da API `/api/admin/organizations` |
 | `META_GRAPH_API_VERSION` | Opcional: versão da Graph API da Meta. Token, app secret e verify token do WhatsApp são **por conexão**, informados no card do canal em Integrações, e não variáveis de ambiente. |
 | `NEXT_PUBLIC_POSTHOG_*`, `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID` | Observabilidade |
-| `MUX_*`, `LIVEKIT_*` | Módulo Criador (vídeo) |
+| `MUX_*`, `LIVEKIT_*` | Módulo Criador (vídeo). `MUX_WEBHOOK_SECRET` é obrigatório: sem ele o webhook do Mux recusa tudo |
 | `DEPLOYMENT_ENV`, `NEXT_PUBLIC_DEPLOYMENT_ENV` | Rótulo do ambiente nos logs |
 | `RESEND_WEBHOOK_SECRET`, `UNSUBSCRIBE_SIGNING_SECRET` | **Futuras:** campanhas por e-mail (etapa 2 de Leads) |
 

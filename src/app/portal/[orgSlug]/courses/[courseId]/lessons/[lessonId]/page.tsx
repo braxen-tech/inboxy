@@ -1,3 +1,4 @@
+import { hasActiveEnrollment, lessonMatchesRoute, lessonScope } from "@/application/services/course-access";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { getServerClientFromCookies, getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -22,6 +23,13 @@ export default async function LessonPlayerPage({ params }: Props) {
 
   if (!lesson || !lesson.published) notFound();
 
+  // The lesson must belong to the course in the URL, and the course to this store.
+  const [scope, { data: org }] = await Promise.all([
+    lessonScope(db, lessonId),
+    db.from("organizations").select("id").eq("slug", orgSlug).maybeSingle(),
+  ]);
+  if (!org || !lessonMatchesRoute(scope, { courseId, organizationId: org.id as string })) notFound();
+
   let enrollmentId: string | null = null;
   let userName = "";
   let userEmail = "";
@@ -31,14 +39,7 @@ export default async function LessonPlayerPage({ params }: Props) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) redirect(`/portal/${orgSlug}/login`);
 
-    const { data: enrollment } = await db
-      .from("course_enrollments")
-      .select("id, buyer_name, buyer_email")
-      .eq("course_id", courseId)
-      .eq("end_user_id", user.id)
-      .eq("status", "active")
-      .maybeSingle();
-
+    const enrollment = await hasActiveEnrollment(db, user.id, courseId);
     if (!enrollment) redirect(`/portal/${orgSlug}/courses`);
     enrollmentId = enrollment.id;
     userName = enrollment.buyer_name ?? "";

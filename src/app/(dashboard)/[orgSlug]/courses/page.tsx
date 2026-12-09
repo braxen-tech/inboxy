@@ -48,6 +48,7 @@ export default async function CoursesPage({ params }: Props) {
     .from("courses")
     .select("id, title, description, price_brl, active, created_at")
     .eq("organization_id", org.id)
+    .is("archived_at", null)
     .order("created_at", { ascending: false });
 
   if (mentoringCourseIds.length > 0) {

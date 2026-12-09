@@ -57,7 +57,8 @@ export class StripePaymentAdapter implements PaymentGateway {
               subscription_data: {
                 application_fee_percent: Number(process.env.STRIPE_PLATFORM_FEE_PERCENT ?? "10"),
                 transfer_data: { destination: stripeAccountId },
-                metadata,
+                // Tagged so the platform billing webhook never mistakes a student's subscription for the plan.
+                metadata: { ...metadata, kind: "creator_sale" },
               },
             }
           : {
@@ -66,9 +67,9 @@ export class StripePaymentAdapter implements PaymentGateway {
                 transfer_data: { destination: stripeAccountId },
               },
             }),
-        success_url: `${appUrl}/store/success?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${appUrl}/store/cancel`,
-        metadata,
+        success_url: input.successUrl ?? `${appUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: input.cancelUrl ?? `${appUrl}/checkout/cancelled`,
+        metadata: { ...metadata, kind: "creator_sale" },
         ...(discountPromoCodeId
           ? { discounts: [{ promotion_code: discountPromoCodeId }] }
           : allowPromoCodes

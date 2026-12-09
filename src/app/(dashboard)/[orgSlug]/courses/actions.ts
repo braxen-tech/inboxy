@@ -126,7 +126,20 @@ export async function deleteCourse(orgSlug: string, courseId: string) {
   if ("error" in result) return result;
   const { org, db } = result;
 
-  await db.from("courses").delete().eq("id", courseId).eq("organization_id", org.id);
+  // Courses with students are archived, never deleted: enrollments keep their access.
+  const { count: enrolled } = await getAdminClient()
+    .from("course_enrollments")
+    .select("id", { count: "exact", head: true })
+    .eq("course_id", courseId);
+  if (enrolled) {
+    await db
+      .from("courses")
+      .update({ active: false, archived_at: new Date().toISOString() })
+      .eq("id", courseId)
+      .eq("organization_id", org.id);
+  } else {
+    await db.from("courses").delete().eq("id", courseId).eq("organization_id", org.id);
+  }
   revalidatePath(`/${orgSlug}/courses`);
   return { success: true as const };
 }

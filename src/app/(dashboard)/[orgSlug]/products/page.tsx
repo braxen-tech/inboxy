@@ -39,6 +39,7 @@ export default async function ProductsPage({ params }: Props) {
     .from("digital_products")
     .select("id, title, description, file_name, file_size_bytes, price_brl, payment_type, active, created_at")
     .eq("organization_id", org.id)
+    .is("archived_at", null)
     .order("created_at", { ascending: false });
 
   return (

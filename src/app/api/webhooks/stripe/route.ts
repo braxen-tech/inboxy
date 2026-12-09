@@ -3,7 +3,7 @@ import type Stripe from "stripe";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getStripe } from "@/infrastructure/adapters/stripe";
 import { PLANS } from "@/lib/plans";
-import { isStaleSubscriptionEvent, planFromSubscription, subscriptionCancelAt, subscriptionPeriodEnd } from "@/lib/stripe-plan";
+import { isStaleSubscriptionEvent, planFromSubscription, subscriptionCancelAt, subscriptionPeriodEnd, isPlatformSubscription } from "@/lib/stripe-plan";
 import { sendTrialEndingEmail } from "@/application/services/trial-emails";
 import { scheduleTrialEmails } from "@/workflows/start";
 import { logger } from "@/lib/logger";
@@ -77,7 +77,7 @@ async function handleBillingEvent(db: Db, event: Stripe.Event) {
     case "customer.subscription.updated": {
       const sub = event.data.object as Stripe.Subscription;
       const orgId = sub.metadata?.orgId;
-      if (!orgId) break;
+      if (!orgId || !isPlatformSubscription(sub)) break;
       if (await isStale(db, orgId, sub.id)) break;
 
       const { plan, interval } = planFromSubscription(sub);
@@ -113,7 +113,7 @@ async function handleBillingEvent(db: Db, event: Stripe.Event) {
     case "customer.subscription.deleted": {
       const sub = event.data.object as Stripe.Subscription;
       const orgId = sub.metadata?.orgId;
-      if (!orgId) break;
+      if (!orgId || !isPlatformSubscription(sub)) break;
       if (await isStale(db, orgId, sub.id)) break;
 
       await updateOrg(db, { column: "id", value: orgId }, { subscription_status: "canceled", message_quota: 0, subscription_cancel_at: null });

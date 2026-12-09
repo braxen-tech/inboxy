@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { MaskedInput } from "@/components/ui/masked-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { createDigitalProduct } from "./actions";
+import { createDigitalProduct, prepareDigitalProductUpload } from "./actions";
+import { createSupabaseBrowserClient } from "@/infrastructure/repositories/supabase-browser";
 
 interface Props {
   orgSlug: string;
@@ -28,8 +29,33 @@ export function ProductForm({ orgSlug, onSuccess }: Props) {
     setMessage(null);
     const formData = new FormData(e.currentTarget);
     formData.set("orgSlug", orgSlug);
+    const file = formData.get("file") as File | null;
+    formData.delete("file");
 
     startTransition(async () => {
+      if (!file || file.size === 0) {
+        setMessage({ type: "err", text: "Selecione um arquivo." });
+        return;
+      }
+      // The file goes straight to Storage (server actions only take a few MB).
+      const prep = await prepareDigitalProductUpload(orgSlug, file.name, file.size);
+      if ("error" in prep) {
+        setMessage({ type: "err", text: prep.error ?? "Erro ao enviar arquivo." });
+        return;
+      }
+      const supabase = createSupabaseBrowserClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      );
+      const up = await supabase.storage
+        .from("digital-products")
+        .uploadToSignedUrl(prep.path, prep.token, file, { contentType: file.type || "application/octet-stream" });
+      if (up.error) {
+        setMessage({ type: "err", text: "Não foi possível enviar o arquivo. Tente de novo." });
+        return;
+      }
+      formData.set("filePath", prep.path);
+      formData.set("contentType", file.type);
       const r = await createDigitalProduct(formData);
       if ("error" in r && r.error) {
         setMessage({ type: "err", text: r.error });

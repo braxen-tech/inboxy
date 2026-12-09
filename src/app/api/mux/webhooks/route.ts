@@ -13,15 +13,18 @@ function getMuxForWebhooks(): Mux {
 export async function POST(request: Request) {
   const body = await request.text();
 
+  // Without the secret anyone could mark lessons as ready or point them at another video: refuse.
   const webhookSecret = process.env.MUX_WEBHOOK_SECRET;
-  if (webhookSecret) {
-    try {
-      const mux = getMuxForWebhooks();
-      mux.webhooks.verifySignature(body, request.headers, webhookSecret);
-    } catch {
-      logger.warn("MUX webhook: invalid signature");
-      return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
-    }
+  if (!webhookSecret) {
+    logger.error("MUX webhook: MUX_WEBHOOK_SECRET not configured");
+    return NextResponse.json({ error: "Webhook not configured" }, { status: 500 });
+  }
+  try {
+    const mux = getMuxForWebhooks();
+    mux.webhooks.verifySignature(body, request.headers, webhookSecret);
+  } catch {
+    logger.warn("MUX webhook: invalid signature");
+    return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
 
   let event: { type: string; data: Record<string, unknown> };
@@ -63,7 +66,7 @@ export async function POST(request: Request) {
 
       const { count } = await db
         .from("course_lessons")
-        .update(updateData)
+        .update(updateData, { count: "exact" })
         .eq("mux_asset_id", assetId);
 
       // Fallback: if no row matched by mux_asset_id, try matching by live_stream_id

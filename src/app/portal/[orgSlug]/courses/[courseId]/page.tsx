@@ -1,3 +1,4 @@
+import { hasActiveEnrollment } from "@/application/services/course-access";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
@@ -17,15 +18,7 @@ export default async function PortalCourseOverviewPage({ params }: Props) {
 
   const db = getAdminClient();
 
-  // Verify enrollment
-  const { data: enrollment } = await db
-    .from("course_enrollments")
-    .select("id")
-    .eq("course_id", courseId)
-    .eq("end_user_id", user.id)
-    .eq("status", "active")
-    .maybeSingle();
-
+  const enrollment = await hasActiveEnrollment(db, user.id, courseId);
   if (!enrollment) redirect(`/portal/${orgSlug}/courses`);
 
   const { data: course } = await db
@@ -34,7 +27,8 @@ export default async function PortalCourseOverviewPage({ params }: Props) {
     .eq("id", courseId)
     .maybeSingle();
 
-  if (!course) notFound();
+  const courseOrgSlug = (course as { organizations?: { slug?: string } | null } | null)?.organizations?.slug;
+  if (!course || courseOrgSlug !== orgSlug) notFound();
 
   const { data: modules } = await db
     .from("course_modules")

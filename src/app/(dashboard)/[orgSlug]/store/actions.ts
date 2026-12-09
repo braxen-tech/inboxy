@@ -2,21 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
-import { getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
+import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
+import { requireOrgAdminWithModule } from "@/lib/authz-server";
 
+/** Admin of the company with the creator module; then the admin client, always filtered by organization_id. */
 async function getOrgForOwner(orgSlug: string) {
-  const supabase = await getServerClientFromCookies();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: "Não autenticado." as const };
-
-  const { data: org } = await supabase
-    .from("organizations")
-    .select("id, slug")
-    .eq("slug", orgSlug)
-    .maybeSingle();
-
-  if (!org) return { error: "Organização não encontrada." as const };
-  return { org, supabase };
+  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  if (!auth.ok) return { error: auth.error };
+  return { org: { id: auth.org.id, slug: orgSlug }, supabase: getAdminClient() };
 }
 
 // --- Profile ---

@@ -24,6 +24,9 @@ export interface CheckoutInput {
   discountPromoCodeId?: string;
   /** Show native promo code field in Stripe Checkout */
   allowPromoCodes?: boolean;
+  /** Where Stripe sends the buyer back. `{CHECKOUT_SESSION_ID}` is filled in by Stripe. Defaults to /checkout/*. */
+  successUrl?: string;
+  cancelUrl?: string;
 }
 
 export interface CheckoutResult {

@@ -23,6 +23,20 @@ export function planFromSubscription(sub: {
   return { plan, interval };
 }
 
+/**
+ * True only for Inboxy's own plan subscriptions. Creator sales (courses, recurring products) also carry
+ * `metadata.orgId` but must never change the company's plan: they are tagged `kind: "creator_sale"`, and older
+ * ones have neither a plan lookup key nor `metadata.plan`.
+ */
+export function isPlatformSubscription(sub: {
+  metadata?: Record<string, string> | null;
+  items?: { data: { price?: { lookup_key?: string | null } | null }[] };
+}): boolean {
+  if (sub.metadata?.kind === "creator_sale") return false;
+  if (parseLookupKey(sub.items?.data[0]?.price?.lookup_key)) return true;
+  return isPlanId(sub.metadata?.plan);
+}
+
 /** Period end in ms: on the subscription item in current API versions, on the subscription in older ones. */
 export function subscriptionPeriodEnd(sub: {
   items?: { data: { current_period_end?: number }[] };

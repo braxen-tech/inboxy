@@ -2,8 +2,9 @@
 
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { StripePaymentAdapter } from "@/infrastructure/adapters/stripe";
+import { StripePaymentAdapter, syncAccountStatus } from "@/infrastructure/adapters/stripe";
 import { logger } from "@/lib/logger";
+import { recurringFor, storeReturnUrls } from "@/lib/store-checkout";
 
 const checkoutSchema = z.object({
   orgSlug: z.string().trim().min(1).max(100),
@@ -27,11 +28,21 @@ async function getActiveStripeOrg(orgSlug: string) {
 
   if (!org) return { error: "Loja não encontrada." } as const;
 
-  // TODO(pre-launch): require stripe_account_status === "active" once v2 account
-  // status sync is reliable. Currently relaxed because sandbox capabilities don't
-  // auto-activate and syncAccountStatus may return "onboarding" even after completing.
   if (!org.stripe_account_id) {
     return { error: "Pagamentos não configurados para esta loja." } as const;
+  }
+
+  // Only sell when the creator can actually receive. A stale status is re-read from Stripe once.
+  if (org.stripe_account_status !== "active") {
+    let status: string = org.stripe_account_status ?? "onboarding";
+    try {
+      status = await syncAccountStatus(db, org.id, org.stripe_account_id);
+    } catch (err) {
+      logger.warn("Store checkout: could not refresh Stripe status", { orgSlug, error: String(err) });
+    }
+    if (status !== "active") {
+      return { error: "Esta loja ainda não pode receber pagamentos." } as const;
+    }
   }
 
   return { org } as const;
@@ -90,6 +101,7 @@ export async function createDirectCheckout(orgSlug: string, blockId: string) {
     stripeAccountId: org.stripe_account_id,
     lineItems: [{ productId: block.id, productName: block.title ?? "Produto", quantity: 1, unitAmountBrl: block.price_brl }],
     metadata: { orgId: org.id, orderId: order.id },
+    ...storeReturnUrls(orgSlug),
   });
 
   if (!checkoutResult.ok) {
@@ -114,7 +126,7 @@ export async function createDigitalProductCheckout(orgSlug: string, productId: s
   const db = getAdminClient();
   const { data: product } = await db
     .from("digital_products")
-    .select("id, title, price_brl, payment_type, active")
+    .select("id, title, price_brl, payment_type, billing_cycle, active")
     .eq("id", productId)
     .eq("organization_id", org.id)
     .eq("active", true)
@@ -128,9 +140,18 @@ export async function createDigitalProductCheckout(orgSlug: string, productId: s
   // using customer_details from the Stripe session.
   const checkoutResult = await stripe.createCheckoutSession({
     stripeAccountId: org.stripe_account_id,
-    lineItems: [{ productId: product.id, productName: product.title, quantity: 1, unitAmountBrl: product.price_brl }],
+    lineItems: [
+      {
+        productId: product.id,
+        productName: product.title,
+        quantity: 1,
+        unitAmountBrl: product.price_brl,
+        recurring: recurringFor(product.payment_type, product.billing_cycle),
+      },
+    ],
     metadata: { orgId: org.id, productId: product.id },
     mode: product.payment_type === "recurring" ? "subscription" : "payment",
+    ...storeReturnUrls(orgSlug),
     ...(discountPromoCodeId ? { discountPromoCodeId } : {}),
   });
 
@@ -169,6 +190,7 @@ export async function createCourseCheckout(orgSlug: string, courseId: string, di
     lineItems: [{ productId: course.id, productName: course.title, quantity: 1, unitAmountBrl: course.price_brl }],
     metadata: { orgId: org.id, courseId: course.id },
     mode: course.payment_type === "recurring" ? "subscription" : "payment",
+    ...storeReturnUrls(orgSlug),
     ...(discountPromoCodeId ? { discountPromoCodeId } : {}),
   });
 

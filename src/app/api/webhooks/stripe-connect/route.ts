@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { getStripe } from "@/infrastructure/adapters/stripe";
+import { getStripe, syncAccountStatus } from "@/infrastructure/adapters/stripe";
+import { subscriptionPeriodEnd } from "@/lib/stripe-plan";
+import { escapeHtml } from "@/lib/escape-html";
 import { getEventBus } from "@/infrastructure/events/get-event-bus";
 import { toOrgId, toConversationId, toMessageId } from "@/domain/value-objects";
 import { sendEmail } from "@/lib/send-email";
@@ -71,16 +73,10 @@ async function handleConnectEvent(
     }
 
     case "account.updated": {
+      // v2 accounts: the v1 payload lacks the merchant configuration, so read the account again.
       const account = event.data.object as Stripe.Account;
-      await db
-        .from("organizations")
-        .update({
-          stripe_charges_enabled: account.charges_enabled,
-          stripe_payouts_enabled: account.payouts_enabled,
-          stripe_account_status:
-            account.charges_enabled && account.payouts_enabled ? "active" : "onboarding",
-        })
-        .eq("stripe_account_id", account.id);
+      const { data: org } = await db.from("organizations").select("id").eq("stripe_account_id", account.id).maybeSingle();
+      if (org) await syncAccountStatus(db, org.id as string, account.id);
       break;
     }
 
@@ -207,9 +203,9 @@ async function handleDigitalPurchaseConfirmed(
     to: buyerEmail,
     subject: `Sua compra de "${product.title}" foi confirmada`,
     html: `
-      <p>Olá${buyerName ? `, ${buyerName}` : ""}!</p>
-      <p>Seu pagamento foi confirmado e <strong>${product.title}</strong> já está disponível.</p>
-      <p><a href="${accessLink}">${accessCta}</a></p>
+      <p>Olá${buyerName ? `, ${escapeHtml(buyerName)}` : ""}!</p>
+      <p>Seu pagamento foi confirmado e <strong>${escapeHtml(product.title)}</strong> já está disponível.</p>
+      <p><a href="${escapeHtml(accessLink)}">${accessCta}</a></p>
       ${existingAccount ? "" : "<p>Use este mesmo e-mail para criar sua conta — sua compra já estará vinculada automaticamente.</p>"}
     `,
   });
@@ -287,9 +283,9 @@ async function handleCourseEnrollmentConfirmed(
     to: buyerEmail,
     subject: `Sua matrícula em "${course.title}" foi confirmada`,
     html: `
-      <p>Olá${buyerName ? `, ${buyerName}` : ""}!</p>
-      <p>Seu pagamento foi confirmado e você já tem acesso ao curso <strong>${course.title}</strong>.</p>
-      <p><a href="${accessLink}">${accessCta}</a></p>
+      <p>Olá${buyerName ? `, ${escapeHtml(buyerName)}` : ""}!</p>
+      <p>Seu pagamento foi confirmado e você já tem acesso ao curso <strong>${escapeHtml(course.title)}</strong>.</p>
+      <p><a href="${escapeHtml(accessLink)}">${accessCta}</a></p>
       ${existingAccount ? "" : "<p>Use este mesmo e-mail para criar sua conta — sua matrícula já estará vinculada automaticamente.</p>"}
     `,
   });
@@ -302,8 +298,8 @@ async function handleCourseSubscriptionCanceled(
   db: ReturnType<typeof getAdminClient>,
   sub: Stripe.Subscription,
 ) {
-  const periodEnd = (sub as unknown as { current_period_end: number }).current_period_end;
-  const expiresAt = periodEnd ? new Date(periodEnd * 1000).toISOString() : new Date().toISOString();
+  const periodEnd = subscriptionPeriodEnd(sub as unknown as Parameters<typeof subscriptionPeriodEnd>[0]);
+  const expiresAt = new Date(periodEnd ?? Date.now()).toISOString();
 
   const { data: enrollment } = await db
     .from("course_enrollments")
@@ -416,7 +412,7 @@ async function notifyOrgOwnerOfStoreSale(
     subject: `Nova venda na sua loja${totalFormatted ? ` — ${totalFormatted}` : ""}`,
     html: `
       <p>Você recebeu um novo pedido pela sua loja Inboxy.</p>
-      <p><strong>Itens:</strong> ${itemsSummary || "não informado"}</p>
+      <p><strong>Itens:</strong> ${escapeHtml(itemsSummary || "não informado")}</p>
       ${totalFormatted ? `<p><strong>Valor:</strong> ${totalFormatted}</p>` : ""}
       <p>Combine a entrega/atendimento com o cliente pelo seu canal habitual.</p>
     `,
