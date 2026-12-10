@@ -1,5 +1,7 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
+
 import { z } from "zod/v4";
 import { revalidatePath } from "next/cache";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -9,6 +11,12 @@ import { requireOrgAdminById } from "@/lib/authz-server";
 import { sanitizeKnowledgeBase } from "@/infrastructure/security/sanitize";
 import { compileKnowledgeProfile, normalizeKnowledgeProfile } from "@/lib/knowledge-profile";
 
+/** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
+async function e(key: string, values?: Record<string, string | number>): Promise<string> {
+  const t = await getTranslations("agentErrors");
+  return t.has(key) ? t(key, values) : key;
+}
+
 const MAX_KB_CHARS = 200_000;
 const MAX_PROMPT_CHARS = 20_000;
 const MAX_PAYMENT_RULES_CHARS = 4_000;
@@ -16,18 +24,18 @@ const MAX_SERVICES = 100;
 
 const ServiceInput = z.object({
   id: z.uuid().optional(),
-  name: z.string().trim().min(1, "Dê um nome a cada serviço.").max(120, "Nome de serviço longo demais."),
-  priceCents: z.number().int().min(100, "O preço mínimo de um serviço é R$ 1,00.").max(10_000_000),
-  durationMinutes: z.number().int().min(5, "A duração mínima é 5 minutos.").max(720, "A duração máxima é 12 horas.").nullable(),
-  capacity: z.number().int().min(1, "Clientes no mesmo horário: mínimo 1.").max(100, "Clientes no mesmo horário: máximo 100.").nullable(),
+  name: z.string().trim().min(1, "giveEachServiceA").max(120, "serviceNameIsToo"),
+  priceCents: z.number().int().min(100, "theMinimumPriceFor").max(10_000_000),
+  durationMinutes: z.number().int().min(5, "theMinimumLengthIs").max(720, "theMaximumLengthIs").nullable(),
+  capacity: z.number().int().min(1, "customersPerTimeSlot").max(100, "customersPerTimeSlot2").nullable(),
   description: z.string().trim().max(500),
 });
 
 const InstructionsInput = z.object({
-  systemPrompt: z.string().max(MAX_PROMPT_CHARS, "O texto de \"Como a IA atende\" está longo demais."),
+  systemPrompt: z.string().max(MAX_PROMPT_CHARS, "promptTooLong"),
   knowledge: z.record(z.string(), z.string()),
-  services: z.array(ServiceInput).max(MAX_SERVICES, `No máximo ${MAX_SERVICES} serviços.`),
-  paymentRules: z.string().max(MAX_PAYMENT_RULES_CHARS, "As regras de cobrança estão longas demais."),
+  services: z.array(ServiceInput).max(MAX_SERVICES, "tooManyServices"),
+  paymentRules: z.string().max(MAX_PAYMENT_RULES_CHARS, "thePaymentRulesAre"),
   followupEnabled: z.boolean(),
   followupIdleMinutes: z.number().int(),
   leadCapture: z.object({ enabled: z.boolean(), askEmail: z.boolean(), askPhone: z.boolean() }),
@@ -47,14 +55,14 @@ export async function saveAgentInstructions(orgId: string, orgSlug: string, inpu
   if (!auth.ok) return { error: auth.error };
 
   const parsed = InstructionsInput.safeParse(input);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return { error: await e(parsed.error.issues[0]?.message ?? "invalidData", { max: MAX_SERVICES }) };
   const v = parsed.data;
   const db = getAdminClient();
 
   const profile = normalizeKnowledgeProfile(v.knowledge);
   const knowledgeBase = sanitizeKnowledgeBase(compileKnowledgeProfile(profile, v.services));
   if (knowledgeBase.length > MAX_KB_CHARS) {
-    return { error: `As informações passaram do limite de ${MAX_KB_CHARS.toLocaleString("pt-BR")} caracteres.` };
+    return { error: await e("kbTooLong", { max: MAX_KB_CHARS }) };
   }
 
   // Services: update the ones kept, add the new ones, retire the removed ones (soft delete keeps old orders intact).
@@ -63,7 +71,7 @@ export async function saveAgentInstructions(orgId: string, orgSlug: string, inpu
     .select("id")
     .eq("organization_id", orgId)
     .eq("active", true);
-  if (listError) return { error: "Não foi possível salvar os serviços. Tente de novo." };
+  if (listError) return { error: await e("couldnTSaveThe") };
   const existingIds = new Set((existing ?? []).map((r) => r.id as string));
   const keptIds = new Set<string>();
 
@@ -81,13 +89,13 @@ export async function saveAgentInstructions(orgId: string, orgSlug: string, inpu
       s.id && existingIds.has(s.id)
         ? await db.from("services").update(row).eq("id", s.id).eq("organization_id", orgId)
         : await db.from("services").insert({ ...row, organization_id: orgId });
-    if (error) return { error: `Não foi possível salvar o serviço "${s.name}".` };
+    if (error) return { error: await e("serviceSaveFailed", { name: s.name }) };
     if (s.id) keptIds.add(s.id);
   }
   const removed = [...existingIds].filter((id) => !keptIds.has(id));
   if (removed.length) {
     const { error } = await db.from("services").update({ active: false }).in("id", removed).eq("organization_id", orgId);
-    if (error) return { error: "Não foi possível remover os serviços apagados." };
+    if (error) return { error: await e("couldnTRemoveThe") };
   }
 
   const { error } = await db
@@ -102,7 +110,7 @@ export async function saveAgentInstructions(orgId: string, orgSlug: string, inpu
       lead_capture: v.leadCapture,
     })
     .eq("id", orgId);
-  if (error) return { error: "Não foi possível salvar. Tente de novo." };
+  if (error) return { error: await e("couldnTSaveTry") };
 
   revalidatePath(`/${orgSlug}/agent`);
   return { success: true };

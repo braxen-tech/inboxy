@@ -1,5 +1,7 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
 import { getServerClientFromCookies, getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -19,6 +21,12 @@ import { runKbAgentTest } from "@/application/services/test-kb-agent";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
+/** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
+async function e(key: string, values?: Record<string, string | number>): Promise<string> {
+  const t = await getTranslations("kbErrors");
+  return t.has(key) ? t(key, values) : key;
+}
+
 const MAX_KB_CHARS = 200_000;
 
 async function requireOwnedOrg(orgSlug: string) {
@@ -26,24 +34,24 @@ async function requireOwnedOrg(orgSlug: string) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { error: "Não autenticado." as const, org: null, userId: null };
+  if (!user) return { error: await e("notSignedIn"), org: null, userId: null };
 
   const org = await getOwnedOrg(orgSlug, user.id);
-  if (!org) return { error: "Organização não encontrada." as const, org: null, userId: null };
+  if (!org) return { error: await e("organizationNotFound"), org: null, userId: null };
 
   return { error: null, org, userId: user.id };
 }
 
 export async function updateKnowledgeBase(orgId: string, orgSlug: string, knowledgeBase: string) {
-  if (!z.uuid().safeParse(orgId).success || typeof knowledgeBase !== "string") return { error: "Dados inválidos." };
+  if (!z.uuid().safeParse(orgId).success || typeof knowledgeBase !== "string") return { error: "invalidData" };
   scheduleTelemetryFlush();
   const auth = await requireOwnedOrg(orgSlug);
   if (auth.error) return { error: auth.error };
-  if (auth.org!.id !== orgId) return { error: "Organização inválida." };
+  if (auth.org!.id !== orgId) return { error: await e("invalidOrganization") };
 
   const sanitized = sanitizeKnowledgeBase(knowledgeBase);
   if (sanitized.length > MAX_KB_CHARS) {
-    return { error: `Knowledge base excede o limite de ${MAX_KB_CHARS} caracteres.` };
+    return { error: await e("kbTooLong", { max: MAX_KB_CHARS }) };
   }
 
   const db = getAdminClient();
@@ -101,9 +109,9 @@ export async function listKbDocuments(orgSlug: string) {
 }
 
 const kbUploadSchema = z.object({
-  filename: z.string().trim().min(1, "Arquivo sem nome.").max(255, "Nome do arquivo muito longo."),
+  filename: z.string().trim().min(1, "fileHasNoName").max(255, "fileNameIsToo"),
   mimeType: z.string().max(255),
-  size: z.number().int().positive("Arquivo vazio."),
+  size: z.number().int().positive("emptyFile"),
 });
 
 export async function createKbUpload(
@@ -111,28 +119,28 @@ export async function createKbUpload(
   input: { filename: string; mimeType: string; size: number },
 ) {
   const parsedInput = kbUploadSchema.safeParse(input);
-  if (!parsedInput.success) return { error: parsedInput.error.issues[0]?.message ?? "Arquivo inválido." };
+  if (!parsedInput.success) return { error: await e(parsedInput.error.issues[0]?.message ?? "invalidFile") };
   scheduleTelemetryFlush();
   const auth = await requireOwnedOrg(orgSlug);
   if (auth.error) return { error: auth.error };
 
   if (!isKbFilenameAllowed(input.filename)) {
     return {
-      error: "Tipo de arquivo não suportado. Use PDF, DOCX, TXT, MD ou CSV.",
+      error: await e("unsupportedFileTypeUse"),
     };
   }
 
   const resolvedMime = resolveKbMimeType(input.filename, input.mimeType);
   if (!resolvedMime) {
-    return { error: "Tipo MIME não permitido." };
+    return { error: await e("mimeTypeNotAllowed") };
   }
 
   if (input.size <= 0) {
-    return { error: "Arquivo vazio." };
+    return { error: await e("emptyFile") };
   }
 
   if (input.size > KB_MAX_FILE_BYTES) {
-    return { error: "Arquivo excede o limite de 10 MB." };
+    return { error: await e("fileIsOverThe") };
   }
 
   const db = getAdminClient();
@@ -147,11 +155,11 @@ export async function createKbUpload(
   const totalBytes = (existing ?? []).reduce((sum, row) => sum + (row.file_size_bytes ?? 0), 0);
 
   if (fileCount >= limits.maxFiles) {
-    return { error: `Limite de ${limits.maxFiles} arquivos atingido para o seu plano.` };
+    return { error: await e("fileLimit", { max: limits.maxFiles }) };
   }
 
   if (totalBytes + input.size > limits.maxTotalBytes) {
-    return { error: "Limite total de armazenamento da base de conhecimento atingido." };
+    return { error: await e("theKnowledgeBaseStorage") };
   }
 
   const documentId = crypto.randomUUID();
@@ -175,7 +183,7 @@ export async function createKbUpload(
 
   if (signedError || !signed) {
     await db.from("kb_documents").delete().eq("id", documentId);
-    return { error: signedError?.message ?? "Falha ao gerar URL de upload." };
+    return { error: signedError?.message ?? await e("couldnTCreateThe") };
   }
 
   revalidatePath(`/${orgSlug}/agent`);
@@ -189,7 +197,7 @@ export async function createKbUpload(
 }
 
 export async function confirmKbUpload(orgSlug: string, documentId: string) {
-  if (!z.uuid().safeParse(documentId).success) return { error: "Documento inválido." };
+  if (!z.uuid().safeParse(documentId).success) return { error: "invalidDocument" };
   scheduleTelemetryFlush();
   const auth = await requireOwnedOrg(orgSlug);
   if (auth.error) return { error: auth.error };
@@ -203,7 +211,7 @@ export async function confirmKbUpload(orgSlug: string, documentId: string) {
     .single();
 
   if (error || !document) {
-    return { error: "Documento não encontrado." };
+    return { error: await e("documentNotFound") };
   }
 
   const { data: stored, error: storageError } = await db.storage
@@ -211,7 +219,7 @@ export async function confirmKbUpload(orgSlug: string, documentId: string) {
     .list(`${auth.org!.id}/${documentId}`, { limit: 1 });
 
   if (storageError || !stored?.length) {
-    return { error: "Upload não encontrado. Tente enviar o arquivo novamente." };
+    return { error: await e("uploadNotFoundTry") };
   }
 
   try {
@@ -221,7 +229,7 @@ export async function confirmKbUpload(orgSlug: string, documentId: string) {
     });
   } catch (err) {
     return {
-      error: err instanceof Error ? err.message : "Falha ao iniciar processamento do documento.",
+      error: err instanceof Error ? err.message : await e("couldnTStartProcessing"),
     };
   }
 
@@ -230,7 +238,7 @@ export async function confirmKbUpload(orgSlug: string, documentId: string) {
 }
 
 export async function deleteKbDocument(orgSlug: string, documentId: string) {
-  if (!z.uuid().safeParse(documentId).success) return { error: "Documento inválido." };
+  if (!z.uuid().safeParse(documentId).success) return { error: "invalidDocument" };
   scheduleTelemetryFlush();
   const auth = await requireOwnedOrg(orgSlug);
   if (auth.error) return { error: auth.error };
@@ -244,7 +252,7 @@ export async function deleteKbDocument(orgSlug: string, documentId: string) {
     .single();
 
   if (error || !document) {
-    return { error: "Documento não encontrado." };
+    return { error: await e("documentNotFound") };
   }
 
   await db.storage.from(KB_BUCKET).remove([document.storage_path]);
@@ -255,7 +263,7 @@ export async function deleteKbDocument(orgSlug: string, documentId: string) {
 }
 
 export async function retryKbDocument(orgSlug: string, documentId: string) {
-  if (!z.uuid().safeParse(documentId).success) return { error: "Documento inválido." };
+  if (!z.uuid().safeParse(documentId).success) return { error: "invalidDocument" };
   scheduleTelemetryFlush();
   const auth = await requireOwnedOrg(orgSlug);
   if (auth.error) return { error: auth.error };
@@ -269,11 +277,11 @@ export async function retryKbDocument(orgSlug: string, documentId: string) {
     .single();
 
   if (error || !document) {
-    return { error: "Documento não encontrado." };
+    return { error: await e("documentNotFound") };
   }
 
   if (document.status !== "failed") {
-    return { error: "Somente documentos com falha podem ser reprocessados." };
+    return { error: await e("onlyFailedDocumentsCan") };
   }
 
   await db
@@ -288,7 +296,7 @@ export async function retryKbDocument(orgSlug: string, documentId: string) {
     });
   } catch (err) {
     return {
-      error: err instanceof Error ? err.message : "Falha ao reprocessar documento.",
+      error: err instanceof Error ? err.message : await e("couldnTReprocessThe"),
     };
   }
 
@@ -297,8 +305,8 @@ export async function retryKbDocument(orgSlug: string, documentId: string) {
 }
 
 export async function testKbAgent(orgSlug: string, question: string) {
-  const q = z.string().trim().min(3, "Escreva uma pergunta.").max(1000, "Pergunta muito longa.").safeParse(question);
-  if (!q.success) return { error: q.error.issues[0]?.message ?? "Pergunta inválida." };
+  const q = z.string().trim().min(3, "writeAQuestion").max(1000, "questionIsTooLong").safeParse(question);
+  if (!q.success) return { error: await e(q.error.issues[0]?.message ?? "invalidQuestion") };
   scheduleTelemetryFlush();
   const auth = await requireOwnedOrg(orgSlug);
   if (auth.error) return { error: auth.error };

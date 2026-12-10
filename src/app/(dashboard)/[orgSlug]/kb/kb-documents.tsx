@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import posthog from "posthog-js";
@@ -37,16 +38,16 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function statusLabel(status: string): string {
+function statusLabel(status: string, t: (key: string) => string): string {
   switch (status) {
     case "pending":
-      return "Aguardando";
+      return t("waiting");
     case "processing":
-      return "Processando";
+      return t("processing");
     case "ready":
-      return "Pronto";
+      return t("ready");
     case "failed":
-      return "Falhou";
+      return t("failed");
     default:
       return status;
   }
@@ -71,6 +72,7 @@ export function KbDocuments({
   initialDocuments,
   initialUsage,
 }: Props) {
+  const t = useTranslations("kbDocs");
   const [documents, setDocuments] = useState(initialDocuments);
   const [usage, setUsage] = useState(initialUsage);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -113,7 +115,7 @@ export function KbDocuments({
       });
 
       if (createResult.error || !createResult.uploadUrl || !createResult.documentId) {
-        showMessage("error", createResult.error ?? "Falha ao iniciar upload.");
+        showMessage("error", createResult.error ?? t("couldnTStartThe"));
         return;
       }
 
@@ -136,7 +138,7 @@ export function KbDocuments({
 
       if (!uploadResponse.ok) {
         await deleteKbDocument(orgSlug, createResult.documentId);
-        showMessage("error", "Falha ao enviar arquivo para o storage.");
+        showMessage("error", t("couldnTUploadThe"));
         await refresh();
         return;
       }
@@ -145,7 +147,7 @@ export function KbDocuments({
       if (confirmResult.error) {
         showMessage("error", confirmResult.error);
       } else {
-        showMessage("success", "Arquivo enviado. Processamento iniciado.");
+        showMessage("success", t("fileUploadedProcessingStarted"));
       }
 
       await refresh();
@@ -174,7 +176,7 @@ export function KbDocuments({
       if (process.env.NEXT_PUBLIC_POSTHOG_KEY) {
         posthog.capture("kb_document_deleted", { org_slug: orgSlug, document_id: documentId });
       }
-      showMessage("success", "Documento removido.");
+      showMessage("success", t("documentRemoved"));
       await refresh();
     });
   }
@@ -186,7 +188,7 @@ export function KbDocuments({
         showMessage("error", result.error);
         return;
       }
-      showMessage("success", "Reprocessamento iniciado.");
+      showMessage("success", t("reprocessingStarted"));
       await refresh();
     });
   }
@@ -221,15 +223,15 @@ export function KbDocuments({
         <input ref={inputRef} type="file" accept={accept} hidden onChange={onInputChange} disabled={isUploading} />
         <UploadCloud size={24} style={{ opacity: 0.7 }} />
         <Typography sx={{ fontWeight: 600, mt: 1 }}>
-          {isUploading ? "Enviando arquivo…" : "Arraste um arquivo ou clique para selecionar"}
+          {isUploading ? t("uploadingFile") : t("dragAFileOr")}
         </Typography>
         <Typography variant="caption" color="text.secondary">
-          Máx. 10 MB · PDF, DOCX, TXT, MD, CSV
+          {t("max10MbPdf")}
         </Typography>
       </Box>
 
       <Typography variant="caption" color="text.secondary">
-        {usage.fileCount}/{usage.maxFiles} arquivos · {formatBytes(usage.totalBytes)} / {formatBytes(usage.maxTotalBytes)}
+        {t("filesUsage", { used: usage.fileCount, max: usage.maxFiles })} · {formatBytes(usage.totalBytes)} / {formatBytes(usage.maxTotalBytes)}
       </Typography>
 
       {message && <Alert severity={message.type}>{message.text}</Alert>}
@@ -255,8 +257,8 @@ export function KbDocuments({
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
                   {formatBytes(doc.file_size_bytes)}
-                  {doc.char_count != null ? ` · ${doc.char_count.toLocaleString()} caracteres` : ""}
-                  {doc.chunk_count > 0 ? ` · ${doc.chunk_count} trechos` : ""}
+                  {doc.char_count != null ? ` · ${t("chars", { count: doc.char_count })}` : ""}
+                  {doc.chunk_count > 0 ? ` · ${t("chunks", { count: doc.chunk_count })}` : ""}
                 </Typography>
                 {doc.error_message && (
                   <Typography variant="caption" color="error" sx={{ display: "block" }}>
@@ -265,10 +267,10 @@ export function KbDocuments({
                 )}
               </Box>
               <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexShrink: 0 }}>
-                <Chip size="small" color={statusColor(doc.status)} label={statusLabel(doc.status)} />
+                <Chip size="small" color={statusColor(doc.status)} label={statusLabel(doc.status, t)} />
                 {doc.status === "failed" && (
                   <Button size="small" variant="outlined" disabled={pendingAction} onClick={() => handleRetry(doc.id)}>
-                    Tentar de novo
+                    {t("tryAgain")}
                   </Button>
                 )}
                 <Button size="small" color="error" disabled={pendingAction} onClick={() => handleDelete(doc.id)}>
