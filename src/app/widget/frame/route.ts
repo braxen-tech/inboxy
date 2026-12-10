@@ -1,6 +1,11 @@
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { frameAncestors, getWebConnectionByKey, publicWidgetConfig } from "@/application/services/web-chat";
 import { getAppUrl } from "@/lib/app-url";
+import { getTranslations } from "next-intl/server";
+import { pickLocale } from "@/i18n/pick-locale";
+
+const WIDGET_KEYS = ["replies", "close", "placeholder", "message", "send", "madeWith", "pay", "typing", "talkingTo", "demoVisitor", "demoAi", "tooMany", "unavailable", "tooFast", "sendFailed", "offline", "unavailableShort", "defaultTitle", "lang"] as const;
+type WidgetText = Record<(typeof WIDGET_KEYS)[number], string>;
 
 /**
  * The chat window shown inside the business's site (an iframe opened by /widget.js).
@@ -12,19 +17,22 @@ export async function GET(request: Request) {
   const key = url.searchParams.get("key") ?? "";
   const preview = url.searchParams.get("preview") === "1";
   const pageUrl = (url.searchParams.get("page") ?? "").slice(0, 1000);
+  const locale = pickLocale(null, request.headers.get("accept-language"));
+  const t = await getTranslations({ locale, namespace: "widget" });
+  const tx = Object.fromEntries(WIDGET_KEYS.map((k) => [k, t(k)])) as WidgetText;
 
   const db = getAdminClient();
   const conn = await getWebConnectionByKey(db, key);
   if (!conn) {
-    return new Response("Chat indisponível.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    return new Response(tx.unavailableShort, { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
   const { data: org } = await db.from("organizations").select("name").eq("id", conn.organization_id).maybeSingle();
-  const cfg = publicWidgetConfig(conn.config, (org?.name as string | undefined) ?? "Atendimento");
+  const cfg = publicWidgetConfig(conn.config, (org?.name as string | undefined) ?? tx.defaultTitle);
   const appOrigin = new URL(getAppUrl()).origin;
 
-  const boot = JSON.stringify({ key, preview, pageUrl, ...cfg }).replace(/</g, "\\u003c");
+  const boot = JSON.stringify({ key, preview, pageUrl, ...cfg, tx }).replace(/</g, "\\u003c");
 
-  return new Response(renderHtml(cfg.title, cfg.primaryColor, boot), {
+  return new Response(renderHtml(cfg.title, cfg.primaryColor, boot, tx), {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy": `frame-ancestors ${frameAncestors(conn.config, appOrigin)}`,
@@ -38,9 +46,9 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-function renderHtml(title: string, color: string, boot: string): string {
+function renderHtml(title: string, color: string, boot: string, tx: WidgetText): string {
   return `<!doctype html>
-<html lang="pt-BR">
+<html lang="${tx.lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -85,16 +93,16 @@ function renderHtml(title: string, color: string, boot: string): string {
 <body>
 <div class="app">
   <header>
-    <div class="t"><div class="n" id="title"></div><div class="s" id="sub">Responde em instantes</div></div>
-    <button type="button" id="close" aria-label="Fechar chat">&times;</button>
+    <div class="t"><div class="n" id="title"></div><div class="s" id="sub">${escapeHtml(tx.replies)}</div></div>
+    <button type="button" id="close" aria-label="${escapeHtml(tx.close)}">&times;</button>
   </header>
   <main id="list" aria-live="polite"></main>
   <div class="err" id="err" hidden></div>
   <form id="form">
-    <textarea id="text" rows="1" maxlength="2000" placeholder="Escreva sua mensagem…" aria-label="Mensagem"></textarea>
-    <button type="submit" id="send">Enviar</button>
+    <textarea id="text" rows="1" maxlength="2000" placeholder="${escapeHtml(tx.placeholder)}" aria-label="${escapeHtml(tx.message)}"></textarea>
+    <button type="submit" id="send">${escapeHtml(tx.send)}</button>
   </form>
-  <footer>Feito com <a href="https://inboxy.braxentech.com" target="_blank" rel="noopener">Inboxy</a></footer>
+  <footer>${escapeHtml(tx.madeWith)} <a href="https://inboxy.braxentech.com" target="_blank" rel="noopener">Inboxy</a></footer>
 </div>
 <script>
 (function () {
@@ -117,7 +125,7 @@ function renderHtml(title: string, color: string, boot: string): string {
     var html = esc(text).replace(/\\*\\*(.+?)\\*\\*/g, "<b>$1</b>");
     return html.replace(/https:\\/\\/[^\\s<]+/g, function (u) {
       var clean = u.replace(/[).,;!?]+$/, ""), tail = u.slice(clean.length);
-      if (PAY.test(clean)) return '<br><a class="pay" href="' + clean + '" target="_blank" rel="noopener">Pagar agora</a>' + tail;
+      if (PAY.test(clean)) return '<br><a class="pay" href="' + clean + '" target="_blank" rel="noopener">' + esc(B.tx.pay) + '</a>' + tail;
       return '<a href="' + clean + '" target="_blank" rel="noopener">' + clean + "</a>" + tail;
     });
   }
@@ -136,16 +144,16 @@ function renderHtml(title: string, color: string, boot: string): string {
   function setTyping(on) {
     if (on === !!typingEl) return;
     var stick = nearBottom();
-    if (on) { typingEl = document.createElement("div"); typingEl.className = "typing"; typingEl.textContent = "digitando…"; list.appendChild(typingEl); }
+    if (on) { typingEl = document.createElement("div"); typingEl.className = "typing"; typingEl.textContent = B.tx.typing; list.appendChild(typingEl); }
     else { typingEl.remove(); typingEl = null; }
     if (stick) toBottom();
   }
-  function setAgent(name) { sub.textContent = name ? "Você está falando com " + name : "Responde em instantes"; }
+  function setAgent(name) { sub.textContent = name ? B.tx.talkingTo + name : B.tx.replies; }
 
   add("ai", B.welcomeMessage);
   if (B.preview) {
-    add("visitor", "Oi! Vocês têm horário amanhã?");
-    add("ai", "Temos sim! Prefere de manhã ou à tarde?");
+    add("visitor", B.tx.demoVisitor);
+    add("ai", B.tx.demoAi);
     input.disabled = true; sendBtn.disabled = true;
     return;
   }
@@ -163,7 +171,7 @@ function renderHtml(title: string, color: string, boot: string): string {
     return api("POST", "/api/widget/session", {
       key: B.key, sessionId: (saved && saved.sessionId) || undefined, token: (saved && saved.token) || undefined, pageUrl: B.pageUrl || undefined
     }).then(function (r) {
-      if (!r.sessionId) { showError(r.status === 429 ? "Muitas conversas a partir desta rede. Tente mais tarde." : "Chat indisponível no momento."); return; }
+      if (!r.sessionId) { showError(r.status === 429 ? B.tx.tooMany : B.tx.unavailable); return; }
       session = { sessionId: r.sessionId, token: r.token }; save(session); poll();
     });
   }
@@ -196,8 +204,8 @@ function renderHtml(title: string, color: string, boot: string): string {
     sendBtn.disabled = true; showError("");
     api("POST", "/api/widget/messages", { sessionId: session.sessionId, clientId: clientId, text: text }).then(function (r) {
       if (r.ok) { input.value = ""; input.style.height = ""; setTyping(true); toBottom(); poll(); }
-      else showError(r.status === 429 ? "Você está enviando rápido demais. Aguarde um instante." : "Não foi possível enviar. Tente de novo.");
-    }).catch(function () { showError("Sem conexão. Tente de novo."); }).then(function () { sendBtn.disabled = false; input.focus(); });
+      else showError(r.status === 429 ? B.tx.tooFast : B.tx.sendFailed);
+    }).catch(function () { showError(B.tx.offline); }).then(function () { sendBtn.disabled = false; input.focus(); });
   });
   input.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }

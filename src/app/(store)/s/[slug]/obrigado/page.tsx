@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -5,7 +6,10 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getStorefront } from "@/application/services/storefront";
 import { CreatorSiteShell } from "@/components/store/site/creator-site-shell";
 
-export const metadata: Metadata = { title: "Compra confirmada", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("storeSite");
+  return { title: t("purchaseConfirmed"), robots: { index: false } };
+}
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -13,6 +17,7 @@ interface Props {
 
 /** Stripe sends the buyer here after paying. Access itself arrives by e-mail (stripe-connect webhook). */
 export default async function ThankYouPage({ params }: Props) {
+  const t = await getTranslations("storeSite");
   const { slug } = await params;
   const store = await getStorefront(getAdminClient(), slug);
   if (!store) notFound();
@@ -31,16 +36,16 @@ export default async function ThankYouPage({ params }: Props) {
         <div className="cs-thanks__check" aria-hidden>
           ✓
         </div>
-        <h1 className="cs-title cs-split">Compra confirmada.</h1>
+        <h1 className="cs-title cs-split">{t("purchaseConfirmedTitle")}</h1>
         <p className="cs-sale__lead" style={{ marginTop: 0 }}>
-          Enviamos o acesso para o seu e-mail. Use o mesmo e-mail da compra para entrar na sua área do aluno.
+          {t("purchaseConfirmedBody")}
         </p>
         <div className="cs-hero__actions" style={{ justifyContent: "center", marginTop: 8 }}>
           <Link href={`/portal/${store.org.slug}/login`} className="cs-btn cs-btn--primary cs-btn--lg">
-            Entrar na área do aluno <span className="cs-btn__arrow" aria-hidden>→</span>
+            {t("enterStudentArea")} <span className="cs-btn__arrow" aria-hidden>→</span>
           </Link>
           <Link href={`/s/${store.org.slug}`} className="cs-btn cs-btn--ghost cs-btn--lg">
-            Voltar para a loja
+            {t("backToStore")}
           </Link>
         </div>
       </section>

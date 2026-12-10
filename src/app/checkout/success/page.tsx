@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { CheckCircle2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 
@@ -6,6 +7,7 @@ interface Props {
 }
 
 export default async function CheckoutSuccessPage({ searchParams }: Props) {
+  const t = await getTranslations("checkout");
   const { session_id } = await searchParams;
 
   return (
@@ -15,20 +17,19 @@ export default async function CheckoutSuccessPage({ searchParams }: Props) {
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
             <CheckCircle2 className="h-10 w-10 text-green-600 dark:text-green-400" />
           </div>
-          <CardTitle className="text-2xl">Pagamento confirmado!</CardTitle>
+          <CardTitle className="text-2xl">{t("successTitle")}</CardTitle>
           <CardDescription className="text-base mt-2">
-            Seu pagamento foi processado com sucesso.
+            {t("successBody")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-muted-foreground">
-            Você já pode voltar à conversa — enviamos uma confirmação com os próximos passos.
+            {t("successBack")}
           </p>
           <div className="rounded-lg bg-muted/50 p-4 text-sm text-muted-foreground">
-            <p className="font-medium text-foreground mb-1">O que acontece agora?</p>
+            <p className="font-medium text-foreground mb-1">{t("whatNow")}</p>
             <p>
-              Nosso assistente já foi notificado do seu pagamento e vai continuar o atendimento
-              automaticamente no chat.
+              {t("successNext")}
             </p>
           </div>
           {session_id && (

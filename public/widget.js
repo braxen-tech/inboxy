@@ -44,7 +44,7 @@
     var btn = document.createElement("button");
     btn.className = "btn";
     btn.type = "button";
-    btn.setAttribute("aria-label", "Abrir chat");
+    btn.setAttribute("aria-label", /^pt/i.test(navigator.language || "pt") ? "Abrir chat" : "Open chat");
     btn.innerHTML = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
 
     var isOpen = false;
@@ -54,7 +54,8 @@
       if (v) wasOpened = true;
       if (v && !frame.src) frame.src = src;
       frame.classList.toggle("open", v);
-      btn.setAttribute("aria-label", v ? "Fechar chat" : "Abrir chat");
+      var en = !/^pt/i.test(navigator.language || "pt");
+      btn.setAttribute("aria-label", v ? (en ? "Close chat" : "Fechar chat") : (en ? "Open chat" : "Abrir chat"));
       if (frame.contentWindow) frame.contentWindow.postMessage({ inboxy: "visibility", open: v }, base);
     }
     btn.onclick = function () { setOpen(!isOpen); };

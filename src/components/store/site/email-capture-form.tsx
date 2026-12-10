@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { subscribeToStore } from "@/app/(store)/s/[slug]/actions";
 
@@ -15,6 +16,7 @@ export function EmailCaptureForm({
   successText: string;
   disabled?: boolean;
 }) {
+  const t = useTranslations("storeSite");
   const [email, setEmail] = useState("");
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +25,7 @@ export function EmailCaptureForm({
   if (done) {
     return (
       <p className="cs-capture__done" role="status">
-        {successText || "Pronto! Você vai receber as novidades no seu e-mail."}
+        {successText || t("captureDone")}
       </p>
     );
   }
@@ -43,7 +45,7 @@ export function EmailCaptureForm({
       }}
     >
       <label className="sr-only" htmlFor="cs-capture-email">
-        Seu e-mail
+        {t("captureEmail")}
       </label>
       <input
         id="cs-capture-email"
@@ -56,7 +58,7 @@ export function EmailCaptureForm({
         className="cs-capture__input"
       />
       <button type="submit" className="cs-btn cs-btn--primary" disabled={pending}>
-        {pending ? "Enviando…" : buttonLabel || "Quero receber"}
+        {pending ? t("sending") : buttonLabel || t("captureButton")}
       </button>
       {error && (
         <p className="cs-capture__error" role="alert">

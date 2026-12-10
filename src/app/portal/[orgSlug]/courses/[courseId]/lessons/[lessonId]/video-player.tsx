@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import MuxPlayer from "@mux/mux-player-react";
@@ -30,6 +31,7 @@ export function VideoPlayer({
   liveStreamStatus: initialLiveStatus,
   muxUploadStatus: initialUploadStatus,
 }: Props) {
+  const t = useTranslations("portal");
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [liveStatus, setLiveStatus] = useState(initialLiveStatus);
@@ -81,7 +83,7 @@ export function VideoPlayer({
         />
         <div className="absolute top-3 left-3 flex items-center gap-1.5 bg-red-600 text-white text-xs font-medium px-3 py-1 rounded">
           <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-          AO VIVO
+          {t("liveBadge")}
         </div>
       </div>
     );
@@ -100,7 +102,7 @@ export function VideoPlayer({
             onEnded={handleEnded}
           />
         </div>
-        <p className="text-xs text-muted-foreground">Gravação da transmissão ao vivo</p>
+        <p className="text-xs text-muted-foreground">{t("liveRecording")}</p>
       </div>
     );
   }
@@ -114,13 +116,13 @@ export function VideoPlayer({
         </svg>
         {liveStatus === "idle" ? (
           <>
-            <p className="text-sm text-muted-foreground font-medium">A transmissão ainda não começou</p>
-            <p className="text-xs text-muted-foreground mt-1">Esta página atualiza automaticamente quando a live iniciar.</p>
+            <p className="text-sm text-muted-foreground font-medium">{t("liveNotStarted")}</p>
+            <p className="text-xs text-muted-foreground mt-1">{t("liveAutoRefresh")}</p>
           </>
         ) : (
           <>
-            <p className="text-sm text-muted-foreground font-medium">A transmissão terminou</p>
-            <p className="text-xs text-muted-foreground mt-1">A gravação estará disponível em breve.</p>
+            <p className="text-sm text-muted-foreground font-medium">{t("liveEnded")}</p>
+            <p className="text-xs text-muted-foreground mt-1">{t("recordingSoon")}</p>
           </>
         )}
       </div>
@@ -131,7 +133,7 @@ export function VideoPlayer({
   if (!playbackId || !playbackToken) {
     return (
       <div className="rounded-lg bg-muted flex items-center justify-center aspect-video text-sm text-muted-foreground">
-        Vídeo indisponível no momento.
+        {t("videoUnavailable")}
       </div>
     );
   }

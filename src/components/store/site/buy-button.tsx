@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { createCourseCheckout, createDigitalProductCheckout, createDirectCheckout } from "@/app/(store)/s/[slug]/actions";
 
@@ -28,6 +29,7 @@ export function BuyButton({
   promoCodeId?: string;
   className?: string;
 }) {
+  const t = useTranslations("storeSite");
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -42,14 +44,14 @@ export function BuyButton({
             ? await createCourseCheckout(orgSlug, target.id, promoCodeId)
             : await createDirectCheckout(orgSlug, target.id);
       if ("url" in r && r.url) window.location.href = r.url;
-      else setError(("error" in r && r.error) || "Não foi possível abrir o pagamento.");
+      else setError(("error" in r && r.error) || t("checkoutError"));
     });
   }
 
   return (
     <span className="cs-buy">
       <button type="button" className={className} onClick={buy} disabled={pending}>
-        {pending ? "Abrindo pagamento…" : label}
+        {pending ? t("checkoutOpening") : label}
         {!pending && <span className="cs-btn__arrow" aria-hidden>→</span>}
       </button>
       {error && (

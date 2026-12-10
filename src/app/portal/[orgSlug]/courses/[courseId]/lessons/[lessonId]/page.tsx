@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { hasActiveEnrollment, lessonMatchesRoute, lessonScope } from "@/application/services/course-access";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export default async function LessonPlayerPage({ params }: Props) {
+  const t = await getTranslations("portal");
   const { orgSlug, courseId, lessonId } = await params;
 
   const db = getAdminClient();
@@ -88,7 +90,7 @@ export default async function LessonPlayerPage({ params }: Props) {
       <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
         {/* Breadcrumb */}
         <div className="flex items-center gap-2 text-sm text-muted-foreground flex-wrap">
-          <Link href={`/portal/${orgSlug}/courses`} className="hover:text-foreground">Meus cursos</Link>
+          <Link href={`/portal/${orgSlug}/courses`} className="hover:text-foreground">{t("myCourses")}</Link>
           <span>/</span>
           <Link href={`/portal/${orgSlug}/courses/${courseId}`} className="hover:text-foreground truncate max-w-[160px]">{courseTitle}</Link>
           <span>/</span>
@@ -137,7 +139,7 @@ export default async function LessonPlayerPage({ params }: Props) {
             </Link>
           ) : (
             <Link href={`/portal/${orgSlug}/courses/${courseId}`} className="text-sm text-muted-foreground hover:text-foreground">
-              Ver todas as aulas →
+              {t("allLessons")}
             </Link>
           )}
         </div>

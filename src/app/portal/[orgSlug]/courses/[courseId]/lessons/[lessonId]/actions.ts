@@ -1,8 +1,15 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
 import { getAdminClient, getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
+
+async function e(key: string): Promise<string> {
+  const t = await getTranslations("portalErrors");
+  return t(key);
+}
 
 const markLessonSchema = z.object({ enrollmentId: z.uuid(), lessonId: z.uuid() });
 
@@ -12,13 +19,13 @@ const markLessonSchema = z.object({ enrollmentId: z.uuid(), lessonId: z.uuid() }
  */
 export async function markLessonComplete(enrollmentId: string, lessonId: string) {
   const parsed = markLessonSchema.safeParse({ enrollmentId, lessonId });
-  if (!parsed.success) return { error: "Aula inválida." };
+  if (!parsed.success) return { error: await e("invalidLesson") };
 
   const supabase = await getServerClientFromCookies();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { error: "Faça login para continuar." };
+  if (!user) return { error: await e("loginToContinue") };
 
   const db = getAdminClient();
   const { data: enrollment } = await db
@@ -28,7 +35,7 @@ export async function markLessonComplete(enrollmentId: string, lessonId: string)
     .eq("end_user_id", user.id)
     .eq("status", "active")
     .maybeSingle();
-  if (!enrollment) return { error: "Matrícula não encontrada." };
+  if (!enrollment) return { error: await e("enrollmentNotFound") };
 
   const { data: lesson } = await db
     .from("course_lessons")
@@ -36,7 +43,7 @@ export async function markLessonComplete(enrollmentId: string, lessonId: string)
     .eq("id", parsed.data.lessonId)
     .eq("course_modules.course_id", enrollment.course_id)
     .maybeSingle();
-  if (!lesson) return { error: "Aula não encontrada." };
+  if (!lesson) return { error: await e("lessonNotFound") };
 
   const now = new Date().toISOString();
   await db.from("lesson_progress").upsert(

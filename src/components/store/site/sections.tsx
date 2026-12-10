@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { StoreSections } from "@/lib/store-sections";
 
 /** Text sections shared by the home and the sales pages. Each renders nothing when the creator left it empty. */
@@ -33,6 +34,7 @@ export function AboutSection({
   displayName: string;
   photoUrl: string | null;
 }) {
+  const t = useTranslations("storeSite");
   const text = about.text;
   if (!text) return null;
   return (
@@ -48,7 +50,7 @@ export function AboutSection({
         )}
       </div>
       <div className="cs-about__text">
-        <span className="cs-eyebrow cs-reveal">Quem está por trás</span>
+        <span className="cs-eyebrow cs-reveal">{t("aboutEyebrow")}</span>
         <h2 className="cs-title cs-split">{about.title || displayName}</h2>
         {text.split(/\n{2,}/).map((p, i) => (
           <p key={i} className="cs-reveal">
@@ -61,10 +63,11 @@ export function AboutSection({
 }
 
 export function TestimonialsSection({ items }: { items: StoreSections["testimonials"] }) {
+  const t = useTranslations("storeSite");
   if (!items.length) return null;
   return (
     <section className="cs-section" id="depoimentos">
-      <SectionTitle eyebrow="Quem já comprou" title="O que dizem." />
+      <SectionTitle eyebrow={t("testimonialsEyebrow")} title={t("testimonialsTitle")} />
       <div className="cs-quotes">
         {items.map((t, i) => (
           <figure key={i} className="cs-quote cs-reveal">
@@ -81,10 +84,11 @@ export function TestimonialsSection({ items }: { items: StoreSections["testimoni
 }
 
 export function FaqSection({ items }: { items: StoreSections["faq"] }) {
+  const t = useTranslations("storeSite");
   if (!items.length) return null;
   return (
     <section className="cs-section cs-faq" id="perguntas">
-      <SectionTitle eyebrow="Dúvidas" title="Perguntas frequentes." />
+      <SectionTitle eyebrow={t("faqEyebrow")} title={t("faqTitle")} />
       <div className="cs-faq__list">
         {items.map((f, i) => (
           <details key={i} className="cs-faq__item cs-reveal">

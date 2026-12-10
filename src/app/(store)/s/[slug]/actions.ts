@@ -1,10 +1,17 @@
 "use server";
 
+import { getLocale, getTranslations } from "next-intl/server";
+
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { StripePaymentAdapter, syncAccountStatus } from "@/infrastructure/adapters/stripe";
 import { logger } from "@/lib/logger";
 import { recurringFor, storeReturnUrls } from "@/lib/store-checkout";
+
+async function e(key: string): Promise<string> {
+  const t = await getTranslations("storeErrors");
+  return t(key);
+}
 
 const checkoutSchema = z.object({
   orgSlug: z.string().trim().min(1).max(100),
@@ -26,10 +33,10 @@ async function getActiveStripeOrg(orgSlug: string) {
     .eq("store_enabled", true)
     .maybeSingle();
 
-  if (!org) return { error: "Loja não encontrada." } as const;
+  if (!org) return { error: await e("storeNotFound") } as const;
 
   if (!org.stripe_account_id) {
-    return { error: "Pagamentos não configurados para esta loja." } as const;
+    return { error: await e("paymentsNotConfigured") } as const;
   }
 
   // Only sell when the creator can actually receive. A stale status is re-read from Stripe once.
@@ -41,7 +48,7 @@ async function getActiveStripeOrg(orgSlug: string) {
       logger.warn("Store checkout: could not refresh Stripe status", { orgSlug, error: String(err) });
     }
     if (status !== "active") {
-      return { error: "Esta loja ainda não pode receber pagamentos." } as const;
+      return { error: await e("cannotReceive") } as const;
     }
   }
 
@@ -52,7 +59,7 @@ const stripe = new StripePaymentAdapter();
 
 /** Creates a Stripe Checkout Session for a storefront product/service block. */
 export async function createDirectCheckout(orgSlug: string, blockId: string) {
-  if (invalidCheckout(orgSlug, blockId)) return { error: "Item inválido." };
+  if (invalidCheckout(orgSlug, blockId)) return { error: await e("invalidItem") };
   const result = await getActiveStripeOrg(orgSlug);
   if ("error" in result) return result;
   const { org } = result;
@@ -68,7 +75,7 @@ export async function createDirectCheckout(orgSlug: string, blockId: string) {
     .maybeSingle();
 
   if (!block || !block.price_brl || block.price_brl <= 0) {
-    return { error: "Produto não encontrado ou sem preço definido." };
+    return { error: await e("productUnavailable") };
   }
 
   const { data: order, error: orderError } = await db
@@ -85,7 +92,7 @@ export async function createDirectCheckout(orgSlug: string, blockId: string) {
 
   if (orderError || !order) {
     logger.error("Direct checkout: failed to create order", { orgSlug, blockId, error: orderError?.message });
-    return { error: "Erro ao iniciar checkout." };
+    return { error: await e("checkoutStartFailed") };
   }
 
   await db.from("order_items").insert({
@@ -100,13 +107,13 @@ export async function createDirectCheckout(orgSlug: string, blockId: string) {
   const checkoutResult = await stripe.createCheckoutSession({
     stripeAccountId: org.stripe_account_id,
     lineItems: [{ productId: block.id, productName: block.title ?? "Produto", quantity: 1, unitAmountBrl: block.price_brl }],
-    metadata: { orgId: org.id, orderId: order.id },
+    metadata: { orgId: org.id, orderId: order.id, locale: await getLocale() },
     ...storeReturnUrls(orgSlug),
   });
 
   if (!checkoutResult.ok) {
     logger.error("Direct checkout: Stripe error", { orgSlug, blockId, error: checkoutResult.error.message });
-    return { error: "Erro ao gerar link de pagamento." };
+    return { error: await e("paymentLinkFailed") };
   }
 
   await db.from("orders")
@@ -118,7 +125,7 @@ export async function createDirectCheckout(orgSlug: string, blockId: string) {
 
 /** Creates a Stripe Checkout Session for a digital product. */
 export async function createDigitalProductCheckout(orgSlug: string, productId: string, discountPromoCodeId?: string) {
-  if (invalidCheckout(orgSlug, productId, discountPromoCodeId)) return { error: "Produto inválido." };
+  if (invalidCheckout(orgSlug, productId, discountPromoCodeId)) return { error: await e("invalidProduct") };
   const result = await getActiveStripeOrg(orgSlug);
   if ("error" in result) return result;
   const { org } = result;
@@ -133,7 +140,7 @@ export async function createDigitalProductCheckout(orgSlug: string, productId: s
     .maybeSingle();
 
   if (!product || !product.price_brl || product.price_brl <= 0) {
-    return { error: "Produto não encontrado ou sem preço definido." };
+    return { error: await e("productUnavailable") };
   }
 
   // Purchase record is created in the webhook after payment confirmation,
@@ -149,7 +156,7 @@ export async function createDigitalProductCheckout(orgSlug: string, productId: s
         recurring: recurringFor(product.payment_type, product.billing_cycle),
       },
     ],
-    metadata: { orgId: org.id, productId: product.id },
+    metadata: { orgId: org.id, productId: product.id, locale: await getLocale() },
     mode: product.payment_type === "recurring" ? "subscription" : "payment",
     ...storeReturnUrls(orgSlug),
     ...(discountPromoCodeId ? { discountPromoCodeId } : {}),
@@ -157,7 +164,7 @@ export async function createDigitalProductCheckout(orgSlug: string, productId: s
 
   if (!checkoutResult.ok) {
     logger.error("Digital checkout: Stripe error", { orgSlug, productId, error: checkoutResult.error.message });
-    return { error: "Erro ao gerar link de pagamento." };
+    return { error: await e("paymentLinkFailed") };
   }
 
   return { url: checkoutResult.value.url };
@@ -165,7 +172,7 @@ export async function createDigitalProductCheckout(orgSlug: string, productId: s
 
 /** Creates a Stripe Checkout Session for a course enrollment. */
 export async function createCourseCheckout(orgSlug: string, courseId: string, discountPromoCodeId?: string) {
-  if (invalidCheckout(orgSlug, courseId, discountPromoCodeId)) return { error: "Curso inválido." };
+  if (invalidCheckout(orgSlug, courseId, discountPromoCodeId)) return { error: await e("invalidCourse") };
   const result = await getActiveStripeOrg(orgSlug);
   if ("error" in result) return result;
   const { org } = result;
@@ -180,7 +187,7 @@ export async function createCourseCheckout(orgSlug: string, courseId: string, di
     .maybeSingle();
 
   if (!course || !course.price_brl || course.price_brl <= 0) {
-    return { error: "Curso não encontrado ou sem preço definido." };
+    return { error: await e("courseUnavailable") };
   }
 
   // Enrollment record is created in the webhook after payment confirmation,
@@ -188,7 +195,7 @@ export async function createCourseCheckout(orgSlug: string, courseId: string, di
   const checkoutResult = await stripe.createCheckoutSession({
     stripeAccountId: org.stripe_account_id,
     lineItems: [{ productId: course.id, productName: course.title, quantity: 1, unitAmountBrl: course.price_brl }],
-    metadata: { orgId: org.id, courseId: course.id },
+    metadata: { orgId: org.id, courseId: course.id, locale: await getLocale() },
     mode: course.payment_type === "recurring" ? "subscription" : "payment",
     ...storeReturnUrls(orgSlug),
     ...(discountPromoCodeId ? { discountPromoCodeId } : {}),
@@ -196,7 +203,7 @@ export async function createCourseCheckout(orgSlug: string, courseId: string, di
 
   if (!checkoutResult.ok) {
     logger.error("Course checkout: Stripe error", { orgSlug, courseId, error: checkoutResult.error.message });
-    return { error: "Erro ao gerar link de pagamento." };
+    return { error: await e("paymentLinkFailed") };
   }
 
   return { url: checkoutResult.value.url };
@@ -204,17 +211,17 @@ export async function createCourseCheckout(orgSlug: string, courseId: string, di
 
 const subscribeSchema = z.object({
   orgSlug: z.string().trim().min(1).max(100),
-  email: z.email("Confira o e-mail.").max(200),
+  email: z.email(await e("checkEmail")).max(200),
   name: z.string().trim().max(120).optional(),
 });
 
 /** "Captura de e-mail" section: saves the visitor's e-mail in the creator's subscriber list. */
 export async function subscribeToStore(raw: z.infer<typeof subscribeSchema>): Promise<{ ok: true } | { error: string }> {
   const parsed = subscribeSchema.safeParse(raw);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Confira o e-mail." };
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? await e("checkEmail") };
   const db = getAdminClient();
   const { data: org } = await db.from("organizations").select("id").eq("slug", parsed.data.orgSlug).eq("store_enabled", true).maybeSingle();
-  if (!org) return { error: "Loja não encontrada." };
+  if (!org) return { error: await e("storeNotFound") };
 
   const { error } = await db
     .from("store_subscribers")
@@ -224,7 +231,7 @@ export async function subscribeToStore(raw: z.infer<typeof subscribeSchema>): Pr
     );
   if (error) {
     logger.error("Store e-mail capture failed", { orgSlug: parsed.data.orgSlug, error: error.message });
-    return { error: "Não foi possível cadastrar agora. Tente de novo." };
+    return { error: await e("subscribeFailed") };
   }
   return { ok: true };
 }

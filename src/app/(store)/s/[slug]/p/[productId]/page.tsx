@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -23,11 +24,12 @@ async function load(slug: string, productId: string) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const t = await getTranslations("storeSite");
   const { slug, productId } = await params;
   const data = await load(slug, productId);
-  if (!data) return { title: "Produto não encontrado" };
+  if (!data) return { title: t("productNotFound") };
   const title = `${data.product.title} | ${data.store.displayName}`;
-  const description = data.product.description?.slice(0, 160) ?? `Produto digital de ${data.store.displayName}.`;
+  const description = data.product.description?.slice(0, 160) ?? t("productMetaDescription", { name: data.store.displayName });
   return {
     title,
     description,
@@ -43,6 +45,7 @@ function fileSize(bytes: number | null): string | null {
 }
 
 export default async function ProductSalesPage({ params }: Props) {
+  const t = await getTranslations("storeSite");
   const { slug, productId } = await params;
   const data = await load(slug, productId);
   if (!data) notFound();
@@ -65,19 +68,19 @@ export default async function ProductSalesPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <SalesPage
         store={store}
-        eyebrow={recurring ? "Assinatura" : "Produto digital"}
+        eyebrow={recurring ? t("subscription") : t("digitalProduct")}
         title={product.title}
         description={product.description}
         imageUrl={product.imageUrl}
         priceBrl={product.priceBrl}
         priceSuffix={priceSuffix(product.paymentType, product.billingCycle)}
         target={{ kind: "product", id: product.id }}
-        ctaLabel={recurring ? "Assinar agora" : "Comprar agora"}
+        ctaLabel={recurring ? t("subscribeNow") : t("buyNow")}
         includes={[
-          "Acesso imediato depois do pagamento",
-          [ext ? `Arquivo ${ext}` : "Arquivo para download", fileSize(product.fileSizeBytes)].filter(Boolean).join(" · "),
-          "Disponível na sua área do aluno",
-          ...(recurring ? ["Cancele quando quiser"] : []),
+          t("instantAccess"),
+          [ext ? t("fileExt", { ext }) : t("fileDownload"), fileSize(product.fileSizeBytes)].filter(Boolean).join(" · "),
+          t("inStudentArea"),
+          ...(recurring ? [t("cancelAnytime")] : []),
         ]}
       />
     </>

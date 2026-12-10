@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -26,11 +27,12 @@ async function load(slug: string, courseId: string) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const t = await getTranslations("storeSite");
   const { slug, courseId } = await params;
   const data = await load(slug, courseId);
-  if (!data) return { title: "Curso não encontrado" };
+  if (!data) return { title: t("courseNotFound") };
   const title = `${data.course.title} | ${data.store.displayName}`;
-  const description = data.course.description?.slice(0, 160) ?? `Curso de ${data.store.displayName}.`;
+  const description = data.course.description?.slice(0, 160) ?? t("courseMetaDescription", { name: data.store.displayName });
   return {
     title,
     description,
@@ -41,6 +43,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function CourseSalesPage({ params }: Props) {
+  const t = await getTranslations("storeSite");
   const { slug, courseId } = await params;
   const data = await load(slug, courseId);
   if (!data) notFound();
@@ -71,35 +74,35 @@ export default async function CourseSalesPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <SalesPage
         store={store}
-        eyebrow="Curso online"
+        eyebrow={t("onlineCourse")}
         title={course.title}
         description={course.description}
         imageUrl={preview ? null : course.imageUrl}
         priceBrl={course.priceBrl}
         priceSuffix=""
         target={{ kind: "course", id: course.id }}
-        ctaLabel="Quero entrar no curso"
+        ctaLabel={t("joinCourse")}
         stats={[
-          { value: String(course.modules.length), label: course.modules.length === 1 ? "módulo" : "módulos" },
-          { value: String(course.lessonCount), label: course.lessonCount === 1 ? "aula" : "aulas" },
-          ...(duration ? [{ value: duration, label: "de conteúdo" }] : []),
+          { value: String(course.modules.length), label: t("modules", { count: course.modules.length }) },
+          { value: String(course.lessonCount), label: t("lessons", { count: course.lessonCount }) },
+          ...(duration ? [{ value: duration, label: t("ofContent") }] : []),
         ]}
         includes={[
-          `${course.lessonCount} ${course.lessonCount === 1 ? "aula" : "aulas"}${duration ? ` · ${duration}` : ""}`,
-          "Vídeos protegidos na área do aluno",
-          "Acompanhe o seu progresso",
-          "Acesso imediato depois do pagamento",
+          `${t("lessonsCount", { count: course.lessonCount })}${duration ? ` · ${duration}` : ""}`,
+          t("protectedVideos"),
+          t("trackProgress"),
+          t("instantAccess"),
         ]}
       >
         {preview?.previewPlaybackId && (
           <section className="cs-section" style={{ paddingTop: 0 }}>
-            <SectionTitle eyebrow="Aula grátis" title={preview.title} />
+            <SectionTitle eyebrow={t("freeLesson")} title={preview.title} />
             <PreviewPlayer playbackId={preview.previewPlaybackId} token={previewToken} title={preview.title} />
           </section>
         )}
         {course.modules.length > 0 && (
           <section className="cs-section">
-            <SectionTitle eyebrow="Conteúdo do curso" title="O que você vai aprender." />
+            <SectionTitle eyebrow={t("courseContent")} title={t("whatYouLearn")} />
             <div className="cs-curriculum">
               {course.modules.map((m, i) => (
                 <details key={m.id} className="cs-module cs-reveal" open={i === 0}>
@@ -108,7 +111,7 @@ export default async function CourseSalesPage({ params }: Props) {
                       {String(i + 1).padStart(2, "0")} · {m.title}
                     </span>
                     <small>
-                      {m.lessons.length} {m.lessons.length === 1 ? "aula" : "aulas"}
+                      {t("lessonsCount", { count: m.lessons.length })}
                     </small>
                   </summary>
                   <ol>
@@ -116,8 +119,8 @@ export default async function CourseSalesPage({ params }: Props) {
                       <li key={l.id}>
                         <span>
                           {l.title}
-                          {l.isPreview && <span className="cs-tag">Grátis</span>}
-                          {l.type === "live" && <span className="cs-tag">Ao vivo</span>}
+                          {l.isPreview && <span className="cs-tag">{t("free")}</span>}
+                          {l.type === "live" && <span className="cs-tag">{t("live")}</span>}
                         </span>
                         <span>{l.durationSeconds ? formatDuration(l.durationSeconds) : ""}</span>
                       </li>

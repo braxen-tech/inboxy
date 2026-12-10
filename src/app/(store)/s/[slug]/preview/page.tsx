@@ -1,10 +1,14 @@
+import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireOrgAdminWithModule } from "@/lib/authz-server";
 import { PreviewClient } from "./preview-client";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Prévia", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("storeSite");
+  return { title: t("preview"), robots: { index: false, follow: false } };
+}
 
 /** Editor preview: only the store's admins; the page itself arrives from the editor by postMessage. */
 export default async function StorePreviewPage({ params }: { params: Promise<{ slug: string }> }) {

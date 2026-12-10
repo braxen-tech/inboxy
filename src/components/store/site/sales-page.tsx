@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import type { Storefront } from "@/application/services/storefront";
 import { formatBrl } from "@/application/services/storefront";
@@ -36,13 +37,14 @@ export function SalesPage({
   stats?: { value: string; label: string }[];
   children?: ReactNode;
 }) {
+  const t = useTranslations("storeSite");
   const { sections, org, displayName } = store;
   const price = formatBrl(priceBrl) ?? "";
   const nav = [
     { href: "#detalhes", label: "Detalhes" },
     ...(sections.about.text ? [{ href: "#sobre", label: "Sobre" }] : []),
-    ...(sections.faq.length ? [{ href: "#perguntas", label: "Dúvidas" }] : []),
-    { href: `/s/${org.slug}`, label: "Todos os produtos" },
+    ...(sections.faq.length ? [{ href: "#perguntas", label: t("navFaq") }] : []),
+    { href: `/s/${org.slug}`, label: t("allProducts") },
   ];
 
   return (
@@ -100,7 +102,7 @@ export function SalesPage({
               ))}
             </ul>
             <p className="cs-price__guarantee">
-              {sections.guarantee || "Pagamento seguro pela Stripe. Você recebe o acesso por e-mail logo após a compra."}
+              {sections.guarantee || t("securePayment")}
             </p>
           </aside>
         </section>

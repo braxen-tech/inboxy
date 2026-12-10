@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { useState, useEffect, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -25,6 +26,8 @@ interface Props {
 }
 
 export function MentoringScheduler({ lessonId, bookingQuota, userName, userEmail }: Props) {
+  const t = useTranslations("mentoringStudent");
+  const locale = useLocale();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
@@ -77,11 +80,11 @@ export function MentoringScheduler({ lessonId, bookingQuota, userName, userEmail
 
       if (!res.ok) {
         const data = await res.json();
-        setError(data.error ?? "Erro ao agendar.");
+        setError(data.error ?? t("bookError"));
         return;
       }
 
-      setSuccess("Mentoria agendada com sucesso!");
+      setSuccess(t("booked"));
       setSelectedSlot(null);
       setSelectedDate(undefined);
       setSlots([]);
@@ -93,7 +96,7 @@ export function MentoringScheduler({ lessonId, bookingQuota, userName, userEmail
   }
 
   const formatDateTime = (iso: string) =>
-    new Date(iso).toLocaleDateString("pt-BR", {
+    new Date(iso).toLocaleDateString(locale, {
       day: "numeric",
       month: "long",
       year: "numeric",
@@ -102,7 +105,7 @@ export function MentoringScheduler({ lessonId, bookingQuota, userName, userEmail
     });
 
   const formatTime = (iso: string) =>
-    new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -112,17 +115,17 @@ export function MentoringScheduler({ lessonId, bookingQuota, userName, userEmail
       {/* Existing bookings */}
       {activeBookings.length > 0 && (
         <div className="rounded-lg border p-4 space-y-3">
-          <h3 className="font-semibold text-sm">Seus agendamentos</h3>
+          <h3 className="font-semibold text-sm">{t("yourBookings")}</h3>
           {activeBookings.map((b) => (
             <div key={b.id} className="flex items-center justify-between rounded-md bg-muted/60 px-4 py-3">
               <div>
                 <p className="text-sm font-medium">{formatDateTime(b.cal_booking_start)}</p>
-                <p className="text-xs text-muted-foreground capitalize">{b.status === "booked" ? "Agendado" : b.status}</p>
+                <p className="text-xs text-muted-foreground capitalize">{b.status === "booked" ? t("statusBooked") : b.status}</p>
               </div>
             </div>
           ))}
           <p className="text-xs text-muted-foreground">
-            {activeBookings.length} de {bookingQuota} {bookingQuota === 1 ? "sessão usada" : "sessões usadas"}
+            {t("sessionsUsed", { used: activeBookings.length, total: bookingQuota })}
           </p>
         </div>
       )}
@@ -131,12 +134,12 @@ export function MentoringScheduler({ lessonId, bookingQuota, userName, userEmail
       {quotaExhausted ? (
         <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/20 p-4">
           <p className="text-sm text-amber-700 dark:text-amber-400">
-            Você já usou {bookingQuota === 1 ? "sua sessão" : `todas as ${bookingQuota} sessões`} de mentoria.
+            {t("quotaExhausted", { total: bookingQuota })}
           </p>
         </div>
       ) : (
         <div className="rounded-lg border p-4 space-y-4">
-          <h3 className="font-semibold text-sm">Agendar mentoria</h3>
+          <h3 className="font-semibold text-sm">{t("bookMentoring")}</h3>
 
           <div className="flex justify-center">
             <Calendar
@@ -148,16 +151,16 @@ export function MentoringScheduler({ lessonId, bookingQuota, userName, userEmail
           </div>
 
           {loadingSlots && (
-            <p className="text-sm text-muted-foreground text-center">Carregando horários...</p>
+            <p className="text-sm text-muted-foreground text-center">{t("loadingSlots")}</p>
           )}
 
           {!loadingSlots && selectedDate && slots.length === 0 && (
-            <p className="text-sm text-muted-foreground text-center">Nenhum horário disponível nesta data.</p>
+            <p className="text-sm text-muted-foreground text-center">{t("noSlots")}</p>
           )}
 
           {slots.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs font-medium text-muted-foreground">Horários disponíveis</p>
+              <p className="text-xs font-medium text-muted-foreground">{t("availableSlots")}</p>
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                 {slots.map((slot) => (
                   <button
@@ -178,7 +181,7 @@ export function MentoringScheduler({ lessonId, bookingQuota, userName, userEmail
 
           {selectedSlot && (
             <Button onClick={handleBook} disabled={booking} className="w-full">
-              {booking ? "Agendando..." : "Confirmar agendamento"}
+              {booking ? t("booking") : t("confirmBooking")}
             </Button>
           )}
 

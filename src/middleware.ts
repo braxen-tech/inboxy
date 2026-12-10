@@ -1,5 +1,6 @@
 import { ATTRIBUTION_COOKIE, ATTRIBUTION_MAX_AGE, attributionFromParams } from "@/lib/attribution";
 import { NextResponse } from "next/server";
+import { pickLocale } from "@/i18n/pick-locale";
 import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -38,7 +39,7 @@ function clearAuthCookies(request: NextRequest, response: NextResponse) {
 }
 
 function withLocale(response: ReturnType<typeof NextResponse.next>, request: NextRequest) {
-  const locale = request.cookies.get("NEXT_LOCALE")?.value ?? "pt";
+  const locale = pickLocale(request.cookies.get("NEXT_LOCALE")?.value, request.headers.get("accept-language"));
   response.headers.set("x-next-intl-locale", locale);
   return response;
 }

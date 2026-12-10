@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, useTransition, useEffect } from "react";
 import { X } from "lucide-react";
 import { createDigitalProductCheckout, createCourseCheckout } from "@/app/(store)/s/[slug]/actions";
@@ -20,6 +21,7 @@ interface StoreBannerProps {
 }
 
 export function StoreBanner({ banner, orgSlug, discountPromoCodeId }: StoreBannerProps) {
+  const t = useTranslations("storeSite");
   const [dismissed, setDismissed] = useState(false);
   const [pending, startTransition] = useTransition();
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -51,13 +53,13 @@ export function StoreBanner({ banner, orgSlug, discountPromoCodeId }: StoreBanne
       startTransition(async () => {
         const result = await createDigitalProductCheckout(orgSlug, banner.link_product_id!, discountPromoCodeId);
         if ("url" in result && result.url) { window.location.href = result.url; return; }
-        if ("error" in result) setCheckoutError(result.error ?? "Erro ao gerar link.");
+        if ("error" in result) setCheckoutError(result.error ?? t("linkError"));
       });
     } else if (banner.link_course_id) {
       startTransition(async () => {
         const result = await createCourseCheckout(orgSlug, banner.link_course_id!, discountPromoCodeId);
         if ("url" in result && result.url) { window.location.href = result.url; return; }
-        if ("error" in result) setCheckoutError(result.error ?? "Erro ao gerar link.");
+        if ("error" in result) setCheckoutError(result.error ?? t("linkError"));
       });
     }
   }
@@ -65,7 +67,7 @@ export function StoreBanner({ banner, orgSlug, discountPromoCodeId }: StoreBanne
   const hasInternalLink = !!(banner.link_product_id || banner.link_course_id);
   const hasExternalLink = !!banner.link_url;
   const hasLink = hasInternalLink || hasExternalLink;
-  const linkLabel = banner.link_label || "Ver mais";
+  const linkLabel = banner.link_label || t("seeMore");
 
   const bannerClickable = hasLink && !hasExternalLink;
 
@@ -108,7 +110,7 @@ export function StoreBanner({ banner, orgSlug, discountPromoCodeId }: StoreBanne
 
       <button
         type="button"
-        aria-label="Fechar banner"
+        aria-label={t("closeBanner")}
         onClick={dismiss}
         className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 opacity-70 hover:opacity-100 transition-opacity"
         style={{ color: "var(--store-on-primary)" }}

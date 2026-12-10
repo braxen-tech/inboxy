@@ -10,6 +10,8 @@ import { getEventBus } from "@/infrastructure/events/get-event-bus";
 import { toOrgId, toConversationId, toMessageId } from "@/domain/value-objects";
 import { sendEmail } from "@/lib/send-email";
 import { normalizeBuyerEmail } from "@/lib/buyer-email";
+import { getTranslations } from "next-intl/server";
+import { pickLocale } from "@/i18n/pick-locale";
 import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
@@ -223,16 +225,17 @@ async function handleDigitalPurchaseConfirmed(
   const accessLink = existingAccount
     ? `${appUrl}/portal/${org.slug}/login?email=${emailParam}`
     : `${appUrl}/portal/${org.slug}/signup?email=${emailParam}`;
-  const accessCta = existingAccount ? "Entrar na minha conta" : "Criar minha conta";
+  const t = await getTranslations({ locale: pickLocale(session.metadata?.locale, null), namespace: "purchaseEmail" });
+  const accessCta = existingAccount ? t("signIn") : t("createAccount");
 
   await sendEmail({
     to: buyerEmail,
-    subject: `Sua compra de "${product.title}" foi confirmada`,
+    subject: t("productSubject", { title: product.title }),
     html: `
-      <p>Olá${buyerName ? `, ${escapeHtml(buyerName)}` : ""}!</p>
-      <p>Seu pagamento foi confirmado e <strong>${escapeHtml(product.title)}</strong> já está disponível.</p>
+      <p>${buyerName ? t("helloName", { name: escapeHtml(buyerName) }) : t("hello")}</p>
+      <p>${t.markup("productBody", { title: escapeHtml(product.title), b: (c: string) => `<strong>${c}</strong>` })}</p>
       <p><a href="${escapeHtml(accessLink)}">${accessCta}</a></p>
-      ${existingAccount ? "" : "<p>Use este mesmo e-mail para criar sua conta — sua compra já estará vinculada automaticamente.</p>"}
+      ${existingAccount ? "" : `<p>${t("productLink")}</p>`}
     `,
   });
 
@@ -303,16 +306,17 @@ async function handleCourseEnrollmentConfirmed(
   const accessLink = existingAccount
     ? `${appUrl}/portal/${org.slug}/login?email=${emailParam}`
     : `${appUrl}/portal/${org.slug}/signup?email=${emailParam}`;
-  const accessCta = existingAccount ? "Entrar na minha conta" : "Criar minha conta";
+  const t = await getTranslations({ locale: pickLocale(session.metadata?.locale, null), namespace: "purchaseEmail" });
+  const accessCta = existingAccount ? t("signIn") : t("createAccount");
 
   await sendEmail({
     to: buyerEmail,
-    subject: `Sua matrícula em "${course.title}" foi confirmada`,
+    subject: t("courseSubject", { title: course.title }),
     html: `
-      <p>Olá${buyerName ? `, ${escapeHtml(buyerName)}` : ""}!</p>
-      <p>Seu pagamento foi confirmado e você já tem acesso ao curso <strong>${escapeHtml(course.title)}</strong>.</p>
+      <p>${buyerName ? t("helloName", { name: escapeHtml(buyerName) }) : t("hello")}</p>
+      <p>${t.markup("courseBody", { title: escapeHtml(course.title), b: (c: string) => `<strong>${c}</strong>` })}</p>
       <p><a href="${escapeHtml(accessLink)}">${accessCta}</a></p>
-      ${existingAccount ? "" : "<p>Use este mesmo e-mail para criar sua conta — sua matrícula já estará vinculada automaticamente.</p>"}
+      ${existingAccount ? "" : `<p>${t("courseLink")}</p>`}
     `,
   });
 
@@ -448,21 +452,22 @@ async function notifyOrgOwnerOfStoreSale(
 
   const { data: owner } = await db
     .from("users")
-    .select("email")
+    .select("email, locale")
     .eq("organization_id", org.id)
     .eq("role", "org_owner")
     .maybeSingle();
 
   if (!owner?.email) return;
+  const t = await getTranslations({ locale: pickLocale(owner.locale as string | null, null), namespace: "purchaseEmail" });
 
   await sendEmail({
     to: owner.email,
-    subject: `Nova venda na sua loja${totalFormatted ? ` — ${totalFormatted}` : ""}`,
+    subject: `${t("saleSubject")}${totalFormatted ? ` — ${totalFormatted}` : ""}`,
     html: `
-      <p>Você recebeu um novo pedido pela sua loja Inboxy.</p>
-      <p><strong>Itens:</strong> ${escapeHtml(itemsSummary || "não informado")}</p>
-      ${totalFormatted ? `<p><strong>Valor:</strong> ${totalFormatted}</p>` : ""}
-      <p>Combine a entrega/atendimento com o cliente pelo seu canal habitual.</p>
+      <p>${t("saleBody")}</p>
+      <p><strong>${t("items")}</strong> ${escapeHtml(itemsSummary || t("notInformed"))}</p>
+      ${totalFormatted ? `<p><strong>${t("amount")}</strong> ${totalFormatted}</p>` : ""}
+      <p>${t("saleNext")}</p>
     `,
   });
 }

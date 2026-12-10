@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import Script from "next/script";
 import { StoreAssistantNudge } from "./store-assistant-nudge";
@@ -55,6 +56,7 @@ export function CreatorSiteShell({
   still?: boolean;
   children: ReactNode;
 }) {
+  const t = useTranslations("storeSite");
   const ref = useRef<HTMLDivElement>(null);
   useCreatorMotion(ref, theme.template, still);
 
@@ -81,7 +83,7 @@ export function CreatorSiteShell({
           )}
           <span>{displayName}</span>
         </Link>
-        <nav className="cs-nav__links" aria-label="Seções">
+        <nav className="cs-nav__links" aria-label={t("sections")}>
           {nav.map((l) => (
             <a key={l.href} href={l.href}>
               {l.label}
@@ -108,9 +110,9 @@ export function CreatorSiteShell({
             ))}
           </div>
           <div className="cs-footer__meta">
-            <Link href={`/portal/${orgSlug}/login`}>Área do aluno</Link>
+            <Link href={`/portal/${orgSlug}/login`}>{t("studentArea")}</Link>
             <a href="https://inboxy.braxentech.com/creators" target="_blank" rel="noreferrer">
-              Feito com Inboxy
+              {t("madeWith")}
             </a>
           </div>
         </div>

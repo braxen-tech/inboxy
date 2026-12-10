@@ -102,7 +102,7 @@ export default function PortalSignupPage() {
           <div className="space-y-2">
             <Label htmlFor="email">{t("email")}</Label>
             <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder={t("emailPlaceholder")} readOnly={!!purchaseEmail} />
-            {purchaseEmail && <p className="text-xs text-muted-foreground">Use o mesmo e-mail da compra para ter acesso ao conteúdo.</p>}
+            {purchaseEmail && <p className="text-xs text-muted-foreground">{t("samePurchaseEmail")}</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">{t("password")}</Label>

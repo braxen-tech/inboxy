@@ -1,7 +1,9 @@
+import { useTranslations } from "next-intl";
 import { XCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 
 export default function CheckoutCancelledPage() {
+  const t = useTranslations("checkout");
   return (
     <div className="min-h-screen bg-gradient-to-b from-amber-50 to-white dark:from-amber-950/20 dark:to-background flex items-center justify-center p-4">
       <Card className="max-w-md w-full text-center">
@@ -9,21 +11,19 @@ export default function CheckoutCancelledPage() {
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/30">
             <XCircle className="h-10 w-10 text-amber-600 dark:text-amber-400" />
           </div>
-          <CardTitle className="text-2xl">Pagamento cancelado</CardTitle>
+          <CardTitle className="text-2xl">{t("cancelledTitle")}</CardTitle>
           <CardDescription className="text-base mt-2">
-            O checkout foi cancelado e nenhuma cobrança foi realizada.
+            {t("cancelledBody")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-muted-foreground">
-            Se você mudou de ideia ou teve algum problema, pode voltar à conversa e solicitar um
-            novo link de pagamento.
+            {t("cancelledBack")}
           </p>
           <div className="rounded-lg bg-muted/50 p-4 text-sm text-muted-foreground">
-            <p className="font-medium text-foreground mb-1">Precisa de ajuda?</p>
+            <p className="font-medium text-foreground mb-1">{t("needHelp")}</p>
             <p>
-              Nosso assistente está disponível no chat para responder suas dúvidas e gerar um
-              novo link quando você estiver pronto.
+              {t("cancelledHelp")}
             </p>
           </div>
         </CardContent>

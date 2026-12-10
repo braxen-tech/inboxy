@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 
@@ -53,6 +54,7 @@ export function StoreAssistantNudge({
   sound: boolean;
   greeting: string;
 }) {
+  const t = useTranslations("storeSite");
   const [bubble, setBubble] = useState(false);
 
   useEffect(() => {
@@ -87,7 +89,7 @@ export function StoreAssistantNudge({
           window.Inboxy?.open?.();
         }}
       >
-        {greeting || "Oi! Ficou com alguma dúvida? Posso te ajudar."}
+        {greeting || t("nudge")}
       </button>
       <button type="button" className="cs-ai-nudge__close" aria-label="Fechar" onClick={() => setBubble(false)}>
         <X size={14} />

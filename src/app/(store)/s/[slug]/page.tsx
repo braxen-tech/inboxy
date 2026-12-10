@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -13,12 +14,13 @@ interface PageProps {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const t = await getTranslations("storeSite");
   const { slug } = await params;
   const store = await getStorefront(getAdminClient(), slug);
-  if (!store) return { title: "Loja não encontrada" };
+  if (!store) return { title: t("storeNotFound") };
 
   const title = store.sections.headline ? `${store.displayName}: ${store.sections.headline}` : store.displayName;
-  const description = store.bio || `Cursos, produtos digitais e mentorias de ${store.displayName}.`;
+  const description = store.bio || t("storeMetaDescription", { name: store.displayName });
   return {
     title,
     description,

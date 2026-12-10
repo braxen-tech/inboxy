@@ -168,7 +168,7 @@ export default async function PortalLibraryPage({ params }: Props) {
                       )}
                       <p className="text-xs text-muted-foreground mt-2">
                         {product.file_name}
-                        {purchase.download_count > 0 && ` · ${purchase.download_count} download(s)`}
+                        {purchase.download_count > 0 && ` · ${t("downloads", { count: purchase.download_count })}`}
                       </p>
                     </div>
                     <Link href={`/api/download/${purchase.id}`}>

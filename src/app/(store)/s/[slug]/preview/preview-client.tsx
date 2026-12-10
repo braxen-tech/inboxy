@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import type { Storefront } from "@/application/services/storefront";
 import { CreatorHome } from "@/components/store/site/creator-home";
@@ -15,6 +16,7 @@ function post(m: FrameMessage) {
  * Links, buttons and forms do nothing here.
  */
 export function PreviewClient() {
+  const t = useTranslations("storeSite");
   const [store, setStore] = useState<Storefront | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const editing = useRef<HTMLElement | null>(null);
@@ -105,7 +107,7 @@ export function PreviewClient() {
   }, []);
 
   if (!store) {
-    return <div style={{ display: "grid", placeItems: "center", minHeight: "100vh", fontFamily: "system-ui", color: "#888" }}>Carregando prévia…</div>;
+    return <div style={{ display: "grid", placeItems: "center", minHeight: "100vh", fontFamily: "system-ui", color: "#888" }}>{t("loadingPreview")}</div>;
   }
   return <CreatorHome store={store} edit />;
 }

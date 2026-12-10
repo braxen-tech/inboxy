@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import type { Storefront } from "@/application/services/storefront";
 import type { StoreOffer } from "@/lib/store-page-offers";
 import { TEMPLATE_TRAITS } from "@/lib/store-theme";
@@ -16,6 +17,7 @@ import { StoreBanner } from "@/components/store/store-banner";
  * disappearing, so the creator can click them.
  */
 export function CreatorHome({ store, cancelled, edit = false }: { store: Storefront; cancelled?: boolean; edit?: boolean }) {
+  const t = useTranslations("storeSite");
   const { theme, page, org, displayName } = store;
   const visible = page.sections.filter((s) => !s.hidden);
 
@@ -43,16 +45,16 @@ export function CreatorHome({ store, cancelled, edit = false }: { store: Storefr
   const hasOffers = store.offers.length > 0;
 
   const NAV_LABEL: Partial<Record<StorePageSection["type"], string>> = {
-    offers: "Produtos",
-    about: "Sobre",
-    testimonials: "Depoimentos",
-    faq: "Dúvidas",
+    offers: t("navProducts"),
+    about: t("navAbout"),
+    testimonials: t("navTestimonials"),
+    faq: t("navFaq"),
   };
   const nav = visible
     .filter((s) => NAV_LABEL[s.type] && anchors.get(s.id) === ANCHOR[s.type] && hasContent(s, store))
     .map((s) => ({ href: `#${anchors.get(s.id)}`, label: NAV_LABEL[s.type]! }));
 
-  const ctx: Ctx = { store, edit, anchors, offersAnchor };
+  const ctx: Ctx = { store, edit, anchors, offersAnchor, t };
 
   return (
     <CreatorSiteShell
@@ -61,7 +63,7 @@ export function CreatorHome({ store, cancelled, edit = false }: { store: Storefr
       displayName={displayName}
       photoUrl={store.photoUrl}
       nav={nav}
-      cta={hasOffers && offersAnchor ? { href: offersAnchor, label: "Ver produtos" } : undefined}
+      cta={hasOffers && offersAnchor ? { href: offersAnchor, label: t("seeProducts") } : undefined}
       socialLinks={store.socialLinks}
       chatWidgetKey={edit ? null : store.chatWidgetKey}
       assistant={edit ? null : store.assistant}
@@ -74,7 +76,7 @@ export function CreatorHome({ store, cancelled, edit = false }: { store: Storefr
     >
       {cancelled && (
         <div className="cs-notice" role="status">
-          O pagamento não foi concluído. Quando quiser, é só tentar de novo.
+          {t("paymentCancelled")}
         </div>
       )}
       {visible.map((s) => (
@@ -82,7 +84,7 @@ export function CreatorHome({ store, cancelled, edit = false }: { store: Storefr
       ))}
       {edit && visible.length === 0 && (
         <section className="cs-section cs-empty">
-          <p>A página está vazia. Adicione uma seção no painel ao lado.</p>
+          <p>{t("emptyPage")}</p>
         </section>
       )}
     </CreatorSiteShell>
@@ -94,6 +96,7 @@ interface Ctx {
   edit: boolean;
   anchors: Map<string, string>;
   offersAnchor?: string;
+  t: ReturnType<typeof useTranslations<"storeSite">>;
 }
 
 function hasContent(s: StorePageSection, store: Storefront): boolean {
@@ -200,8 +203,8 @@ function HeroSection({ s, ctx }: { s: SectionOf<"hero">; ctx: Ctx }) {
           </a>
         )}
       </div>
-      {variant === "cover" && !cover && <Hint ctx={ctx}>Escolha uma imagem de capa no painel: ela ocupa todo o topo.</Hint>}
-      {variant === "cutout" && !cutout && <Hint ctx={ctx}>Envie sua foto no painel: o fundo é removido e você aparece aqui.</Hint>}
+      {variant === "cover" && !cover && <Hint ctx={ctx}>{ctx.t("hintCover")}</Hint>}
+      {variant === "cutout" && !cutout && <Hint ctx={ctx}>{ctx.t("hintCutout")}</Hint>}
     </div>
   );
 
@@ -274,12 +277,12 @@ function OffersSection({ s, ctx }: { s: SectionOf<"offers">; ctx: Ctx }) {
     if (ctx.edit)
       return (
         <section className="cs-section cs-empty" id={id}>
-          <p>Nenhum produto nesta seção ainda. Escolha produtos e cursos no painel.</p>
+          <p>{ctx.t("hintNoOffers")}</p>
         </section>
       );
     return isFirst ? (
       <section className="cs-section cs-empty" id={id}>
-        <p className="cs-reveal">Novidades em breve.</p>
+        <p className="cs-reveal">{ctx.t("comingSoon")}</p>
       </section>
     ) : null;
   }
@@ -301,8 +304,8 @@ function OffersSection({ s, ctx }: { s: SectionOf<"offers">; ctx: Ctx }) {
       {isFirst && traits.marquee && <Marquee words={offers.map((o) => o.title ?? "").filter(Boolean).slice(0, 8)} />}
       <section className="cs-section cs-offers" id={id}>
         <SectionTitle
-          eyebrow={`${offers.length} ${offers.length === 1 ? "oferta" : "ofertas"}`}
-          title={s.props.title || "Escolha o seu próximo passo."}
+          eyebrow={ctx.t("offersCount", { count: offers.length })}
+          title={s.props.title || ctx.t("offersTitle")}
           edit={field(ctx, s.id, "title")}
         />
         <div className={wrap.outer}>
@@ -342,7 +345,7 @@ function AboutBlock({ s, ctx }: { s: SectionOf<"about">; ctx: Ctx }) {
         )}
       </div>
       <div className="cs-about__text">
-        <span className="cs-eyebrow cs-reveal">Quem está por trás</span>
+        <span className="cs-eyebrow cs-reveal">{ctx.t("aboutEyebrow")}</span>
         <h2 className="cs-title cs-split" {...field(ctx, s.id, "title")}>
           {s.props.title || store.displayName}
         </h2>
@@ -353,7 +356,7 @@ function AboutBlock({ s, ctx }: { s: SectionOf<"about">; ctx: Ctx }) {
             </p>
           ))
         ) : (
-          <Hint ctx={ctx}>Conte a sua história: quem você é, sua experiência e para quem é o seu conteúdo.</Hint>
+          <Hint ctx={ctx}>{ctx.t("hintAbout")}</Hint>
         )}
       </div>
     </section>
@@ -361,9 +364,10 @@ function AboutBlock({ s, ctx }: { s: SectionOf<"about">; ctx: Ctx }) {
 }
 
 function Stars({ n }: { n: number }) {
+  const t = useTranslations("storeSite");
   if (!n) return null;
   return (
-    <span className="cs-stars" aria-label={`${n} de 5 estrelas`}>
+    <span className="cs-stars" aria-label={t("stars", { n })}>
       {"★".repeat(n)}
       <span aria-hidden>{"★".repeat(5 - n)}</span>
     </span>
@@ -375,7 +379,7 @@ function TestimonialsBlock({ s, ctx }: { s: SectionOf<"testimonials">; ctx: Ctx 
   if (!items.length && !ctx.edit) return null;
   return (
     <section className="cs-section" id={ctx.anchors.get(s.id)}>
-      <SectionTitle eyebrow="Quem já comprou" title={s.props.title || "O que dizem."} edit={field(ctx, s.id, "title")} />
+      <SectionTitle eyebrow={ctx.t("testimonialsEyebrow")} title={s.props.title || ctx.t("testimonialsTitle")} edit={field(ctx, s.id, "title")} />
       {items.length ? (
         <div className={s.variant === "carousel" ? "cs-quotes cs-quotes--carousel" : "cs-quotes"}>
           {items.map((t, i) => (
@@ -396,7 +400,7 @@ function TestimonialsBlock({ s, ctx }: { s: SectionOf<"testimonials">; ctx: Ctx 
           ))}
         </div>
       ) : (
-        <Hint ctx={ctx}>Adicione depoimentos reais de alunos e clientes no painel.</Hint>
+        <Hint ctx={ctx}>{ctx.t("hintTestimonials")}</Hint>
       )}
     </section>
   );
@@ -407,7 +411,7 @@ function FaqBlock({ s, ctx }: { s: SectionOf<"faq">; ctx: Ctx }) {
   if (!items.length && !ctx.edit) return null;
   return (
     <section className="cs-section cs-faq" id={ctx.anchors.get(s.id)}>
-      <SectionTitle eyebrow="Dúvidas" title={s.props.title || "Perguntas frequentes."} edit={field(ctx, s.id, "title")} />
+      <SectionTitle eyebrow={ctx.t("faqEyebrow")} title={s.props.title || ctx.t("faqTitle")} edit={field(ctx, s.id, "title")} />
       {items.length ? (
         <div className="cs-faq__list">
           {items.map((f, i) => (
@@ -421,7 +425,7 @@ function FaqBlock({ s, ctx }: { s: SectionOf<"faq">; ctx: Ctx }) {
           ))}
         </div>
       ) : (
-        <Hint ctx={ctx}>Adicione as perguntas que mais recebe no painel.</Hint>
+        <Hint ctx={ctx}>{ctx.t("hintFaq")}</Hint>
       )}
     </section>
   );
@@ -434,20 +438,20 @@ function VideoBlock({ s, ctx }: { s: SectionOf<"video">; ctx: Ctx }) {
     <section className="cs-section cs-video" id={ctx.anchors.get(s.id)}>
       {(s.props.title || ctx.edit) && (
         <h2 className="cs-title cs-video__title" {...field(ctx, s.id, "title")}>
-          {s.props.title || "Título do vídeo"}
+          {s.props.title || ctx.t("videoTitle")}
         </h2>
       )}
       <div className="cs-video__frame cs-reveal">
         {src ? (
           <iframe
             src={src}
-            title={s.props.title || "Vídeo"}
+            title={s.props.title || ctx.t("video")}
             loading="lazy"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
           />
         ) : (
-          <div className="cs-video__empty">Cole o link de um vídeo do YouTube ou Vimeo no painel.</div>
+          <div className="cs-video__empty">{ctx.t("hintVideo")}</div>
         )}
       </div>
     </section>
@@ -461,7 +465,7 @@ function LinksBlock({ s, ctx }: { s: SectionOf<"links">; ctx: Ctx }) {
     <section className="cs-section cs-links" id={ctx.anchors.get(s.id)}>
       {(s.props.title || ctx.edit) && (
         <h2 className="cs-title cs-links__title" {...field(ctx, s.id, "title")}>
-          {s.props.title || "Links"}
+          {s.props.title || ctx.t("links")}
         </h2>
       )}
       {items.length ? (
@@ -476,7 +480,7 @@ function LinksBlock({ s, ctx }: { s: SectionOf<"links">; ctx: Ctx }) {
           ))}
         </ul>
       ) : (
-        <Hint ctx={ctx}>Adicione links no painel.</Hint>
+        <Hint ctx={ctx}>{ctx.t("hintLinks")}</Hint>
       )}
     </section>
   );
@@ -489,7 +493,7 @@ function CtaBlock({ s, ctx }: { s: SectionOf<"cta">; ctx: Ctx }) {
   return (
     <section className="cs-section cs-closing">
       <p className="cs-closing__word cs-split" {...field(ctx, s.id, "title")}>
-        {s.props.title || "Bora?"}
+        {s.props.title || ctx.t("ctaTitle")}
       </p>
       {href && (
         <a
@@ -497,7 +501,7 @@ function CtaBlock({ s, ctx }: { s: SectionOf<"cta">; ctx: Ctx }) {
           className="cs-btn cs-btn--primary cs-btn--lg cs-reveal"
           {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
         >
-          <span {...field(ctx, s.id, "buttonLabel")}>{s.props.buttonLabel || "Ver produtos"}</span>
+          <span {...field(ctx, s.id, "buttonLabel")}>{s.props.buttonLabel || ctx.t("seeProducts")}</span>
           <span className="cs-btn__arrow" aria-hidden>
             {external ? "↗" : "↑"}
           </span>
@@ -512,7 +516,7 @@ function CaptureBlock({ s, ctx }: { s: SectionOf<"email_capture">; ctx: Ctx }) {
     <section className="cs-section cs-capture" id={ctx.anchors.get(s.id)}>
       <div className="cs-capture__box cs-reveal">
         <h2 className="cs-title" {...field(ctx, s.id, "title")}>
-          {s.props.title || "Receba novidades"}
+          {s.props.title || ctx.t("captureTitle")}
         </h2>
         {s.props.text && <p className="cs-capture__text">{s.props.text}</p>}
         <EmailCaptureForm
