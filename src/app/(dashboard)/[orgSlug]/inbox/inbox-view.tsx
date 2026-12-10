@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Alert from "@mui/material/Alert";
@@ -96,8 +97,8 @@ function timeLabel(iso: string | null): string {
   const d = new Date(iso);
   const today = new Date();
   return d.toDateString() === today.toDateString()
-    ? d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
-    : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+    ? d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" });
 }
 
 function initials(name: string): string {
@@ -122,6 +123,7 @@ export function InboxView(props: {
   /** Payment links from the chat (customer-service companies only). */
   canCharge: boolean;
 }) {
+  const tx = useTranslations("inbox");
   const { orgSlug, role, currentUserId, tabs, members, canCharge } = props;
   const router = useRouter();
   const isDesktop = useMediaQuery((t) => t.breakpoints.up("md"));
@@ -193,7 +195,7 @@ export function InboxView(props: {
   }, [tab, selectedId]);
 
   const memberName = useCallback(
-    (id: string | null) => (id ? (id === currentUserId ? "você" : members.find((m) => m.id === id)?.name ?? "—") : null),
+    (id: string | null) => (id ? (id === currentUserId ? tx("you") : members.find((m) => m.id === id)?.name ?? "—") : null),
     [members, currentUserId],
   );
 
@@ -213,7 +215,7 @@ export function InboxView(props: {
             <TextField
               size="small"
               fullWidth
-              placeholder="Buscar por nome ou telefone"
+              placeholder={tx("search")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               sx={{ mt: 1 }}
@@ -239,22 +241,20 @@ export function InboxView(props: {
             sx={{ px: 1, minHeight: 40, "& .MuiTab-root": { minHeight: 40, px: 1.5 } }}
           >
             {tabs.map((t) => (
-              <Tab key={t} value={t} label={TAB_LABEL[t]} />
+              <Tab key={t} value={t} label={tx(`tab_${t}`)} />
             ))}
           </Tabs>
           <Divider />
           <List ref={listRef} disablePadding sx={{ flex: 1, overflowY: "auto" }}>
             {items.length === 0 && (
               <Typography color="text.secondary" sx={{ p: 3, textAlign: "center", fontSize: 14 }}>
-                {tab === "unassigned"
-                  ? query
-                    ? "Nenhuma conversa encontrada."
-                    : "Nenhuma conversa esperando atendimento humano."
-                  : query
-                    ? "Nenhuma conversa encontrada."
+                {query
+                  ? tx("noneFound")
+                  : tab === "unassigned"
+                    ? tx("noneWaiting")
                     : tab === "mine"
-                      ? "Você não tem conversas atribuídas."
-                      : "Nenhuma conversa aqui."}
+                      ? tx("noneMine")
+                      : tx("noneHere")}
               </Typography>
             )}
             {items.map((it) => (
@@ -278,9 +278,9 @@ export function InboxView(props: {
                     {it.preview || "—"}
                   </Typography>
                   <Stack direction="row" spacing={0.5} sx={{ mt: 0.5 }}>
-                    {it.channel && <Chip size="small" variant="outlined" label={CHANNEL_LABEL[it.channel] ?? it.channel} sx={{ height: 20, fontSize: 11 }} />}
+                    {it.channel && <Chip size="small" variant="outlined" label={it.channel === "web" ? tx("site") : (CHANNEL_LABEL[it.channel] ?? it.channel)} sx={{ height: 20, fontSize: 11 }} />}
                     {tab === "all" && STATUS_CHIP[it.status] && (
-                      <Chip size="small" color={STATUS_CHIP[it.status]!.color} label={STATUS_CHIP[it.status]!.label} sx={{ height: 20, fontSize: 11 }} />
+                      <Chip size="small" color={STATUS_CHIP[it.status]!.color} label={tx(`status_${it.status}`)} sx={{ height: 20, fontSize: 11 }} />
                     )}
                     {it.assignedTo && tab !== "mine" && (
                       <Chip size="small" label={memberName(it.assignedTo)} sx={{ height: 20, fontSize: 11 }} />
@@ -291,7 +291,7 @@ export function InboxView(props: {
             ))}
             {cursor && (
               <Box ref={listEndRef} sx={{ display: "grid", placeItems: "center", py: 2 }}>
-                {loadingMore && <CircularProgress size={18} aria-label="Carregando mais conversas" />}
+                {loadingMore && <CircularProgress size={18} aria-label={tx("loadingMore")} />}
               </Box>
             )}
           </List>
@@ -319,7 +319,7 @@ export function InboxView(props: {
             />
           ) : (
             <Box sx={{ flex: 1, display: "grid", placeItems: "center", color: "text.secondary", p: 4, textAlign: "center" }}>
-              <Typography>Selecione uma conversa para ver as mensagens.</Typography>
+              <Typography>{tx("selectOne")}</Typography>
             </Box>
           )}
         </Box>
@@ -340,6 +340,7 @@ function ThreadPane(props: {
   onChanged: () => void;
   onGone: () => void;
 }) {
+  const tx = useTranslations("inbox");
   const { orgSlug, role, currentUserId, conversationId, members, canCharge, memberName, onBack, onChanged, onGone } = props;
   const [thread, setThread] = useState<ConversationThread | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -450,7 +451,7 @@ function ThreadPane(props: {
       <Paper square variant="outlined" sx={{ px: 2, py: 1.5, borderTop: 0, borderLeft: 0, borderRight: 0 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
           {onBack && (
-            <IconButton aria-label="Voltar para a lista" onClick={onBack} edge="start">
+            <IconButton aria-label={tx("backToList")} onClick={onBack} edge="start">
               <ArrowLeft size={18} />
             </IconButton>
           )}
@@ -460,30 +461,30 @@ function ThreadPane(props: {
             </Typography>
             <Typography noWrap variant="body2" color="text.secondary">
               {[CHANNEL_LABEL[thread.channel ?? ""] ?? thread.channel, thread.contactPhone].filter(Boolean).join(" · ")}
-              {thread.assignedTo && ` · com ${memberName(thread.assignedTo)}`}
+              {thread.assignedTo && ` · ${tx("with", { name: memberName(thread.assignedTo) ?? "" })}`}
             </Typography>
           </Box>
-          {status && <Chip size="small" color={status.color} label={status.label} />}
+          {status && <Chip size="small" color={status.color} label={tx(`status_${thread.status}`)} />}
         </Box>
 
         <Stack direction="row" spacing={1} sx={{ mt: 1.5, flexWrap: "wrap", rowGap: 1 }}>
           {thread.status !== "closed" && !mine && (role === "admin" || thread.assignedTo === null) && (
             <Button size="small" variant="contained" color="secondary" startIcon={<Hand size={14} />} disabled={pending}
               onClick={() => act(() => conversationAction(orgSlug, conversationId, "claim"))}>
-              Assumir
+              {tx("takeOver")}
             </Button>
           )}
           {role === "admin" && thread.status !== "closed" && (
             <TextField
               select
               size="small"
-              label="Atribuir a"
+              label={tx("assignTo")}
               value={thread.assignedTo ?? ""}
               disabled={pending}
               sx={{ minWidth: 180 }}
               onChange={(e) => act(() => assignConversationAction(orgSlug, conversationId, e.target.value || null))}
             >
-              <MenuItem value="">Ninguém (fila)</MenuItem>
+              <MenuItem value="">{tx("nobody")}</MenuItem>
               {members.map((m) => (
                 <MenuItem key={m.id} value={m.id}>
                   {m.name}
@@ -492,17 +493,17 @@ function ThreadPane(props: {
             </TextField>
           )}
           {thread.status !== "pending" && thread.status !== "closed" && canReply && (
-            <Tooltip title="A IA volta a responder esta conversa">
+            <Tooltip title={tx("returnHint")}>
               <Button size="small" variant="outlined" startIcon={<Bot size={14} />} disabled={pending}
                 onClick={() => act(() => conversationAction(orgSlug, conversationId, "return_to_ai"))}>
-                Devolver para a IA
+                {tx("returnToAi")}
               </Button>
             </Tooltip>
           )}
           {thread.status !== "closed" && canReply && (
             <Button size="small" variant="outlined" color="success" startIcon={<CheckCircle2 size={14} />} disabled={pending}
               onClick={() => act(() => conversationAction(orgSlug, conversationId, "resolve"))}>
-              Resolver
+              {tx("resolve")}
             </Button>
           )}
           {thread.status !== "closed" && canReply && canCharge && (
@@ -514,7 +515,7 @@ function ThreadPane(props: {
           {thread.status === "closed" && (
             <Button size="small" variant="outlined" startIcon={<RotateCcw size={14} />} disabled={pending}
               onClick={() => act(() => conversationAction(orgSlug, conversationId, "reopen"))}>
-              Reabrir
+              {tx("reopen")}
             </Button>
           )}
         </Stack>
@@ -531,12 +532,12 @@ function ThreadPane(props: {
         <Stack spacing={1}>
           {olderCursor ? (
             <Box ref={topRef} sx={{ display: "grid", placeItems: "center", py: 1 }}>
-              {loadingOlder && <CircularProgress size={18} aria-label="Carregando mensagens anteriores" />}
+              {loadingOlder && <CircularProgress size={18} aria-label={tx("loadingOlder")} />}
             </Box>
           ) : (
             thread.messages.length > 0 && (
               <Typography variant="caption" color="text.secondary" sx={{ textAlign: "center", py: 1 }}>
-                Início da conversa
+                {tx("start")}
               </Typography>
             )
           )}
@@ -555,13 +556,12 @@ function ThreadPane(props: {
         )}
         {mode === "reply" && windowClosed && thread.status !== "closed" && (
           <Alert severity="warning" sx={{ mb: 1 }}>
-            Mais de 24h desde a última mensagem do cliente: o {CHANNEL_LABEL[thread.channel ?? ""] ?? "canal"} não permite
-            responder agora. Use uma nota interna ou aguarde o cliente escrever.
+            {tx("windowClosed", { channel: CHANNEL_LABEL[thread.channel ?? ""] ?? tx("channel") })}
           </Alert>
         )}
         {!canReply && thread.status !== "closed" && (
           <Alert severity="info" sx={{ mb: 1 }}>
-            Esta conversa está com {memberName(thread.assignedTo)}.
+            {tx("assignedTo", { name: memberName(thread.assignedTo) ?? "" })}
           </Alert>
         )}
         <Box
@@ -581,11 +581,11 @@ function ThreadPane(props: {
             onChange={(_, v) => v && setMode(v)}
             sx={{ alignSelf: "stretch" }}
           >
-            <ToggleButton value="reply" aria-label="Responder ao cliente">
-              <Tooltip title="Responder ao cliente"><Send size={14} /></Tooltip>
+            <ToggleButton value="reply" aria-label={tx("reply")}>
+              <Tooltip title={tx("reply")}><Send size={14} /></Tooltip>
             </ToggleButton>
-            <ToggleButton value="note" aria-label="Nota interna">
-              <Tooltip title="Nota interna (o cliente não vê)"><StickyNote size={14} /></Tooltip>
+            <ToggleButton value="note" aria-label={tx("note")}>
+              <Tooltip title={tx("noteHint")}><StickyNote size={14} /></Tooltip>
             </ToggleButton>
           </ToggleButtonGroup>
           <TextField
@@ -593,9 +593,9 @@ function ThreadPane(props: {
             multiline
             maxRows={6}
             size="small"
-            placeholder={mode === "note" ? "Nota interna — só a equipe vê" : "Escreva sua resposta…"}
+            placeholder={mode === "note" ? tx("notePlaceholder") : tx("replyPlaceholder")}
             value={text}
-            // Stays enabled while an action runs (e.g. "Assumir"), so what the person types is not lost.
+            // Stays enabled while an action runs (e.g. tx("takeOver")), so what the person types is not lost.
             disabled={mode === "reply" && (!canReply || windowClosed)}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
@@ -607,7 +607,7 @@ function ThreadPane(props: {
             sx={mode === "note" ? { "& .MuiOutlinedInput-root": { bgcolor: "rgba(255, 196, 0, 0.08)" } } : undefined}
           />
           <Button type="submit" variant="contained" disabled={pending || !text.trim() || (mode === "reply" && (!canReply || windowClosed))}>
-            {mode === "note" ? "Salvar" : "Enviar"}
+            {mode === "note" ? "Salvar" : tx("send")}
           </Button>
         </Box>
       </Paper>
@@ -616,15 +616,16 @@ function ThreadPane(props: {
 }
 
 function MessageBubble({ m, memberName }: { m: ThreadMessage; memberName: (id: string | null) => string | null }) {
+  const tx = useTranslations("inbox");
   const fromCustomer = m.sender === "contact";
   const who = m.isInternalNote
-    ? `Nota de ${memberName(m.senderUserId) ?? "equipe"}`
+    ? tx("noteFrom", { name: memberName(m.senderUserId) ?? tx("team") })
     : m.sender === "ai"
-      ? "IA"
+      ? tx("ai")
       : m.sender === "human"
-        ? memberName(m.senderUserId) ?? "Atendente"
+        ? memberName(m.senderUserId) ?? tx("agent")
         : m.sender === "system"
-          ? "Sistema"
+          ? tx("system")
           : null;
 
   const bg = m.isInternalNote
@@ -659,7 +660,7 @@ function MessageBubble({ m, memberName }: { m: ThreadMessage; memberName: (id: s
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", textAlign: "right", mt: 0.25 }}>
           {timeLabel(m.createdAt)}
           {/* On a customer message "failed" means the AI could not answer it; on ours, the send failed. */}
-          {m.status === "failed" && (fromCustomer ? " · IA não respondeu" : " · não enviada")}
+          {m.status === "failed" && (fromCustomer ? ` · ${tx("aiFailed")}` : ` · ${tx("notSent")}`)}
         </Typography>
       </Box>
     </Box>

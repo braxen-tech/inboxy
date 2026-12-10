@@ -1,5 +1,7 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
+
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { notifyHandoff } from "@/application/services/handoff-notifications";
@@ -22,6 +24,11 @@ import { sendToConversation } from "@/application/services/conversation-sender";
 import { cancelPendingFollowups } from "@/application/services/cancel-pending-followups";
 import { listTeamMembers } from "@/application/services/team";
 import { logger } from "@/lib/logger";
+
+async function e(key: string): Promise<string> {
+  const t = await getTranslations("inboxErrors");
+  return t(key);
+}
 
 /** Every Inbox action: any member (companies and creator stores both have an Inbox). */
 function requireInbox(orgSlug: string) {
@@ -58,7 +65,7 @@ export async function loadOlderMessagesAction(
   const auth = await requireInbox(orgSlug);
   if (!auth.ok) return { error: auth.error };
   const cursor = parseCursor(before);
-  if (!cursor || !z.uuid().safeParse(conversationId).success) return { error: "Pedido inválido." };
+  if (!cursor || !z.uuid().safeParse(conversationId).success) return { error: await e("invalidRequest") };
   const db = getAdminClient();
   const { data: conv } = await db
     .from("conversations")
@@ -66,7 +73,7 @@ export async function loadOlderMessagesAction(
     .eq("id", conversationId)
     .eq("organization_id", auth.org.id)
     .maybeSingle();
-  if (!conv || !canViewConversation(conv, auth.role, auth.user.id)) return { error: "Conversa não encontrada." };
+  if (!conv || !canViewConversation(conv, auth.role, auth.user.id)) return { error: await e("notFound") };
   return listThreadMessages(db, conversationId, cursor);
 }
 
@@ -78,7 +85,7 @@ export async function getThreadAction(
   if (!auth.ok) return { error: auth.error };
   const thread = await getConversationThread(getAdminClient(), auth.org.id, conversationId);
   if (!thread || !canViewConversation({ status: thread.status, assigned_to: thread.assignedTo }, auth.role, auth.user.id)) {
-    return { error: "Conversa não encontrada." };
+    return { error: await e("notFound") };
   }
   return { thread };
 }
@@ -87,7 +94,7 @@ export async function getThreadAction(
 async function loadForAction(orgSlug: string, conversationId: string) {
   const auth = await requireInbox(orgSlug);
   if (!auth.ok) return { error: auth.error } as const;
-  if (!z.uuid().safeParse(conversationId).success) return { error: "Conversa inválida." } as const;
+  if (!z.uuid().safeParse(conversationId).success) return { error: await e("invalid") } as const;
 
   const db = getAdminClient();
   const { data: conv } = await db
@@ -97,7 +104,7 @@ async function loadForAction(orgSlug: string, conversationId: string) {
     .eq("organization_id", auth.org.id)
     .maybeSingle();
   if (!conv || !canActOnConversation(conv, auth.role, auth.user.id)) {
-    return { error: "Você não tem acesso a esta conversa." } as const;
+    return { error: await e("noAccess") } as const;
   }
   return { auth, db, conv } as const;
 }
@@ -105,13 +112,13 @@ async function loadForAction(orgSlug: string, conversationId: string) {
 const replySchema = z.object({
   orgSlug: z.string().min(1),
   conversationId: z.uuid(),
-  content: z.string().trim().min(1, "Escreva uma mensagem.").max(4000),
+  content: z.string().trim().min(1, await e("writeMessage")).max(4000),
   internalNote: z.boolean().default(false),
 });
 
 export async function sendReplyAction(raw: z.input<typeof replySchema>) {
   const parsed = replySchema.safeParse(raw);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? await e("invalidData") };
   const { orgSlug, conversationId, content, internalNote } = parsed.data;
 
   const ctx = await loadForAction(orgSlug, conversationId);
@@ -130,14 +137,14 @@ export async function sendReplyAction(raw: z.input<typeof replySchema>) {
       sender_user_id: auth.user.id,
       is_internal_note: true,
     });
-    if (error) return { error: "Não foi possível salvar a nota." };
+    if (error) return { error: await e("noteFailed") };
     return { success: true as const };
   }
 
-  if (conv.status === "closed") return { error: "Reabra a conversa antes de responder." };
+  if (conv.status === "closed") return { error: await e("reopenFirst") };
 
   const encryptionKey = process.env.ENCRYPTION_KEY?.trim();
-  if (!encryptionKey) return { error: "Servidor sem ENCRYPTION_KEY configurada." };
+  if (!encryptionKey) return { error: await e("noEncryptionKey") };
 
   const sent = await sendToConversation(
     { db, secretStore: new AesSecretStore(encryptionKey), resolveChannel: createMessagingChannel },
@@ -188,7 +195,7 @@ export async function conversationAction(orgSlug: string, conversationId: string
   switch (action) {
     case "claim":
       if (conv.assigned_to && conv.assigned_to !== auth.user.id && auth.role !== "admin") {
-        return { error: "Outra pessoa já assumiu esta conversa." };
+        return { error: await e("taken") };
       }
       patch = { status: "open", assigned_to: auth.user.id };
       break;
@@ -202,7 +209,7 @@ export async function conversationAction(orgSlug: string, conversationId: string
       patch = { status: "open" };
       break;
     default:
-      return { error: "Ação inválida." };
+      return { error: await e("invalidAction") };
   }
 
   const { error } = await db
@@ -210,7 +217,7 @@ export async function conversationAction(orgSlug: string, conversationId: string
     .update({ ...patch, updated_at: now })
     .eq("id", conv.id)
     .eq("organization_id", auth.org.id);
-  if (error) return { error: "Não foi possível atualizar a conversa." };
+  if (error) return { error: await e("updateFailed") };
 
   if (action === "resolve" || action === "claim") {
     await cancelPendingFollowups(db, conv.id, action === "claim" ? "human_handoff" : "status_closed");
@@ -223,18 +230,18 @@ export async function assignConversationAction(orgSlug: string, conversationId: 
   const ctx = await loadForAction(orgSlug, conversationId);
   if ("error" in ctx) return { error: ctx.error };
   const { auth, db, conv } = ctx;
-  if (auth.role !== "admin") return { error: "Apenas administradores atribuem conversas." };
+  if (auth.role !== "admin") return { error: await e("adminsOnly") };
 
   if (userId) {
     const members = await listTeamMembers(db, auth.org.id, auth.org.owner_user_id);
-    if (!members.some((m) => m.userId === userId)) return { error: "Pessoa não faz parte da equipe." };
+    if (!members.some((m) => m.userId === userId)) return { error: await e("notMember") };
   }
 
   const { error } = await db
     .from("conversations")
     .update({ status: "open", assigned_to: userId, updated_at: new Date().toISOString() })
     .eq("id", conv.id);
-  if (error) return { error: "Não foi possível atribuir." };
+  if (error) return { error: await e("assignFailed") };
   await cancelPendingFollowups(db, conv.id, "human_handoff");
   // The member receiving the conversation gets an e-mail (not the admin assigning it to themselves).
   if (userId && userId !== auth.user.id && userId !== conv.assigned_to) {

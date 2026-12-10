@@ -16,8 +16,8 @@ function placeholders(tree: Tree, key: string): string[] {
 }
 
 describe("messages", () => {
-  const ptKeys = keys(pt as Tree);
-  const enKeys = keys(en as Tree);
+  const ptKeys = keys(pt as unknown as Tree);
+  const enKeys = keys(en as unknown as Tree);
 
   it("every Portuguese key exists in English", () => {
     expect(ptKeys.filter((k) => !enKeys.includes(k))).toEqual([]);
@@ -27,7 +27,7 @@ describe("messages", () => {
   });
   it("both languages use the same placeholders", () => {
     const mismatched = ptKeys.filter(
-      (k) => enKeys.includes(k) && placeholders(pt as Tree, k).join() !== placeholders(en as Tree, k).join(),
+      (k) => enKeys.includes(k) && placeholders(pt as unknown as Tree, k).join() !== placeholders(en as unknown as Tree, k).join(),
     );
     expect(mismatched).toEqual([]);
   });

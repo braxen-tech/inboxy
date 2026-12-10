@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { formatBrlInput, maskBrl, parseBrl } from "@/lib/masks";
@@ -26,17 +27,6 @@ import { saveAgentInstructions, type AgentServiceInput } from "./actions";
 import { AiCapabilitiesGuide } from "./ai-capabilities-guide";
 import Checkbox from "@mui/material/Checkbox";
 import type { LeadCaptureConfig } from "@/lib/lead-capture";
-
-const PROMPT_PLACEHOLDER = `Ex.:
-- Fale de forma simpática e direta, como a recepção da loja.
-- Nunca dê diagnóstico; ofereça marcar uma avaliação.
-- Passe para a Ana quando o assunto for financeiro.
-- Passe para uma pessoa se o cliente falar em cancelamento.`;
-
-const PAYMENT_RULES_PLACEHOLDER = `Ex.:
-- Cobre o banho antes de confirmar o horário.
-- Pacote mensal é pago na hora.
-- Consulta é paga no local, não envie link.`;
 
 const FIELD = Object.fromEntries(KNOWLEDGE_FIELDS.map((f) => [f.key, f])) as Record<
   KnowledgeFieldKey,
@@ -85,16 +75,18 @@ interface Props {
     followupIdleMinutes: number;
     leadCapture: LeadCaptureConfig;
   };
-  /** File uploads save on their own; rendered inside "Mais informações". */
+  /** File uploads save on their own; rendered inside t("moreInformation"). */
   documentsSlot: React.ReactNode;
 }
 
+type AgentT = ReturnType<typeof useTranslations<"agentForm">>;
+
 const SECTIONS = [
-  { id: "negocio", title: "Seu negócio", icon: Store },
-  { id: "servicos", title: "Serviços e preços", icon: Tag },
-  { id: "atendimento", title: "Como a IA atende", icon: MessageCircle },
-  { id: "mais", title: "Mais informações", icon: FileText },
-] as const satisfies readonly { id: string; title: string; icon: LucideIcon }[];
+  { id: "negocio", icon: Store },
+  { id: "servicos", icon: Tag },
+  { id: "atendimento", icon: MessageCircle },
+  { id: "mais", icon: FileText },
+] as const satisfies readonly { id: string; icon: LucideIcon }[];
 
 type SectionId = (typeof SECTIONS)[number]["id"];
 
@@ -130,15 +122,15 @@ function toState(initial: Props["initial"]): FormState {
 }
 
 /** Rows the user left completely empty are dropped; half-filled rows are an error. */
-function servicesForSave(rows: ServiceDraft[]): { services: AgentServiceInput[] } | { error: string } {
+function servicesForSave(rows: ServiceDraft[], t: AgentT): { services: AgentServiceInput[] } | { error: string } {
   const services: AgentServiceInput[] = [];
   for (const r of rows) {
     const name = r.name.trim();
     if (!name && !r.price.trim() && !r.duration.trim() && !r.capacity.trim() && !r.description.trim()) continue;
-    if (!name) return { error: "Dê um nome a cada serviço." };
+    if (!name) return { error: t("nameEachService") };
     const priceCents = inputToCents(r.price);
     if (!r.price.trim() || !Number.isFinite(priceCents) || priceCents < 100) {
-      return { error: `Informe o preço de "${name}" (mínimo R$ 1,00).` };
+      return { error: t("servicePrice", { name }) };
     }
     services.push({
       id: r.id,
@@ -175,6 +167,7 @@ function Section({ id, title, description, icon: Icon, children }: {
 
 /** Everything the AI is told, on one page, saved by one button. */
 export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, documentsSlot }: Props) {
+  const t = useTranslations("agentForm");
   const [saved, setSaved] = useState(() => toState(initial));
   const [form, setForm] = useState(saved);
   const [isPending, startTransition] = useTransition();
@@ -192,7 +185,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  // After "Adicionar serviço", put the cursor in the new row.
+  // After t("addService"), put the cursor in the new row.
   const serviceCount = form.services.length;
   useEffect(() => {
     if (!focusNewServiceRef.current) return;
@@ -247,7 +240,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
   }
 
   function handleSave() {
-    const prepared = servicesForSave(form.services);
+    const prepared = servicesForSave(form.services, t);
     if ("error" in prepared) {
       setError(prepared.error);
       document.getElementById("secao-servicos")?.scrollIntoView({ behavior: "smooth" });
@@ -287,7 +280,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
         alignItems: "start",
       }}
     >
-      <Box component="nav" aria-label="Seções" sx={{ display: { xs: "none", md: "block" }, position: "sticky", top: 24 }}>
+      <Box component="nav" aria-label={t("sections")} sx={{ display: { xs: "none", md: "block" }, position: "sticky", top: 24 }}>
         <Stack spacing={0.5}>
           {SECTIONS.map((s) => (
             <Button
@@ -303,12 +296,12 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
               }
               sx={{ justifyContent: "flex-start", fontWeight: 500, color: filled[s.id] ? "text.primary" : "text.secondary" }}
             >
-              {s.title}
+              {t(`section_${s.id}`)}
             </Button>
           ))}
         </Stack>
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 2, px: 1 }}>
-          Preencha o que se aplica ao seu negócio. Depois, use a aba Testar.
+          {t("fillInWhatApplies")}
         </Typography>
       </Box>
 
@@ -316,18 +309,14 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
         <Section
           id="negocio"
           icon={Store}
-          title="Seu negócio"
-          description="O básico para a IA se apresentar e responder às dúvidas mais comuns."
+          title={t("yourBusiness")}
+          description={t("theBasicsForThe")}
         >
           {knowledgeField("about")}
           {knowledgeField("hours", {
             help: (
               <>
-                O que a IA responde quando perguntam se vocês estão abertos. Os horários que aceitam agendamento ficam em{" "}
-                <Link component={NextLink} href={`/${orgSlug}/integrations`}>
-                  Integrações → Google Agenda
-                </Link>
-                .
+                {t.rich("hoursHelp", { link: (c) => <Link component={NextLink} href={`/${orgSlug}/integrations`}>{c}</Link> })}
               </>
             ),
           })}
@@ -338,13 +327,13 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
         <Section
           id="servicos"
           icon={Tag}
-          title="Serviços e preços"
-          description="A IA usa esta lista para informar preços, agendar com a duração certa e, se você ativar a cobrança, enviar o link de pagamento."
+          title={t("servicesAndPrices")}
+          description={t("theAiUsesThis")}
         >
           <Box>
             {form.services.length === 0 ? (
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                Nenhum serviço cadastrado.
+                {t("noServicesYet")}
               </Typography>
             ) : (
               <Stack spacing={1.5} sx={{ mb: 1.5 }}>
@@ -352,7 +341,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                   <Stack key={s.key} direction={{ xs: "column", sm: "row" }} spacing={1} useFlexGap sx={{ alignItems: { sm: "flex-start" }, flexWrap: { sm: "wrap" } }}>
                     <TextField
                       size="small"
-                      label="Serviço"
+                      label={t("service")}
                       placeholder="Banho"
                       value={s.name}
                       onChange={(e) => updateService(s.key, { name: e.target.value })}
@@ -362,7 +351,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                     />
                     <TextField
                       size="small"
-                      label="Preço"
+                      label={t("price")}
                       placeholder="60,00"
                       value={s.price}
                       onChange={(e) => updateService(s.key, { price: maskBrl(e.target.value) })}
@@ -375,7 +364,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                     />
                     <TextField
                       size="small"
-                      label="Duração"
+                      label={t("duration")}
                       placeholder="60"
                       value={s.duration}
                       onChange={(e) => updateService(s.key, { duration: e.target.value.replace(/\D/g, "") })}
@@ -388,7 +377,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                     />
                     <TextField
                       size="small"
-                      label="Clientes no mesmo horário"
+                      label={t("customersPerTimeSlot")}
                       placeholder="Agenda"
                       value={s.capacity}
                       onChange={(e) => updateService(s.key, { capacity: e.target.value.replace(/\D/g, "") })}
@@ -397,14 +386,14 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                     />
                     <TextField
                       size="small"
-                      label="Detalhes (opcional)"
-                      placeholder="Inclui secagem"
+                      label={t("detailsOptional")}
+                      placeholder={t("includesDrying")}
                       value={s.description}
                       onChange={(e) => updateService(s.key, { description: e.target.value })}
                       slotProps={{ inputLabel: { shrink: true } }}
                       sx={{ flex: "2 1 180px" }}
                     />
-                    <IconButton aria-label={`Remover ${s.name || "serviço"}`} onClick={() => removeService(s.key)} sx={{ alignSelf: { xs: "flex-end", sm: "center" } }}>
+                    <IconButton aria-label={t("removeService", { name: s.name || t("service").toLowerCase() })} onClick={() => removeService(s.key)} sx={{ alignSelf: { xs: "flex-end", sm: "center" } }}>
                       <Trash2 size={16} />
                     </IconButton>
                   </Stack>
@@ -413,12 +402,11 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
             )}
             {form.services.length > 0 && (
               <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
-                Clientes no mesmo horário: deixe vazio para usar as vagas da agenda (Integrações). Ex.: consulta = 1,
-                aula em grupo = 10.
+                {t("customersPerTimeSlot2")}
               </Typography>
             )}
             <Button startIcon={<Plus size={16} />} onClick={addService}>
-              Adicionar serviço
+              {t("addService")}
             </Button>
           </Box>
 
@@ -426,12 +414,12 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
 
           <Divider />
 
-          {knowledgeField("payments", { label: "Formas de pagamento aceitas", rows: 2 })}
+          {knowledgeField("payments", { label: t("acceptedPaymentMethods"), rows: 2 })}
           {paymentsActive ? (
             <TextField
-              label="Quando a IA deve enviar o link de pagamento"
-              helperText="Sem regras, a IA só envia o link se o cliente pedir para pagar."
-              placeholder={PAYMENT_RULES_PLACEHOLDER}
+              label={t("whenTheAiShould")}
+              helperText={t("withoutRulesTheAi")}
+              placeholder={t("paymentRulesPlaceholder")}
               multiline
               minRows={3}
               maxRows={12}
@@ -442,9 +430,9 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
             />
           ) : (
             <Typography variant="body2" color="text.secondary">
-              Quer que a IA envie link de Pix ou cartão no chat?{" "}
+              {t("wantTheAiTo")}{" "}
               <Link component={NextLink} href={`/${orgSlug}/integrations`}>
-                Ative a cobrança em Integrações
+                {t("turnOnChargingIn")}
               </Link>
               .
             </Typography>
@@ -454,8 +442,8 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
         <Section
           id="atendimento"
           icon={MessageCircle}
-          title="Como a IA atende"
-          description="Tom de voz, o que ela nunca deve fazer e quando passar a conversa para alguém da equipe. Quando o cliente pede para falar com uma pessoa, a IA já transfere sozinha."
+          title={t("howTheAiHelps")}
+          description={t("toneOfVoiceWhat")}
         >
           <AiCapabilitiesGuide
             paymentsActive={paymentsActive}
@@ -464,8 +452,8 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
             }
           />
           <TextField
-            label="Jeito de atender e regras"
-            placeholder={PROMPT_PLACEHOLDER}
+            label={t("styleAndRules")}
+            placeholder={t("promptPlaceholder")}
             multiline
             minRows={6}
             maxRows={24}
@@ -483,11 +471,10 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                   onChange={(e) => setForm((f) => ({ ...f, leadCapture: { ...f.leadCapture, enabled: e.target.checked } }))}
                 />
               }
-              label="Cadastrar o lead no começo da conversa"
+              label={t("captureTheLeadAt")}
             />
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              Logo depois de cumprimentar, a IA pede o nome do cliente (e os dados que você marcar) e cadastra na tela Leads.
-              Se o cliente não quiser informar, ela segue o atendimento normalmente.
+              {t("leadCaptureHelp")}
             </Typography>
             {form.leadCapture.enabled && (
               <Stack direction="row" spacing={2} sx={{ mt: 1 }}>
@@ -498,7 +485,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                       onChange={(e) => setForm((f) => ({ ...f, leadCapture: { ...f.leadCapture, askEmail: e.target.checked } }))}
                     />
                   }
-                  label="Pedir e-mail"
+                  label={t("askForEMail")}
                 />
                 <FormControlLabel
                   control={
@@ -507,7 +494,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                       onChange={(e) => setForm((f) => ({ ...f, leadCapture: { ...f.leadCapture, askPhone: e.target.checked } }))}
                     />
                   }
-                  label="Pedir telefone (útil no chat do site)"
+                  label={t("askForPhoneUseful")}
                 />
               </Stack>
             )}
@@ -521,11 +508,10 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                   onChange={(e) => setForm((f) => ({ ...f, followupEnabled: e.target.checked }))}
                 />
               }
-              label="Chamar de novo quem parou de responder"
+              label={t("followUpWithPeople")}
             />
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              Uma mensagem por conversa, só quando a IA falou por último. No WhatsApp, só até 24h depois da última
-              mensagem do cliente.
+              {t("oneMessagePerConversation")}
             </Typography>
             {form.followupEnabled && (
               <TextField
@@ -551,17 +537,16 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
         <Section
           id="mais"
           icon={FileText}
-          title="Mais informações"
-          description="Perguntas frequentes, avisos e arquivos como cardápio ou tabela de preços."
+          title={t("moreInformation")}
+          description={t("faqsNoticesAndFiles")}
         >
           {knowledgeField("other")}
           <Box>
             <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
-              Arquivos (opcional)
+              {t("filesOptional")}
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-              A IA consulta os arquivos quando a resposta não está no texto acima. Cada arquivo é salvo assim que você
-              envia.
+              {t("theAiChecksThe")}
             </Typography>
             {documentsSlot}
           </Box>
@@ -572,7 +557,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
         <Paper
           elevation={8}
           role="region"
-          aria-label="Alterações não salvas"
+          aria-label={t("unsavedChanges")}
           sx={{
             // Sticky inside the form column: never slides under the sidebar on narrow screens.
             position: "sticky",
@@ -596,7 +581,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
                 {error}
               </Alert>
             ) : (
-              <Typography variant="body2">Você tem alterações não salvas.</Typography>
+              <Typography variant="body2">{t("youHaveUnsavedChanges")}</Typography>
             )}
           </Box>
           <Button
@@ -610,7 +595,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
             Descartar
           </Button>
           <Button variant="contained" color="secondary" onClick={handleSave} disabled={isPending}>
-            {isPending ? "Salvando…" : "Salvar alterações"}
+            {isPending ? t("saving") : t("saveChanges")}
           </Button>
         </Paper>
       )}
@@ -622,7 +607,7 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
       >
         <Alert severity="success" variant="filled" onClose={() => setToast(false)}>
-          Salvo. A IA já usa a versão nova.
+          {t("savedTheAiAlready")}
         </Alert>
       </Snackbar>
     </Box>

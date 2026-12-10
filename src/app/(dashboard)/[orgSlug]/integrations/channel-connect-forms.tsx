@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -21,6 +22,7 @@ import {
 } from "./channel-actions";
 
 function CopyField({ label, value }: { label: string; value: string }) {
+  const t = useTranslations("channels");
   const [copied, setCopied] = useState(false);
   return (
     <TextField
@@ -33,10 +35,10 @@ function CopyField({ label, value }: { label: string; value: string }) {
           readOnly: true,
           endAdornment: (
             <InputAdornment position="end">
-              <Tooltip title={copied ? "Copiado" : "Copiar"}>
+              <Tooltip title={copied ? t("copied") : t("copy")}>
                 <IconButton
                   size="small"
-                  aria-label={`Copiar ${label}`}
+                  aria-label={t("copyLabel", { label })}
                   onClick={async () => {
                     await navigator.clipboard.writeText(value);
                     setCopied(true);
@@ -55,6 +57,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
 }
 
 function DisconnectButton({ orgSlug, channel }: { orgSlug: string; channel: DisconnectableChannel }) {
+  const t = useTranslations("channels");
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -66,14 +69,14 @@ function DisconnectButton({ orgSlug, channel }: { orgSlug: string; channel: Disc
         disabled={pending}
         onClick={() =>
           start(async () => {
-            if (!window.confirm("Desconectar este canal? O agente de IA para de responder por ele.")) return;
+            if (!window.confirm(t("disconnectThisChannelThe"))) return;
             const res = await disconnectChannelAction(orgSlug, channel);
-            if ("error" in res) setError(res.error ?? "Erro ao desconectar.");
+            if ("error" in res) setError(res.error ?? t("couldnTDisconnect"));
             else router.refresh();
           })
         }
       >
-        {pending ? "Desconectando…" : "Desconectar"}
+        {pending ? "Desconectando…" : t("disconnect")}
       </Button>
       {error && <Alert severity="error">{error}</Alert>}
     </Stack>
@@ -91,29 +94,32 @@ export interface WhatsAppConnectFormProps {
   lastError?: string | null;
 }
 
-const WHATSAPP_STEPS = [
-  "Em business.facebook.com, crie (ou use) o seu Portfólio empresarial e, se possível, verifique a empresa.",
-  "Em developers.facebook.com, crie um app do tipo Empresa e adicione o produto WhatsApp.",
-  "Em WhatsApp → Configuração da API, adicione o número real da empresa (o número de teste da Meta não serve para clientes) e cadastre uma forma de pagamento na conta do WhatsApp Business.",
-  "No Gerenciador de Negócios → Usuários do sistema, crie um usuário Admin, dê acesso ao app e à conta do WhatsApp e gere um token sem validade com as permissões whatsapp_business_messaging e whatsapp_business_management. O token temporário do painel vence em 24 horas.",
-  "Cole abaixo o Phone number ID, o ID da conta do WhatsApp Business, o token e a chave secreta do app (Configurações do app → Básico).",
-  "Depois de conectar, configure o webhook com os dois valores que aparecem aqui e assine o campo messages.",
-  "Publique o app (modo Ativo). A Meta pede a URL da política de privacidade da sua empresa. Em modo de desenvolvimento, mensagens de clientes reais podem não chegar.",
+type ChannelsT = ReturnType<typeof useTranslations<"channels">>;
+
+const WHATSAPP_STEPS = (t: ChannelsT) => [
+  t("atBusinessFacebookCom"),
+  t("atDevelopersFacebookCom"),
+  t("whatsappStep3"),
+  t("whatsappStep4"),
+  t("pasteThePhoneNumber"),
+  t("afterConnectingSetUp"),
+  t("whatsappStep7"),
 ];
 
 function WhatsAppGuide() {
+  const t = useTranslations("channels");
   return (
     <Box component="details" sx={{ "& summary": { cursor: "pointer", fontWeight: 500, fontSize: 14 } }}>
-      <summary>Passo a passo para conectar</summary>
+      <summary>{t("howToConnectStep")}</summary>
       <Box component="ol" sx={{ pl: 2.5, mt: 1, mb: 0, "& li": { mb: 0.75 } }}>
-        {WHATSAPP_STEPS.map((step) => (
+        {WHATSAPP_STEPS(t).map((step) => (
           <Typography key={step} component="li" variant="body2" color="text.secondary">
             {step}
           </Typography>
         ))}
       </Box>
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-        Guia oficial:{" "}
+        {t("officialGuide")}{" "}
         <a href="https://developers.facebook.com/docs/whatsapp/cloud-api/get-started" target="_blank" rel="noreferrer">
           WhatsApp Cloud API
         </a>
@@ -124,6 +130,7 @@ function WhatsAppGuide() {
 }
 
 export function WhatsAppConnectForm(props: WhatsAppConnectFormProps) {
+  const t = useTranslations("channels");
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -140,7 +147,7 @@ export function WhatsAppConnectForm(props: WhatsAppConnectFormProps) {
     <Stack spacing={2.5}>
       {props.isConnected && (
         <Alert severity="success">
-          Conectado{props.displayPhoneNumber ? ` ao número ${props.displayPhoneNumber}` : ""}. O agente de IA já responde por este número.
+          {props.displayPhoneNumber ? t("waConnectedNumber", { number: props.displayPhoneNumber }) : t("waConnected")}
         </Alert>
       )}
       {!props.isConnected && props.lastError && <Alert severity="error">{props.lastError}</Alert>}
@@ -148,13 +155,12 @@ export function WhatsAppConnectForm(props: WhatsAppConnectFormProps) {
 
       {props.webhookUrl && props.verifyToken && (
         <Stack spacing={1.5}>
-          <Typography variant="subtitle2">Webhook no app da Meta</Typography>
+          <Typography variant="subtitle2">{t("webhookInTheMeta")}</Typography>
           <Typography variant="body2" color="text.secondary">
-            No painel do seu app em developers.facebook.com, abra WhatsApp → Configuração → Webhook, cole os dois
-            valores abaixo e assine o campo <b>messages</b>.
+            {t.rich("waWebhookHelp", { b: (c) => <b>{c}</b> })}
           </Typography>
-          <CopyField label="URL de callback" value={props.webhookUrl} />
-          <CopyField label="Token de verificação" value={props.verifyToken} />
+          <CopyField label={t("callbackUrl")} value={props.webhookUrl} />
+          <CopyField label={t("verifyToken")} value={props.verifyToken} />
         </Stack>
       )}
 
@@ -165,7 +171,7 @@ export function WhatsAppConnectForm(props: WhatsAppConnectFormProps) {
           setError(null);
           start(async () => {
             const res = await connectWhatsAppAction({ orgSlug: props.orgSlug, ...form });
-            if ("error" in res) setError(res.error ?? "Erro ao conectar.");
+            if ("error" in res) setError(res.error ?? t("couldnTConnect"));
             else {
               setForm((f) => ({ ...f, accessToken: "", appSecret: "" }));
               router.refresh();
@@ -174,38 +180,38 @@ export function WhatsAppConnectForm(props: WhatsAppConnectFormProps) {
         }}
       >
         <Stack spacing={2}>
-          <Typography variant="subtitle2">{props.isConnected ? "Atualizar credenciais" : "Credenciais da Meta"}</Typography>
+          <Typography variant="subtitle2">{props.isConnected ? t("updateCredentials") : t("metaCredentials")}</Typography>
           <TextField label="Phone number ID" required size="small" value={form.phoneNumberId} onChange={set("phoneNumberId")} />
           <TextField
             label="WhatsApp Business Account ID"
             size="small"
-            helperText="Opcional. Com ele inscrevemos o app na sua conta automaticamente."
+            helperText={t("optionalWithItWe")}
             value={form.wabaId}
             onChange={set("wabaId")}
           />
           <TextField
-            label="Token de acesso permanente"
+            label={t("permanentAccessToken")}
             required
             size="small"
             type="password"
             autoComplete="off"
-            helperText="Gere um token de usuário do sistema com as permissões whatsapp_business_messaging e whatsapp_business_management."
+            helperText={t("generateASystemUser")}
             value={form.accessToken}
             onChange={set("accessToken")}
           />
           <TextField
-            label="Chave secreta do app"
+            label={t("appSecret")}
             required
             size="small"
             type="password"
             autoComplete="off"
-            helperText="Configurações do app → Básico → Chave secreta do app. Usada para validar os webhooks."
+            helperText={t("appSettingsBasicApp")}
             value={form.appSecret}
             onChange={set("appSecret")}
           />
           {error && <Alert severity="error">{error}</Alert>}
           <Button type="submit" variant="contained" disabled={pending}>
-            {pending ? "Validando…" : props.isConnected ? "Salvar" : "Conectar WhatsApp"}
+            {pending ? "Validando…" : props.isConnected ? "Salvar" : t("connectWhatsapp")}
           </Button>
         </Stack>
       </Box>
@@ -223,6 +229,7 @@ export interface TelegramConnectFormProps {
 }
 
 export function TelegramConnectForm({ orgSlug, isConnected, botUsername, lastError }: TelegramConnectFormProps) {
+  const t = useTranslations("channels");
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -232,19 +239,15 @@ export function TelegramConnectForm({ orgSlug, isConnected, botUsername, lastErr
     <Stack spacing={2.5}>
       {isConnected && (
         <Alert severity="success">
-          Conectado{botUsername ? (
-            <>
-              {" "}ao bot{" "}
-              <a href={`https://t.me/${botUsername}`} target="_blank" rel="noopener noreferrer">@{botUsername}</a>
-            </>
-          ) : ""}. O agente de IA já responde por ele.
+          {botUsername
+            ? t.rich("tgConnectedBot", { bot: () => <a href={`https://t.me/${botUsername}`} target="_blank" rel="noopener noreferrer">@{botUsername}</a> })
+            : t("tgConnected")}
         </Alert>
       )}
-      {!isConnected && lastError && <Alert severity="warning">Última tentativa falhou: {lastError}</Alert>}
+      {!isConnected && lastError && <Alert severity="warning">{t("lastFailedWith", { error: lastError })}</Alert>}
 
       <Typography variant="body2" color="text.secondary">
-        No Telegram, fale com <b>@BotFather</b>, envie <code>/newbot</code>, escolha nome e usuário e copie o token que ele
-        devolver. A gente registra o webhook sozinho.
+        {t.rich("tgHelp", { b: (c) => <b>{c}</b>, code: (c) => <code>{c}</code> })}
       </Typography>
 
       <Box
@@ -254,7 +257,7 @@ export function TelegramConnectForm({ orgSlug, isConnected, botUsername, lastErr
           setError(null);
           start(async () => {
             const res = await connectTelegramAction({ orgSlug, botToken });
-            if ("error" in res) setError(res.error ?? "Erro ao conectar.");
+            if ("error" in res) setError(res.error ?? t("couldnTConnect"));
             else {
               setBotToken("");
               router.refresh();
@@ -264,7 +267,7 @@ export function TelegramConnectForm({ orgSlug, isConnected, botUsername, lastErr
       >
         <Stack spacing={2}>
           <TextField
-            label="Token do bot"
+            label={t("botToken")}
             required
             size="small"
             type="password"
@@ -275,7 +278,7 @@ export function TelegramConnectForm({ orgSlug, isConnected, botUsername, lastErr
           />
           {error && <Alert severity="error">{error}</Alert>}
           <Button type="submit" variant="contained" disabled={pending}>
-            {pending ? "Conectando…" : isConnected ? "Trocar bot" : "Conectar Telegram"}
+            {pending ? "Conectando…" : isConnected ? t("changeBot") : t("connectTelegram")}
           </Button>
         </Stack>
       </Box>
@@ -285,36 +288,36 @@ export function TelegramConnectForm({ orgSlug, isConnected, botUsername, lastErr
   );
 }
 
-const META_HELP = {
+const META_HELP = (t: ChannelsT) => ({
   instagram: {
     label: "Instagram",
-    tokenLabel: "Token de acesso do Instagram",
+    tokenLabel: t("instagramAccessToken"),
     tokenHelp:
-      "No app da Meta: Instagram → Configuração da API com login do Instagram → Gerar token, para a conta profissional que vai atender.",
+      t("inTheMetaApp"),
     steps: [
-      "Use uma conta do Instagram profissional (Empresa ou Criador de conteúdo).",
-      "Em developers.facebook.com, crie um app do tipo Empresa e adicione o produto Instagram.",
-      "Em Instagram → Configuração da API com login do Instagram, adicione a sua conta e gere o token.",
-      "Cole abaixo o token e a chave secreta do app. Depois, configure o webhook com os dois valores que vão aparecer.",
+      t("useAProfessionalInstagram"),
+      t("atDevelopersFacebookCom2"),
+      t("inInstagramApiSetup"),
+      t("pasteTheTokenAnd"),
     ],
-    webhookWhere: "Instagram → Configuração da API com login do Instagram → Configurar webhooks",
-    connectedAs: "à conta",
+    webhookWhere: t("instagramApiSetupWith"),
+    connectedAs: t("toTheAccount"),
   },
   messenger: {
     label: "Messenger",
-    tokenLabel: "Token de acesso da Página",
+    tokenLabel: t("pageAccessToken"),
     tokenHelp:
-      "Token de Página com as permissões pages_messaging e pages_manage_metadata. Um token de usuário do sistema (Meta Business) não expira.",
+      t("aPageTokenWith"),
     steps: [
-      "Tenha uma Página do Facebook e acesso de administrador a ela.",
-      "Em developers.facebook.com, crie um app do tipo Empresa e adicione o produto Messenger.",
-      "Em Messenger → Configurações da API, conecte a Página e gere o token de acesso dela.",
-      "Cole abaixo o token e a chave secreta do app. Depois, configure o webhook com os dois valores que vão aparecer.",
+      t("haveAFacebookPage"),
+      t("atDevelopersFacebookCom3"),
+      t("inMessengerApiSettings"),
+      t("pasteTheTokenAnd"),
     ],
-    webhookWhere: "Messenger → Configurações da API → Webhooks",
-    connectedAs: "à Página",
+    webhookWhere: t("messengerApiSettingsWebhooks"),
+    connectedAs: t("toThePage"),
   },
-} as const;
+}) as const;
 
 export interface MetaMessagingConnectFormProps {
   orgSlug: string;
@@ -327,7 +330,8 @@ export interface MetaMessagingConnectFormProps {
 
 /** Instagram Direct and Messenger: the business pastes its own Meta app credentials, like WhatsApp. */
 export function MetaMessagingConnectForm(props: MetaMessagingConnectFormProps) {
-  const help = META_HELP[props.channel];
+  const t = useTranslations("channels");
+  const help = META_HELP(t)[props.channel];
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -341,21 +345,20 @@ export function MetaMessagingConnectForm(props: MetaMessagingConnectFormProps) {
     <Stack spacing={2.5}>
       {props.isConnected && (
         <Alert severity="success">
-          Conectado{props.accountName ? ` ${help.connectedAs} ${props.accountName}` : ""}. O agente de IA já responde as mensagens
-          diretas por aqui.
+          {props.accountName ? t("metaConnectedAs", { as: help.connectedAs, name: props.accountName }) : t("metaConnected")}
         </Alert>
       )}
 
       {props.webhookUrl && props.verifyToken && (
         <Stack spacing={1.5}>
-          <Typography variant="subtitle2">Webhook no app da Meta</Typography>
+          <Typography variant="subtitle2">{t("webhookInTheMeta")}</Typography>
           <Typography variant="body2" color="text.secondary">
-            No painel do seu app, abra {help.webhookWhere}, cole os dois valores abaixo e assine o campo <b>messages</b>.
+            {t.rich("metaWebhookHelp", { where: help.webhookWhere, b: (c) => <b>{c}</b> })}
           </Typography>
-          <CopyField label="URL de callback" value={props.webhookUrl} />
-          <CopyField label="Token de verificação" value={props.verifyToken} />
+          <CopyField label={t("callbackUrl")} value={props.webhookUrl} />
+          <CopyField label={t("verifyToken")} value={props.verifyToken} />
           <Typography variant="caption" color="text.secondary">
-            A IA só responde dentro de 24h após a última mensagem do cliente, regra da Meta para mensagens diretas.
+            {t("theAiOnlyReplies")}
           </Typography>
         </Stack>
       )}
@@ -369,11 +372,11 @@ export function MetaMessagingConnectForm(props: MetaMessagingConnectFormProps) {
             setNotice(null);
             start(async () => {
               const res = await connectMetaMessagingAction({ orgSlug: props.orgSlug, channel: props.channel, ...form });
-              if ("error" in res) return setError(res.error ?? "Erro ao conectar.");
+              if ("error" in res) return setError(res.error ?? t("couldnTConnect"));
               setForm({ accessToken: "", appSecret: "" });
               setReplacing(false);
               if (!res.subscribed) {
-                setNotice("Conectado. A Meta não deixou ativar as mensagens automaticamente: assine o campo messages no webhook do app.");
+                setNotice(t("connectedMetaDidnT"));
               }
               router.refresh();
             });
@@ -398,17 +401,17 @@ export function MetaMessagingConnectForm(props: MetaMessagingConnectFormProps) {
               onChange={set("accessToken")}
             />
             <TextField
-              label="Chave secreta do app"
+              label={t("appSecret")}
               required
               size="small"
               type="password"
               autoComplete="off"
-              helperText="Configurações do app → Básico → Chave secreta do app. Usada para validar os webhooks."
+              helperText={t("appSettingsBasicApp")}
               value={form.appSecret}
               onChange={set("appSecret")}
             />
             <Button type="submit" variant="contained" disabled={pending}>
-              {pending ? "Validando…" : props.isConnected ? "Salvar" : `Conectar ${help.label}`}
+              {pending ? t("validating") : props.isConnected ? t("save") : t("connectX", { label: help.label })}
             </Button>
           </Stack>
         </Box>
@@ -420,7 +423,7 @@ export function MetaMessagingConnectForm(props: MetaMessagingConnectFormProps) {
       {props.isConnected && (
         <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
           <Button size="small" onClick={() => setReplacing((v) => !v)} disabled={pending}>
-            {replacing ? "Cancelar troca" : "Trocar credenciais"}
+            {replacing ? t("cancelChange") : t("changeCredentials")}
           </Button>
           <Box sx={{ flex: 1 }} />
           <DisconnectButton orgSlug={props.orgSlug} channel={props.channel} />
@@ -430,21 +433,21 @@ export function MetaMessagingConnectForm(props: MetaMessagingConnectFormProps) {
   );
 }
 
-const GMAIL_RESULT: Record<string, { severity: "success" | "error" | "warning"; text: string }> = {
-  connected: { severity: "success", text: "Gmail conectado. A IA já responde os e-mails que chegarem na caixa de entrada." },
-  denied: { severity: "warning", text: "A conexão foi cancelada no Google." },
+const GMAIL_RESULT = (t: ChannelsT): Record<string, { severity: "success" | "error" | "warning"; text: string }> => ({
+  connected: { severity: "success", text: t("gmailConnectedTheAi") },
+  denied: { severity: "warning", text: t("theConnectionWasCancelled") },
   missing_scope: {
     severity: "error",
-    text: "Faltou autorizar ler e enviar e-mails. Conecte de novo e deixe as duas permissões marcadas.",
+    text: t("readingAndSendingE"),
   },
-  no_refresh_token: { severity: "error", text: "O Google não devolveu o acesso permanente. Tente conectar de novo." },
-  not_configured: { severity: "error", text: "O e-mail ainda não está disponível nesta instalação do Inboxy." },
-  watch_failed: { severity: "error", text: "Conectamos o Gmail, mas o Google recusou o aviso de novos e-mails. Tente de novo em alguns minutos." },
-  failed: { severity: "error", text: "Não foi possível conectar o Gmail. Tente de novo." },
-  forbidden: { severity: "error", text: "Só administradores da empresa podem conectar o Gmail." },
-  invalid_state: { severity: "error", text: "A conexão expirou. Clique em Conectar Gmail de novo." },
-  locked: { severity: "warning", text: "Escreva as instruções da IA antes de conectar um canal." },
-};
+  no_refresh_token: { severity: "error", text: t("googleDidnTReturn") },
+  not_configured: { severity: "error", text: t("eMailIsnT") },
+  watch_failed: { severity: "error", text: t("weConnectedGmailBut") },
+  failed: { severity: "error", text: t("couldnTConnectGmail") },
+  forbidden: { severity: "error", text: t("onlyCompanyAdminsCan") },
+  invalid_state: { severity: "error", text: t("theConnectionExpiredClick") },
+  locked: { severity: "warning", text: t("writeTheAiInstructions") },
+});
 
 export interface GmailConnectFormProps {
   orgSlug: string;
@@ -457,26 +460,25 @@ export interface GmailConnectFormProps {
 
 /** Gmail: "Login com Google". The AI answers new INBOX mail from the business's own address, in the same thread. */
 export function GmailConnectForm({ orgSlug, isConnected, emailAddress, lastError, result }: GmailConnectFormProps) {
-  const notice = result ? GMAIL_RESULT[result] : null;
+  const t = useTranslations("channels");
+  const notice = result ? GMAIL_RESULT(t)[result] : null;
   return (
     <Stack spacing={2}>
       {notice && <Alert severity={notice.severity}>{notice.text}</Alert>}
       {isConnected && !notice && (
         <Alert severity="success">
-          Conectado a <b>{emailAddress}</b>. A IA responde os e-mails novos da caixa de entrada, na mesma conversa.
+          {t.rich("gmailConnected", { email: emailAddress ?? "", b: (c) => <b>{c}</b> })}
         </Alert>
       )}
       {!isConnected && lastError && <Alert severity="warning">{lastError}</Alert>}
 
       <Typography variant="body2" color="text.secondary">
-        Entre com a conta Google da empresa (Gmail ou Google Workspace). A IA lê só os e-mails novos que chegam na caixa
-        de entrada e responde do seu próprio endereço. Newsletters, promoções, notificações automáticas e mensagens de
-        &quot;não responda&quot; são ignoradas. Todas as conversas aparecem no Inbox, e a sua equipe pode assumir quando quiser.
+        {t("gmailHelp")}
       </Typography>
 
       <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
         <Button variant={isConnected ? "outlined" : "contained"} href={`/api/integrations/gmail/connect?org=${encodeURIComponent(orgSlug)}`}>
-          {isConnected ? "Conectar outra conta" : "Conectar Gmail"}
+          {isConnected ? t("connectAnotherAccount") : t("connectGmail")}
         </Button>
         <Box sx={{ flex: 1 }} />
         {isConnected && <DisconnectButton orgSlug={orgSlug} channel="email" />}
