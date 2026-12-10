@@ -1,4 +1,6 @@
 "use client";
+import { getTranslations } from "next-intl/server";
+import { useTranslations } from "next-intl";
 
 import { useRef, useState } from "react";
 import { Upload, X, Loader2 } from "lucide-react";
@@ -15,6 +17,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
 
 /** Phone photos are often over the 5 MB limit: shrink them (longest side 2400 px, JPEG) before sending. */
 async function shrinkIfNeeded(file: Blob): Promise<Blob> {
+  const t = await getTranslations("imageUpload");
   if (file.size <= MAX_BYTES || file.type === "image/gif") return file;
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
@@ -25,26 +28,28 @@ async function shrinkIfNeeded(file: Blob): Promise<Blob> {
   bitmap.close();
   const type = file.type === "image/png" || file.type === "image/webp" ? "image/webp" : "image/jpeg";
   const out = await new Promise<Blob | null>((r) => canvas.toBlob(r, type, 0.88));
-  if (!out || out.size > MAX_BYTES) throw new Error("Imagem muito grande. Use uma de até 5 MB.");
+  if (!out || out.size > MAX_BYTES) throw new Error(t("imageTooLargeUse"));
   return out;
 }
 
 /** Sends an image to the store's storage and returns its public URL. */
 export async function uploadStoreImage(orgSlug: string, image: Blob): Promise<string> {
+  const t = await getTranslations("imageUpload");
   const file = await shrinkIfNeeded(image);
   const res = await fetch("/api/store/upload-image", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ orgSlug, contentType: file.type }),
   });
-  const { signedUrl, publicUrl, error: apiError } = await res.json().catch(() => ({ error: "Erro ao fazer upload." }));
-  if (!res.ok || apiError) throw new Error(apiError ?? "Erro ao fazer upload.");
+  const { signedUrl, publicUrl, error: apiError } = await res.json().catch(() => ({ error: t("uploadFailed") }));
+  if (!res.ok || apiError) throw new Error(apiError ?? t("uploadFailed"));
   const uploadRes = await fetch(signedUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
-  if (!uploadRes.ok) throw new Error("Erro ao fazer upload.");
+  if (!uploadRes.ok) throw new Error(t("uploadFailed"));
   return publicUrl as string;
 }
 
 export function ImageUpload({ value, onChange, orgSlug, label = "Imagem" }: ImageUploadProps) {
+  const t = useTranslations("imageUpload");
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +60,7 @@ export function ImageUpload({ value, onChange, orgSlug, label = "Imagem" }: Imag
     try {
       onChange(await uploadStoreImage(orgSlug, file));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Erro ao fazer upload.");
+      setError(e instanceof Error ? e.message : t("uploadFailed"));
     } finally {
       setUploading(false);
     }
@@ -87,9 +92,9 @@ export function ImageUpload({ value, onChange, orgSlug, label = "Imagem" }: Imag
           className="flex h-32 w-full max-w-xs cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-input text-sm text-muted-foreground transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
         >
           {uploading ? (
-            <><Loader2 className="size-5 animate-spin" /> Enviando...</>
+            <><Loader2 className="size-5 animate-spin" /> {t("uploading")}</>
           ) : (
-            <><Upload className="size-5" /> Clique para enviar</>
+            <><Upload className="size-5" /> {t("clickToUpload")}</>
           )}
         </button>
       )}

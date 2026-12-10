@@ -570,7 +570,14 @@
     "invalidCourse": "Invalid course.",
     "courseUnavailable": "Course not found or has no price.",
     "checkEmail": "Check the e-mail address.",
-    "subscribeFailed": "Couldn’t sign you up right now. Try again."
+    "subscribeFailed": "Couldn’t sign you up right now. Try again.",
+    "invalidData": "Invalid data.",
+    "notSignedIn": "Not signed in.",
+    "organizationNotFound": "Organization not found.",
+    "invalidDataCheckThe": "Invalid data. Check the fields.",
+    "unknownError": "Unknown error.",
+    "couldnTUpdate": "Couldn’t update.",
+    "couldnTSaveThe": "Couldn’t save the banner."
   },
   "checkout": {
     "successTitle": "Payment confirmed!",
@@ -1364,7 +1371,10 @@
     "theImageMustBe": "The image must be 5 MB at most.",
     "couldnTCreateThe": "Couldn’t create the module.",
     "couldnTCreateThe2": "Couldn’t create the lesson.",
-    "invalidScheduleDate": "Invalid schedule date."
+    "invalidScheduleDate": "Invalid schedule date.",
+    "thumbFailed": "Couldn’t upload the thumbnail: {message}",
+    "saveFailed": "Couldn’t save the course: {message}",
+    "imageFailed": "Couldn’t upload the image: {message}"
   },
   "paymentErrors": {
     "invalidData": "Invalid data.",
@@ -1471,7 +1481,12 @@
     "organizationNotFoundOr": "Organization not found or no permission.",
     "invalidDataCheckThe": "Invalid data. Check the fields.",
     "theThumbnailMustBe": "The thumbnail must be 5 MB at most.",
-    "moduleFailed": "Couldn’t create the module: {message}"
+    "moduleFailed": "Couldn’t create the module: {message}",
+    "unknownError": "Unknown error.",
+    "sessions": "Sessions",
+    "thumbFailed": "Couldn’t upload the thumbnail: {message}",
+    "createFailed": "Couldn’t create the mentoring: {message}",
+    "lessonFailed": "Couldn’t create the lesson: {message}"
   },
   "inviteErrors": {
     "enterYourName": "Enter your name.",
@@ -1735,7 +1750,15 @@
   "analytics": {
     "views": "{count, plural, one {# view} other {# views}}",
     "newInPeriod": "new in this period",
-    "vsPrevious": "{pct}% vs. previous period"
+    "vsPrevious": "{pct}% vs. previous period",
+    "invalidData": "Invalid data.",
+    "notSignedIn": "Not signed in.",
+    "organizationNotFound": "Organization not found.",
+    "invalidDataCheckThe": "Invalid data. Check the fields.",
+    "unknownError": "Unknown error.",
+    "noViewsInThis": "No views in this period yet",
+    "putTheStoreLink": "Put the store link in your Instagram and TikTok bio and share it in stories.",
+    "clicksPerPageItem": "Clicks per page item"
   },
   "suspended": {
     "body": "<strong>{org}</strong>’s access to Inboxy is suspended and automatic replies are paused. Contact Inboxy support to reactivate.",
@@ -1789,5 +1812,162 @@
   "productToggle": {
     "oneTime": "one-time",
     "monthly": "monthly"
+  },
+  "storeOverviewClient": {
+    "invalidData": "Invalid data.",
+    "notSignedIn": "Not signed in.",
+    "organizationNotFound": "Organization not found.",
+    "invalidDataCheckThe": "Invalid data. Check the fields.",
+    "unknownError": "Unknown error.",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "productClicks": "Product clicks",
+    "clickRate": "Click rate",
+    "last7Days": "Last 7 days",
+    "viewAnalytics": "View analytics",
+    "views": "Views",
+    "sales": "Sales"
+  },
+  "onboardingErrors": {
+    "invalidData": "Invalid data.",
+    "notSignedIn": "Not signed in.",
+    "organizationNotFound": "Organization not found.",
+    "invalidDataCheckThe": "Invalid data. Check the fields.",
+    "unknownError": "Unknown error.",
+    "companyNotFound": "Company not found.",
+    "couldnTSaveTry": "Couldn’t save. Try again."
+  },
+  "companyForm": {
+    "invalidData": "Invalid data.",
+    "notSignedIn": "Not signed in.",
+    "organizationNotFound": "Organization not found.",
+    "invalidDataCheckThe": "Invalid data. Check the fields.",
+    "unknownError": "Unknown error.",
+    "yourNameOrYour": "Your name or your brand name",
+    "companyName": "Company name",
+    "weUseItTo": "We use it to prepare an instructions template for the AI.",
+    "contactWhatsapp": "Contact WhatsApp",
+    "soOurTeamCan": "So our team can reach you if needed. It’s not the number the AI will use.",
+    "industry": "Industry",
+    "continue": "Continue",
+    "saving": "Saving..."
+  },
+  "liveBroadcaster": {
+    "invalidData": "Invalid data.",
+    "notSignedIn": "Not signed in.",
+    "organizationNotFound": "Organization not found.",
+    "invalidDataCheckThe": "Invalid data. Check the fields.",
+    "unknownError": "Unknown error.",
+    "couldnTGenerateThe": "Couldn’t generate the token.",
+    "couldnTStartThe": "Couldn’t start the stream.",
+    "cameraPreview": "Camera preview",
+    "startStream": "Start stream",
+    "live": "LIVE",
+    "endStream": "End stream",
+    "endingStream": "Ending stream…",
+    "recordingAvailable": "Recording available ·",
+    "streamEnded": "Stream ended",
+    "theRecordingWillBe": "The recording will be available soon",
+    "recordingAvailableToStudents": "Recording available to students.",
+    "newStream": "New stream",
+    "cameraOff": "Camera off",
+    "connectionFailed": "connection failed"
+  },
+  "videoUploader": {
+    "invalidData": "Invalid data.",
+    "notSignedIn": "Not signed in.",
+    "organizationNotFound": "Organization not found.",
+    "invalidDataCheckThe": "Invalid data. Check the fields.",
+    "unknownError": "Unknown error.",
+    "couldnTGetThe": "Couldn’t get the upload URL.",
+    "networkErrorDuringUpload": "Network error during upload.",
+    "uploadCompleteTheVideo": "Upload complete! The video is processing — reload in a few minutes.",
+    "dragAVideoFile": "Drag a video file or click to choose",
+    "mp4MovAviNo": "MP4, MOV, AVI · no size limit",
+    "chooseVideo": "Choose video",
+    "uploadFailed": "Upload failed: HTTP {status}",
+    "progress": "{progress}% uploaded to MUX…"
+  },
+  "imageUpload": {
+    "invalidData": "Invalid data.",
+    "notSignedIn": "Not signed in.",
+    "organizationNotFound": "Organization not found.",
+    "invalidDataCheckThe": "Invalid data. Check the fields.",
+    "unknownError": "Unknown error.",
+    "imageTooLargeUse": "Image too large. Use one up to 5 MB.",
+    "uploadFailed": "Upload failed.",
+    "clickToUpload": "Click to upload",
+    "remove": "Remove",
+    "uploading": "Uploading..."
+  },
+  "newMentoringPage": {
+    "invalidData": "Invalid data.",
+    "notSignedIn": "Not signed in.",
+    "organizationNotFound": "Organization not found.",
+    "invalidDataCheckThe": "Invalid data. Check the fields.",
+    "unknownError": "Unknown error.",
+    "newMentoring": "New Mentoring",
+    "fillInTheDetails": "Fill in the details. Booking uses the Google Calendar connected in Integrations."
+  },
+  "newCoursePage": {
+    "invalidData": "Invalid data.",
+    "notSignedIn": "Not signed in.",
+    "organizationNotFound": "Organization not found.",
+    "invalidDataCheckThe": "Invalid data. Check the fields.",
+    "unknownError": "Unknown error.",
+    "newCourse": "New Course",
+    "fillInTheBasics": "Fill in the basics. You’ll add modules and lessons in the next step."
+  },
+  "resetPassword": {
+    "invalidData": "Invalid data.",
+    "notSignedIn": "Not signed in.",
+    "organizationNotFound": "Organization not found.",
+    "invalidDataCheckThe": "Invalid data. Check the fields.",
+    "unknownError": "Unknown error.",
+    "theResetLinkExpired": "The reset link expired or was already used. Request a new one."
+  },
+  "creatorHome": {
+    "invalidData": "Invalid data.",
+    "notSignedIn": "Not signed in.",
+    "organizationNotFound": "Organization not found.",
+    "invalidDataCheckThe": "Invalid data. Check the fields.",
+    "unknownError": "Unknown error.",
+    "viewProducts": "View products"
+  },
+  "productForm": {
+    "invalidData": "Invalid data.",
+    "notSignedIn": "Not signed in.",
+    "organizationNotFound": "Organization not found.",
+    "invalidDataCheckThe": "Invalid data. Check the fields.",
+    "unknownError": "Unknown error.",
+    "chooseAFile": "Choose a file.",
+    "couldnTUploadThe": "Couldn’t upload the file.",
+    "couldnTUploadThe2": "Couldn’t upload the file. Try again.",
+    "digitalMarketingEBook": "Digital Marketing e-book",
+    "shortProductDescription": "Short product description..."
+  },
+  "broadcastErrors": {
+    "invalidData": "Invalid data.",
+    "notSignedIn": "Not signed in.",
+    "organizationNotFound": "Organization not found.",
+    "invalidDataCheckThe": "Invalid data. Check the fields.",
+    "unknownError": "Unknown error.",
+    "couldnTCreateThe": "Couldn’t create the broadcast.",
+    "couldnTSendThe": "Couldn’t send the e-mails."
+  },
+  "leadErrors": {
+    "invalidData": "Invalid data.",
+    "notSignedIn": "Not signed in.",
+    "organizationNotFound": "Organization not found.",
+    "invalidDataCheckThe": "Invalid data. Check the fields.",
+    "unknownError": "Unknown error.",
+    "invalidLead": "Invalid lead.",
+    "leadNotFound": "Lead not found.",
+    "everyStageNeedsA": "Every stage needs a name."
+  },
+  "liveEmail": {
+    "subject": "New live session scheduled: {lesson}",
+    "body": "<p>Hi{greeting}!</p><p>A new live lesson was scheduled in the course <strong>{course}</strong>.</p><p><strong>Lesson:</strong> {lesson}<br></br><strong>Date:</strong> {date}</p><p>Don’t miss it — the recording will be available later, but live you can ask your questions.</p>",
+    "cta": "Open course"
   }
 }

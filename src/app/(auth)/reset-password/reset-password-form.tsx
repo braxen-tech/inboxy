@@ -71,7 +71,7 @@ export function ResetPasswordForm({ supabaseUrl, supabaseAnonKey }: ResetPasswor
         </Typography>
       ) : !hasSession ? (
         <Stack spacing={2}>
-          <Alert severity="warning">O link de redefinição expirou ou já foi usado. Peça um novo.</Alert>
+          <Alert severity="warning">{t("theResetLinkExpired")}</Alert>
           <Button component={NextLink} href="/forgot-password" variant="outlined" fullWidth>
             {t("sendResetLink")}
           </Button>

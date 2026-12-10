@@ -570,7 +570,14 @@
     "invalidCourse": "Curso inválido.",
     "courseUnavailable": "Curso não encontrado ou sem preço definido.",
     "checkEmail": "Confira o e-mail.",
-    "subscribeFailed": "Não foi possível cadastrar agora. Tente de novo."
+    "subscribeFailed": "Não foi possível cadastrar agora. Tente de novo.",
+    "invalidData": "Dados inválidos.",
+    "notSignedIn": "Não autenticado.",
+    "organizationNotFound": "Organização não encontrada.",
+    "invalidDataCheckThe": "Dados inválidos. Verifique os campos.",
+    "unknownError": "Erro desconhecido.",
+    "couldnTUpdate": "Erro ao atualizar.",
+    "couldnTSaveThe": "Erro ao salvar banner."
   },
   "checkout": {
     "successTitle": "Pagamento confirmado!",
@@ -1364,7 +1371,10 @@
     "theImageMustBe": "Imagem deve ter no máximo 5 MB.",
     "couldnTCreateThe": "Erro ao criar módulo.",
     "couldnTCreateThe2": "Erro ao criar aula.",
-    "invalidScheduleDate": "Data de agendamento inválida."
+    "invalidScheduleDate": "Data de agendamento inválida.",
+    "thumbFailed": "Erro ao enviar thumbnail: {message}",
+    "saveFailed": "Erro ao salvar curso: {message}",
+    "imageFailed": "Erro ao enviar imagem: {message}"
   },
   "paymentErrors": {
     "invalidData": "Dados inválidos.",
@@ -1471,7 +1481,12 @@
     "organizationNotFoundOr": "Organização não encontrada ou sem permissão.",
     "invalidDataCheckThe": "Dados inválidos. Verifique os campos.",
     "theThumbnailMustBe": "Thumbnail deve ter no máximo 5 MB.",
-    "moduleFailed": "Erro ao criar módulo: {message}"
+    "moduleFailed": "Erro ao criar módulo: {message}",
+    "unknownError": "Erro desconhecido.",
+    "sessions": "Sessões",
+    "thumbFailed": "Erro ao enviar thumbnail: {message}",
+    "createFailed": "Erro ao criar mentoria: {message}",
+    "lessonFailed": "Erro ao criar aula: {message}"
   },
   "inviteErrors": {
     "enterYourName": "Informe seu nome.",
@@ -1735,7 +1750,15 @@
   "analytics": {
     "views": "{count, plural, one {# visita} other {# visitas}}",
     "newInPeriod": "novo neste período",
-    "vsPrevious": "{pct}% vs. período anterior"
+    "vsPrevious": "{pct}% vs. período anterior",
+    "invalidData": "Dados inválidos.",
+    "notSignedIn": "Não autenticado.",
+    "organizationNotFound": "Organização não encontrada.",
+    "invalidDataCheckThe": "Dados inválidos. Verifique os campos.",
+    "unknownError": "Erro desconhecido.",
+    "noViewsInThis": "Ainda sem visitas neste período",
+    "putTheStoreLink": "Coloque o link da loja na bio do Instagram e do TikTok e compartilhe nos stories.",
+    "clicksPerPageItem": "Cliques por item da página"
   },
   "suspended": {
     "body": "O acesso da empresa <strong>{org}</strong> ao Inboxy está suspenso e o atendimento automático está pausado. Fale com o suporte da Inboxy para reativar.",
@@ -1789,5 +1812,162 @@
   "productToggle": {
     "oneTime": "único",
     "monthly": "mensal"
+  },
+  "storeOverviewClient": {
+    "invalidData": "Dados inválidos.",
+    "notSignedIn": "Não autenticado.",
+    "organizationNotFound": "Organização não encontrada.",
+    "invalidDataCheckThe": "Dados inválidos. Verifique os campos.",
+    "unknownError": "Erro desconhecido.",
+    "copyLink": "Copiar link",
+    "linkCopied": "Link copiado",
+    "productClicks": "Cliques em produtos",
+    "clickRate": "Taxa de clique",
+    "last7Days": "Últimos 7 dias",
+    "viewAnalytics": "Ver analytics",
+    "views": "Visitas",
+    "sales": "Vendas"
+  },
+  "onboardingErrors": {
+    "invalidData": "Dados inválidos.",
+    "notSignedIn": "Não autenticado.",
+    "organizationNotFound": "Organização não encontrada.",
+    "invalidDataCheckThe": "Dados inválidos. Verifique os campos.",
+    "unknownError": "Erro desconhecido.",
+    "companyNotFound": "Empresa não encontrada.",
+    "couldnTSaveTry": "Não foi possível salvar. Tente de novo."
+  },
+  "companyForm": {
+    "invalidData": "Dados inválidos.",
+    "notSignedIn": "Não autenticado.",
+    "organizationNotFound": "Organização não encontrada.",
+    "invalidDataCheckThe": "Dados inválidos. Verifique os campos.",
+    "unknownError": "Erro desconhecido.",
+    "yourNameOrYour": "Seu nome ou o nome da sua marca",
+    "companyName": "Nome da empresa",
+    "weUseItTo": "Usamos para preparar um modelo de instruções para a IA.",
+    "contactWhatsapp": "WhatsApp para contato",
+    "soOurTeamCan": "Para a nossa equipe falar com você, se precisar. Não é o número que a IA vai usar.",
+    "industry": "Segmento",
+    "continue": "Continuar",
+    "saving": "Salvando..."
+  },
+  "liveBroadcaster": {
+    "invalidData": "Dados inválidos.",
+    "notSignedIn": "Não autenticado.",
+    "organizationNotFound": "Organização não encontrada.",
+    "invalidDataCheckThe": "Dados inválidos. Verifique os campos.",
+    "unknownError": "Erro desconhecido.",
+    "couldnTGenerateThe": "Erro ao gerar token.",
+    "couldnTStartThe": "Erro ao iniciar transmissão.",
+    "cameraPreview": "Preview da câmera",
+    "startStream": "Iniciar transmissão",
+    "live": "AO VIVO",
+    "endStream": "Encerrar transmissão",
+    "endingStream": "Encerrando transmissão…",
+    "recordingAvailable": "Gravação disponível ·",
+    "streamEnded": "Transmissão encerrada",
+    "theRecordingWillBe": "A gravação estará disponível em breve",
+    "recordingAvailableToStudents": "Gravação disponível para os alunos.",
+    "newStream": "Nova transmissão",
+    "cameraOff": "Câmera desligada",
+    "connectionFailed": "falha ao conectar"
+  },
+  "videoUploader": {
+    "invalidData": "Dados inválidos.",
+    "notSignedIn": "Não autenticado.",
+    "organizationNotFound": "Organização não encontrada.",
+    "invalidDataCheckThe": "Dados inválidos. Verifique os campos.",
+    "unknownError": "Erro desconhecido.",
+    "couldnTGetThe": "Erro ao obter URL de upload.",
+    "networkErrorDuringUpload": "Erro de rede no upload.",
+    "uploadCompleteTheVideo": "Upload concluído! O vídeo está sendo processado — recarregue em alguns minutos.",
+    "dragAVideoFile": "Arraste um arquivo de vídeo ou clique para selecionar",
+    "mp4MovAviNo": "MP4, MOV, AVI · sem limite de tamanho",
+    "chooseVideo": "Selecionar vídeo",
+    "uploadFailed": "Upload falhou: HTTP {status}",
+    "progress": "{progress}% enviado para o MUX…"
+  },
+  "imageUpload": {
+    "invalidData": "Dados inválidos.",
+    "notSignedIn": "Não autenticado.",
+    "organizationNotFound": "Organização não encontrada.",
+    "invalidDataCheckThe": "Dados inválidos. Verifique os campos.",
+    "unknownError": "Erro desconhecido.",
+    "imageTooLargeUse": "Imagem muito grande. Use uma de até 5 MB.",
+    "uploadFailed": "Erro ao fazer upload.",
+    "clickToUpload": "Clique para enviar",
+    "remove": "Remover",
+    "uploading": "Enviando..."
+  },
+  "newMentoringPage": {
+    "invalidData": "Dados inválidos.",
+    "notSignedIn": "Não autenticado.",
+    "organizationNotFound": "Organização não encontrada.",
+    "invalidDataCheckThe": "Dados inválidos. Verifique os campos.",
+    "unknownError": "Erro desconhecido.",
+    "newMentoring": "Nova Mentoria",
+    "fillInTheDetails": "Preencha as informações. O agendamento usa o Google Agenda conectado nas integrações."
+  },
+  "newCoursePage": {
+    "invalidData": "Dados inválidos.",
+    "notSignedIn": "Não autenticado.",
+    "organizationNotFound": "Organização não encontrada.",
+    "invalidDataCheckThe": "Dados inválidos. Verifique os campos.",
+    "unknownError": "Erro desconhecido.",
+    "newCourse": "Novo Curso",
+    "fillInTheBasics": "Preencha as informações básicas. Você adicionará módulos e aulas na próxima etapa."
+  },
+  "resetPassword": {
+    "invalidData": "Dados inválidos.",
+    "notSignedIn": "Não autenticado.",
+    "organizationNotFound": "Organização não encontrada.",
+    "invalidDataCheckThe": "Dados inválidos. Verifique os campos.",
+    "unknownError": "Erro desconhecido.",
+    "theResetLinkExpired": "O link de redefinição expirou ou já foi usado. Peça um novo."
+  },
+  "creatorHome": {
+    "invalidData": "Dados inválidos.",
+    "notSignedIn": "Não autenticado.",
+    "organizationNotFound": "Organização não encontrada.",
+    "invalidDataCheckThe": "Dados inválidos. Verifique os campos.",
+    "unknownError": "Erro desconhecido.",
+    "viewProducts": "Ver produtos"
+  },
+  "productForm": {
+    "invalidData": "Dados inválidos.",
+    "notSignedIn": "Não autenticado.",
+    "organizationNotFound": "Organização não encontrada.",
+    "invalidDataCheckThe": "Dados inválidos. Verifique os campos.",
+    "unknownError": "Erro desconhecido.",
+    "chooseAFile": "Selecione um arquivo.",
+    "couldnTUploadThe": "Erro ao enviar arquivo.",
+    "couldnTUploadThe2": "Não foi possível enviar o arquivo. Tente de novo.",
+    "digitalMarketingEBook": "E-book de Marketing Digital",
+    "shortProductDescription": "Breve descrição do produto..."
+  },
+  "broadcastErrors": {
+    "invalidData": "Dados inválidos.",
+    "notSignedIn": "Não autenticado.",
+    "organizationNotFound": "Organização não encontrada.",
+    "invalidDataCheckThe": "Dados inválidos. Verifique os campos.",
+    "unknownError": "Erro desconhecido.",
+    "couldnTCreateThe": "Erro ao criar broadcast.",
+    "couldnTSendThe": "Erro ao enviar emails."
+  },
+  "leadErrors": {
+    "invalidData": "Dados inválidos.",
+    "notSignedIn": "Não autenticado.",
+    "organizationNotFound": "Organização não encontrada.",
+    "invalidDataCheckThe": "Dados inválidos. Verifique os campos.",
+    "unknownError": "Erro desconhecido.",
+    "invalidLead": "Lead inválido.",
+    "leadNotFound": "Lead não encontrado.",
+    "everyStageNeedsA": "Toda etapa precisa de um nome."
+  },
+  "liveEmail": {
+    "subject": "Nova live agendada: {lesson}",
+    "body": "<p>Olá{greeting}!</p><p>Uma nova aula ao vivo foi agendada no curso <strong>{course}</strong>.</p><p><strong>Aula:</strong> {lesson}<br></br><strong>Data:</strong> {date}</p><p>Não perca — a gravação ficará disponível depois, mas ao vivo você pode tirar suas dúvidas.</p>",
+    "cta": "Acessar curso"
   }
 }

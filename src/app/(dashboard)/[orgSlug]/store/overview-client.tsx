@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 export function CopyStoreLink({ url }: { url: string }) {
+  const t = useTranslations("storeOverviewClient");
   const [copied, setCopied] = useState(false);
   return (
     <Button
@@ -18,7 +20,7 @@ export function CopyStoreLink({ url }: { url: string }) {
         setTimeout(() => setCopied(false), 2000);
       }}
     >
-      {copied ? <Check /> : <Copy />} {copied ? "Copiado" : "Copiar link"}
+      {copied ? <Check /> : <Copy />} {copied ? "Copiado" : t("copyLink")}
     </Button>
   );
 }
@@ -31,6 +33,7 @@ interface Stats {
 
 /** Last 7 days from the store analytics (PostHog). Hidden when analytics is not configured. */
 export function StoreStats({ orgSlug }: { orgSlug: string }) {
+  const t = useTranslations("storeOverviewClient");
   const [stats, setStats] = useState<Stats | null | "off">(null);
   useEffect(() => {
     fetch(`/api/store/analytics?orgSlug=${encodeURIComponent(orgSlug)}&days=7`)
@@ -40,16 +43,16 @@ export function StoreStats({ orgSlug }: { orgSlug: string }) {
   }, [orgSlug]);
   if (stats === "off") return null;
   const items = [
-    { label: "Visitas", value: stats?.totalViews },
-    { label: "Cliques em produtos", value: stats?.totalClicks },
-    { label: "Taxa de clique", value: stats ? `${stats.ctr}%` : undefined },
+    { label: t("views"), value: stats?.totalViews },
+    { label: t("productClicks"), value: stats?.totalClicks },
+    { label: t("clickRate"), value: stats ? `${stats.ctr}%` : undefined },
   ];
   return (
     <Card className="p-5">
       <div className="flex items-center justify-between">
-        <p className="font-semibold">Últimos 7 dias</p>
+        <p className="font-semibold">{t("last7Days")}</p>
         <Link href={`/${orgSlug}/store/analytics`} className="text-sm font-medium text-primary hover:underline">
-          Ver analytics
+          {t("viewAnalytics")}
         </Link>
       </div>
       <dl className="mt-3 grid grid-cols-3 gap-3">

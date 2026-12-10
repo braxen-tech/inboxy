@@ -92,9 +92,9 @@ export function StoreAnalyticsPanel({ orgSlug }: { orgSlug: string }) {
 
           {data.totalViews === 0 && (
             <Card className="p-5 text-center">
-              <p className="font-medium">Ainda sem visitas neste período</p>
+              <p className="font-medium">{t("noViewsInThis")}</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Coloque o link da loja na bio do Instagram e do TikTok e compartilhe nos stories.
+                {t("putTheStoreLink")}
               </p>
               <p className="mt-3 text-sm">
                 <code className="rounded bg-muted px-2 py-1">{typeof window !== "undefined" ? window.location.origin : ""}/s/{orgSlug}</code>
@@ -129,7 +129,7 @@ export function StoreAnalyticsPanel({ orgSlug }: { orgSlug: string }) {
 
           {data.blockClicks.length > 0 && (
             <Card className="p-4">
-              <p className="mb-3 text-sm font-medium">Cliques por item da página</p>
+              <p className="mb-3 text-sm font-medium">{t("clicksPerPageItem")}</p>
               <div className="space-y-2">
                 {data.blockClicks.map((b) => (
                   <div key={b.blockId} className="flex items-center justify-between text-sm">

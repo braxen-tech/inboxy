@@ -1,9 +1,17 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requireOrgAdminWithModule } from "@/lib/authz-server";
+
+/** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
+async function e(key: string, values?: Record<string, string | number>): Promise<string> {
+  const t = await getTranslations("storeErrors");
+  return t.has(key) ? t(key, values) : key;
+}
 
 /** Admin of the company with the creator module; then the admin client, always filtered by organization_id. */
 async function getOrgForOwner(orgSlug: string) {
@@ -23,7 +31,7 @@ export async function toggleStoreEnabled(orgSlug: string, enabled: boolean) {
     .update({ store_enabled: enabled })
     .eq("id", org.id);
 
-  if (error) return { error: "Erro ao atualizar." };
+  if (error) return { error: await e("couldnTUpdate") };
 
   revalidatePath(`/s/${orgSlug}`);
   return { success: true };
@@ -46,7 +54,7 @@ const bannerSchema = z.object({
 
 export async function upsertStoreBanner(raw: z.infer<typeof bannerSchema>) {
   const parsed = bannerSchema.safeParse(raw);
-  if (!parsed.success) return { error: "Dados inválidos." };
+  if (!parsed.success) return { error: await e("invalidData") };
 
   const { orgSlug, text, linkUrl, linkProductId, linkCourseId, linkLabel, visibleFrom, visibleUntil, active, discountId } = parsed.data;
   const result = await getOrgForOwner(orgSlug);
@@ -69,7 +77,7 @@ export async function upsertStoreBanner(raw: z.infer<typeof bannerSchema>) {
     { onConflict: "organization_id" },
   );
 
-  if (error) return { error: "Erro ao salvar banner." };
+  if (error) return { error: await e("couldnTSaveThe") };
 
   revalidatePath(`/s/${orgSlug}`);
   return { success: true };

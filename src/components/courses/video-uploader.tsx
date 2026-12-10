@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ interface Props {
 type UploadState = "idle" | "uploading" | "done" | "error";
 
 export function VideoUploader({ lessonId, onUploaded }: Props) {
+  const t = useTranslations("videoUploader");
   const inputRef = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<UploadState>("idle");
   const [progress, setProgress] = useState(0);
@@ -31,7 +33,7 @@ export function VideoUploader({ lessonId, onUploaded }: Props) {
 
       if (!res.ok) {
         const err = (await res.json()) as { error?: string };
-        throw new Error(err.error ?? "Erro ao obter URL de upload.");
+        throw new Error(err.error ?? t("couldnTGetThe"));
       }
 
       const { uploadUrl } = (await res.json()) as { uploadUrl: string };
@@ -50,10 +52,10 @@ export function VideoUploader({ lessonId, onUploaded }: Props) {
 
         xhr.onload = () => {
           if (xhr.status >= 200 && xhr.status < 300) resolve();
-          else reject(new Error(`Upload falhou: HTTP ${xhr.status}`));
+          else reject(new Error(t("uploadFailed", { status: xhr.status })));
         };
 
-        xhr.onerror = () => reject(new Error("Erro de rede no upload."));
+        xhr.onerror = () => reject(new Error(t("networkErrorDuringUpload")));
         xhr.send(file);
       });
 
@@ -61,7 +63,7 @@ export function VideoUploader({ lessonId, onUploaded }: Props) {
       onUploaded?.();
     } catch (err) {
       setState("error");
-      setErrorMsg(err instanceof Error ? err.message : "Erro desconhecido.");
+      setErrorMsg(err instanceof Error ? err.message : t("unknownError"));
     }
   }
 
@@ -76,7 +78,7 @@ export function VideoUploader({ lessonId, onUploaded }: Props) {
         <div className="h-2 rounded-full bg-muted overflow-hidden">
           <div className="h-full bg-primary transition-all" style={{ width: `${progress}%` }} />
         </div>
-        <p className="text-sm text-muted-foreground">{progress}% enviado para o MUX…</p>
+        <p className="text-sm text-muted-foreground">{t("progress", { progress })}</p>
       </div>
     );
   }
@@ -84,7 +86,7 @@ export function VideoUploader({ lessonId, onUploaded }: Props) {
   if (state === "done") {
     return (
       <div className="rounded-md bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 p-3 text-sm text-green-700 dark:text-green-400">
-        Upload concluído! O vídeo está sendo processado — recarregue em alguns minutos.
+        {t("uploadCompleteTheVideo")}
       </div>
     );
   }
@@ -104,10 +106,10 @@ export function VideoUploader({ lessonId, onUploaded }: Props) {
           if (file) handleFile(file);
         }}
       >
-        <p className="text-sm text-muted-foreground">Arraste um arquivo de vídeo ou clique para selecionar</p>
-        <p className="text-xs text-muted-foreground mt-1">MP4, MOV, AVI · sem limite de tamanho</p>
+        <p className="text-sm text-muted-foreground">{t("dragAVideoFile")}</p>
+        <p className="text-xs text-muted-foreground mt-1">{t("mp4MovAviNo")}</p>
         <Button variant="outline" size="sm" className="mt-3" onClick={(e) => { e.stopPropagation(); inputRef.current?.click(); }}>
-          Selecionar vídeo
+          {t("chooseVideo")}
         </Button>
       </div>
       <input

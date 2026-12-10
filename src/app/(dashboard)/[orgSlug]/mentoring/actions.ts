@@ -54,7 +54,7 @@ export async function createMentoring(formData: FormData) {
     const { error: uploadErr } = await db.storage
       .from(BUCKET)
       .upload(storagePath, buffer, { contentType: thumbnailFile.type, upsert: false });
-    if (uploadErr) return { error: `Erro ao enviar thumbnail: ${uploadErr.message}` };
+    if (uploadErr) return { error: await e("thumbFailed", { message: uploadErr.message ?? "" }) };
     const { data: pub } = db.storage.from(BUCKET).getPublicUrl(storagePath);
     thumbnailUrl = pub.publicUrl;
   }
@@ -74,14 +74,14 @@ export async function createMentoring(formData: FormData) {
     .select("id")
     .single();
 
-  if (courseErr || !course) return { error: `Erro ao criar mentoria: ${courseErr?.message}` };
+  if (courseErr || !course) return { error: await e("createFailed", { message: courseErr?.message ?? "" }) };
 
   // Create default module
   const { data: mod, error: modErr } = await db
     .from("course_modules")
     .insert({
       course_id: course.id,
-      title: "Sessões",
+      title: await e("sessions"),
       position: 0,
       published: true,
     })
@@ -102,7 +102,7 @@ export async function createMentoring(formData: FormData) {
       published: true,
     });
 
-  if (lessonErr) return { error: `Erro ao criar aula: ${lessonErr.message}` };
+  if (lessonErr) return { error: await e("lessonFailed", { message: lessonErr.message ?? "" }) };
 
   redirect(`/${orgSlug}/courses/${course.id}`);
 }

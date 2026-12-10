@@ -34,13 +34,13 @@ export function ProductForm({ orgSlug, onSuccess }: Props) {
 
     startTransition(async () => {
       if (!file || file.size === 0) {
-        setMessage({ type: "err", text: "Selecione um arquivo." });
+        setMessage({ type: "err", text: t("chooseAFile") });
         return;
       }
       // The file goes straight to Storage (server actions only take a few MB).
       const prep = await prepareDigitalProductUpload(orgSlug, file.name, file.size);
       if ("error" in prep) {
-        setMessage({ type: "err", text: prep.error ?? "Erro ao enviar arquivo." });
+        setMessage({ type: "err", text: prep.error ?? t("couldnTUploadThe") });
         return;
       }
       const supabase = createSupabaseBrowserClient(
@@ -51,7 +51,7 @@ export function ProductForm({ orgSlug, onSuccess }: Props) {
         .from("digital-products")
         .uploadToSignedUrl(prep.path, prep.token, file, { contentType: file.type || "application/octet-stream" });
       if (up.error) {
-        setMessage({ type: "err", text: "Não foi possível enviar o arquivo. Tente de novo." });
+        setMessage({ type: "err", text: t("couldnTUploadThe2") });
         return;
       }
       formData.set("filePath", prep.path);
@@ -72,12 +72,12 @@ export function ProductForm({ orgSlug, onSuccess }: Props) {
     <form ref={formRef} onSubmit={submit} className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="title">{tc("title")}</Label>
-        <Input id="title" name="title" required placeholder="E-book de Marketing Digital" maxLength={200} />
+        <Input id="title" name="title" required placeholder={t("digitalMarketingEBook")} maxLength={200} />
       </div>
 
       <div className="space-y-2">
         <Label htmlFor="description">{t("description")}</Label>
-        <Textarea id="description" name="description" placeholder="Breve descrição do produto..." rows={3} maxLength={2000} />
+        <Textarea id="description" name="description" placeholder={t("shortProductDescription")} rows={3} maxLength={2000} />
       </div>
 
       <div className="space-y-2">

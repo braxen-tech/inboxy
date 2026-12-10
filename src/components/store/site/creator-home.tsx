@@ -163,6 +163,7 @@ const OBJECT_POSITION = { top: "50% 18%", center: "50% 50%", bottom: "50% 82%" }
  * split = text beside the cover (or the photo); centered = avatar under a cover banner; cover = image fills the hero.
  */
 function HeroSection({ s, ctx }: { s: SectionOf<"hero">; ctx: Ctx }) {
+  const t = useTranslations("creatorHome");
   const { store } = ctx;
   const about = store.page.sections.find((x) => x.type === "about" && !x.hidden) as SectionOf<"about"> | undefined;
   const headline = s.props.headline || store.displayName;
@@ -194,7 +195,7 @@ function HeroSection({ s, ctx }: { s: SectionOf<"hero">; ctx: Ctx }) {
       <div className="cs-hero__actions" data-rise>
         {store.offers.length > 0 && ctx.offersAnchor && (
           <a href={ctx.offersAnchor} className="cs-btn cs-btn--primary cs-btn--lg">
-            Ver produtos <span className="cs-btn__arrow" aria-hidden>↓</span>
+            {t("viewProducts")} <span className="cs-btn__arrow" aria-hidden>↓</span>
           </a>
         )}
         {about?.props.text && (

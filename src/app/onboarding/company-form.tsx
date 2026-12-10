@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -23,6 +24,7 @@ export function CompanyForm({
   defaultName: string;
   audience?: "business" | "creator";
 }) {
+  const t = useTranslations("companyForm");
   const router = useRouter();
   const [name, setName] = useState(defaultName);
   const creator = audience === "creator";
@@ -53,7 +55,7 @@ export function CompanyForm({
   return (
     <Stack component="form" spacing={2.5} onSubmit={submit}>
       <TextField
-        label={creator ? "Seu nome ou o nome da sua marca" : "Nome da empresa"}
+        label={creator ? t("yourNameOrYour") : t("companyName")}
         value={name}
         onChange={(e) => setName(e.target.value)}
         required
@@ -64,14 +66,14 @@ export function CompanyForm({
       {!creator && (
         <TextField
           select
-          label="Segmento"
+          label={t("industry")}
           value={segment}
           onChange={(e) => setSegment(e.target.value)}
           required
           error={!!errors.segment}
           helperText={
             errors.segment ??
-            "Usamos para preparar um modelo de instruções para a IA."
+            t("weUseItTo")
           }
         >
           {BUSINESS_SEGMENTS.map((s) => (
@@ -83,19 +85,19 @@ export function CompanyForm({
       )}
       <MaskedTextField
         mask="phone"
-        label="WhatsApp para contato"
+        label={t("contactWhatsapp")}
         value={whatsapp}
         onValueChange={setWhatsapp}
         required
         error={!!errors.whatsapp}
         helperText={
           errors.whatsapp ??
-          "Para a nossa equipe falar com você, se precisar. Não é o número que a IA vai usar."
+          t("soOurTeamCan")
         }
       />
       {error && <Alert severity="error">{error}</Alert>}
       <Button type="submit" variant="contained" size="large" disabled={pending}>
-        {pending ? "Salvando…" : "Continuar"}
+        {pending ? "Salvando…" : t("continue")}
       </Button>
     </Stack>
   );

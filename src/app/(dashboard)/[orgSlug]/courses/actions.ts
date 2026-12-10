@@ -1,6 +1,6 @@
 "use server";
 
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -64,7 +64,7 @@ export async function createCourse(formData: FormData) {
     const { error: uploadErr } = await db.storage
       .from(BUCKET)
       .upload(storagePath, buffer, { contentType: thumbnailFile.type, upsert: false });
-    if (uploadErr) return { error: `Erro ao enviar thumbnail: ${uploadErr.message}` };
+    if (uploadErr) return { error: await e("thumbFailed", { message: uploadErr.message ?? "" }) };
     const { data: pub } = db.storage.from(BUCKET).getPublicUrl(storagePath);
     thumbnailUrl = pub.publicUrl;
   }
@@ -83,7 +83,7 @@ export async function createCourse(formData: FormData) {
     .select("id")
     .single();
 
-  if (insertErr || !course) return { error: `Erro ao salvar curso: ${insertErr?.message}` };
+  if (insertErr || !course) return { error: await e("saveFailed", { message: insertErr?.message ?? "" }) };
 
   redirect(`/${orgSlug}/courses/${course.id}`);
 }
@@ -122,7 +122,7 @@ export async function updateCourseThumbnail(orgSlug: string, courseId: string, f
   const { error: uploadErr } = await db.storage
     .from(BUCKET)
     .upload(storagePath, buffer, { contentType: thumbnailFile.type, upsert: false });
-  if (uploadErr) return { error: `Erro ao enviar imagem: ${uploadErr.message}` };
+  if (uploadErr) return { error: await e("imageFailed", { message: uploadErr.message ?? "" }) };
   const { data: pub } = db.storage.from(BUCKET).getPublicUrl(storagePath);
 
   await db.from("courses").update({ thumbnail_url: pub.publicUrl, updated_at: new Date().toISOString() }).eq("id", courseId).eq("organization_id", org.id);
@@ -345,7 +345,9 @@ export async function scheduleLiveLesson(orgSlug: string, _courseId: string, les
       const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
       const courseUrl = `${appUrl}/portal/${orgSlugValue}/courses/${courseId}`;
 
-      const dateFormatted = date.toLocaleDateString("pt-BR", {
+      const locale = await getLocale();
+      const tm = await getTranslations("liveEmail");
+      const dateFormatted = date.toLocaleDateString(locale, {
         day: "numeric",
         month: "long",
         year: "numeric",
@@ -358,15 +360,16 @@ export async function scheduleLiveLesson(orgSlug: string, _courseId: string, les
           resend.emails.send({
             from: `${orgName} <noreply@${process.env.RESEND_DOMAIN ?? "inboxy.com.br"}>`,
             to: enrollment.buyer_email,
-            subject: `Nova live agendada: ${lesson.title}`,
-            html: `
-              <p>Olá${enrollment.buyer_name ? `, ${escapeHtml(enrollment.buyer_name)}` : ""}!</p>
-              <p>Uma nova aula ao vivo foi agendada no curso <strong>${escapeHtml(course.title)}</strong>.</p>
-              <p><strong>Aula:</strong> ${escapeHtml(lesson.title)}<br>
-              <strong>Data:</strong> ${dateFormatted}</p>
-              <p>Não perca — a gravação ficará disponível depois, mas ao vivo você pode tirar suas dúvidas.</p>
-              <p><a href="${courseUrl}">Acessar curso</a></p>
-            `,
+            subject: tm("subject", { lesson: lesson.title }),
+            html: tm.markup("body", {
+              greeting: enrollment.buyer_name ? `, ${escapeHtml(enrollment.buyer_name)}` : "",
+              course: escapeHtml(course.title),
+              lesson: escapeHtml(lesson.title),
+              date: dateFormatted,
+              p: (c) => `<p>${c}</p>`,
+              strong: (c) => `<strong>${c}</strong>`,
+              br: () => "<br>",
+            }) + `<p><a href="${courseUrl}">${tm("cta")}</a></p>`,
           }),
         ),
       );

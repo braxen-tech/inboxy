@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -23,6 +24,7 @@ interface Props {
 type BroadcastState = "pre" | "connecting" | "live" | "stopping" | "post";
 
 export function LiveBroadcaster({ lessonId, liveStreamStatus, muxUploadStatus, durationSeconds, onStatusChange }: Props) {
+  const t = useTranslations("liveBroadcaster");
   const [state, setState] = useState<BroadcastState>("pre");
   const [token, setToken] = useState<string | null>(null);
   const [wsUrl, setWsUrl] = useState<string | null>(null);
@@ -79,7 +81,7 @@ export function LiveBroadcaster({ lessonId, liveStreamStatus, muxUploadStatus, d
 
       if (!tokenRes.ok) {
         const err = (await tokenRes.json()) as { error?: string };
-        throw new Error(err.error ?? "Erro ao gerar token.");
+        throw new Error(err.error ?? t("couldnTGenerateThe"));
       }
 
       const { token: tk, wsUrl: ws } = (await tokenRes.json()) as { token: string; wsUrl: string };
@@ -87,7 +89,7 @@ export function LiveBroadcaster({ lessonId, liveStreamStatus, muxUploadStatus, d
       setWsUrl(ws);
     } catch (err) {
       setState("pre");
-      setError(err instanceof Error ? err.message : "Erro ao iniciar transmissão.");
+      setError(err instanceof Error ? err.message : t("couldnTStartThe"));
     }
   }
 
@@ -130,11 +132,11 @@ export function LiveBroadcaster({ lessonId, liveStreamStatus, muxUploadStatus, d
             <svg className="w-12 h-12 mx-auto mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="m15.75 10.5 4.72-4.72a.75.75 0 0 1 1.28.53v11.38a.75.75 0 0 1-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25h-9A2.25 2.25 0 0 0 2.25 7.5v9a2.25 2.25 0 0 0 2.25 2.25Z" />
             </svg>
-            <p className="text-sm">Preview da câmera</p>
+            <p className="text-sm">{t("cameraPreview")}</p>
           </div>
         </div>
         <Button onClick={handleStartBroadcast} className="w-full bg-red-600 hover:bg-red-700 text-white">
-          Iniciar transmissão
+          {t("startStream")}
         </Button>
       </div>
     );
@@ -175,7 +177,7 @@ export function LiveBroadcaster({ lessonId, liveStreamStatus, muxUploadStatus, d
               setError(`Egress: ${err.error ?? res.statusText}`);
             }
           } catch (err) {
-            setError(`Egress: ${err instanceof Error ? err.message : "falha ao conectar"}`);
+            setError(`Egress: ${err instanceof Error ? err.message : t("connectionFailed")}`);
           }
         }}
         onDisconnected={() => {
@@ -191,7 +193,7 @@ export function LiveBroadcaster({ lessonId, liveStreamStatus, muxUploadStatus, d
             <LocalVideoPreview />
             <div className="absolute top-3 left-3 flex items-center gap-2 bg-red-600 text-white text-xs font-medium px-3 py-1 rounded">
               <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-              AO VIVO
+              {t("live")}
             </div>
             <div className="absolute top-3 right-3 bg-black/60 text-white text-xs font-mono px-2 py-1 rounded">
               {formatTime(elapsed)}
@@ -207,7 +209,7 @@ export function LiveBroadcaster({ lessonId, liveStreamStatus, muxUploadStatus, d
               onClick={handleStopBroadcast}
               disabled={(state as BroadcastState) === "stopping"}
             >
-              {(state as BroadcastState) === "stopping" ? "Encerrando…" : "Encerrar transmissão"}
+              {(state as BroadcastState) === "stopping" ? "Encerrando…" : t("endStream")}
             </Button>
           </div>
         </div>
@@ -219,7 +221,7 @@ export function LiveBroadcaster({ lessonId, liveStreamStatus, muxUploadStatus, d
   if (state === "stopping") {
     return (
       <div className="rounded-lg bg-black aspect-video flex items-center justify-center">
-        <p className="text-sm text-zinc-400 animate-pulse">Encerrando transmissão…</p>
+        <p className="text-sm text-zinc-400 animate-pulse">{t("endingStream")}</p>
       </div>
     );
   }
@@ -234,39 +236,40 @@ export function LiveBroadcaster({ lessonId, liveStreamStatus, muxUploadStatus, d
               <svg className="w-10 h-10 mx-auto mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" />
               </svg>
-              <p className="text-sm">Gravação disponível · {durationSeconds ? formatTime(durationSeconds) : ""}</p>
+              <p className="text-sm">{t("recordingAvailable")} {durationSeconds ? formatTime(durationSeconds) : ""}</p>
             </>
           ) : (
             <>
               <svg className="w-10 h-10 mx-auto mb-2 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182" />
               </svg>
-              <p className="text-sm">Transmissão encerrada</p>
-              <p className="text-xs text-zinc-600 mt-1">A gravação estará disponível em breve</p>
+              <p className="text-sm">{t("streamEnded")}</p>
+              <p className="text-xs text-zinc-600 mt-1">{t("theRecordingWillBe")}</p>
             </>
           )}
         </div>
       </div>
       {hasRecording && (
         <div className="rounded-md bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 p-3 text-sm text-green-700 dark:text-green-400">
-          Gravação disponível para os alunos.
+          {t("recordingAvailableToStudents")}
         </div>
       )}
       <Button variant="outline" onClick={handleNewBroadcast}>
-        Nova transmissão
+        {t("newStream")}
       </Button>
     </div>
   );
 }
 
 function LocalVideoPreview() {
+  const t = useTranslations("liveBroadcaster");
   const { localParticipant } = useLocalParticipant();
   const cameraTrack = localParticipant.getTrackPublication(Track.Source.Camera);
 
   if (!cameraTrack?.track) {
     return (
       <div className="w-full h-full flex items-center justify-center text-zinc-500 text-sm">
-        Câmera desligada
+        {t("cameraOff")}
       </div>
     );
   }
