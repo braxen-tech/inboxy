@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import { dataText } from "@/i18n/data-text";
 import { getOrgBySlug } from "@/lib/get-org";
 import { planAudienceFor } from "@/lib/authz";
 import { needsBillingSetup } from "@/lib/billing-setup";
@@ -14,7 +15,6 @@ import {
   isPlanId,
   planCyclePrice,
 } from "@/lib/plans";
-import { formatDatePtBr } from "@/lib/trial-email-content";
 import { getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
 import { getMonthlyUsage } from "@/application/services/monthly-usage";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -29,7 +29,10 @@ import { PlanCards } from "@/components/billing/plan-cards";
 import { SubscriptionActions } from "./subscription-actions";
 import { BillingAutoSync } from "./billing-auto-sync";
 
-export const metadata: Metadata = { title: "Assinatura · Inboxy" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("billing");
+  return { title: `${t("pageTitle")} · Inboxy` };
+}
 
 interface Props {
   params: Promise<{ orgSlug: string }>;
@@ -48,6 +51,7 @@ export default async function BillingPage({ params, searchParams }: Props) {
     getOrgBySlug(orgSlug),
     getTranslations("billing"),
   ]);
+  const locale = await getLocale();
   if (!org) notFound();
 
   const billingSetupRequired = needsBillingSetup(org);
@@ -71,7 +75,7 @@ export default async function BillingPage({ params, searchParams }: Props) {
     past_due: t("pastDue"),
     canceled: t("canceledStatus"),
     unpaid: t("unpaid"),
-    incomplete: "Sem plano",
+    incomplete: t("noPlan"),
   };
 
   const db = getAdminClient();
@@ -96,24 +100,24 @@ export default async function BillingPage({ params, searchParams }: Props) {
   const trialCapped = trialing && quota < getPlan(planId).messageQuota;
   const annual = org.billing_interval === "annual";
   const priceLine = annual
-    ? `${formatBrl(planCyclePrice(planId, "annual"))} por ano`
-    : `${formatBrl(getPlan(planId).price)} por mês`;
+    ? t("perYear", { amount: formatBrl(planCyclePrice(planId, "annual")) })
+    : t("perMonth", { amount: formatBrl(getPlan(planId).price) });
   const summary: { label: string; value: string }[] = [
-    { label: "Cobrança", value: priceLine },
+    { label: t("billingLabel"), value: priceLine },
     ...(trialing && org.trial_ends_at
-      ? [{ label: "Teste grátis até", value: formatDatePtBr(new Date(org.trial_ends_at)) }]
+      ? [{ label: t("trialUntil"), value: new Date(org.trial_ends_at).toLocaleDateString(locale) }]
       : []),
     {
       // During the trial the cap is lower than the plan's; say so, or "300" looks like a mistake.
-      label: trialCapped ? "Respostas da IA no teste grátis" : t("outMessages"),
-      value: `${usage.messagesOut.toLocaleString("pt-BR")} / ${quota.toLocaleString("pt-BR")}${
-        trialCapped ? ` (o plano tem ${getPlan(planId).messageQuota.toLocaleString("pt-BR")} por mês depois do teste)` : ""
+      label: trialCapped ? t("trialReplies") : t("outMessages"),
+      value: `${usage.messagesOut.toLocaleString(locale)} / ${quota.toLocaleString(locale)}${
+        trialCapped ? ` ${t("afterTrial", { count: getPlan(planId).messageQuota.toLocaleString(locale) })}` : ""
       }`,
     },
     ...(cancelAt
-      ? [{ label: "Acesso até", value: formatDatePtBr(cancelAt) }]
+      ? [{ label: t("accessUntil"), value: cancelAt.toLocaleDateString(locale) }]
       : org.subscription_current_period_end
-        ? [{ label: t("nextRenewal"), value: new Date(org.subscription_current_period_end).toLocaleDateString("pt-BR") }]
+        ? [{ label: t("nextRenewal"), value: new Date(org.subscription_current_period_end).toLocaleDateString(locale) }]
         : []),
   ];
   const trialQuotaHit = trialing && getPlan(planId).aiIncluded && usage.messagesOut >= TRIAL_MESSAGE_QUOTA;
@@ -131,17 +135,16 @@ export default async function BillingPage({ params, searchParams }: Props) {
       {(choosingPlan || (setup === "required" && !paymentProblem)) && <Alert severity="info">{t("choosePlanToContinue")}</Alert>}
       {checkout === "success" && <Alert severity="success">{t("paymentConfirmPending")}</Alert>}
       {changed === "1" && (
-        <Alert severity="success">Plano alterado. A mudança aparece aqui em alguns segundos.</Alert>
+        <Alert severity="success">{t("planChanged")}</Alert>
       )}
       {cancelAt && !paymentProblem && (
         <Alert severity="warning">
-          Sua assinatura foi cancelada e não será renovada. Você continua usando o Inboxy até{" "}
-          {formatDatePtBr(cancelAt)}. Para manter o plano, use Gerenciar assinatura e escolha renovar.
+          {t("canceledNotice", { date: cancelAt.toLocaleDateString(locale) })}
         </Alert>
       )}
       {paymentProblem && (
         <Alert severity="error">
-          O último pagamento não foi aprovado. Atualize o cartão em Gerenciar assinatura para voltar a usar o Inboxy.
+          {t("paymentFailed")}
         </Alert>
       )}
 
@@ -149,16 +152,16 @@ export default async function BillingPage({ params, searchParams }: Props) {
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mb: 2, flexWrap: "wrap" }}>
             <Typography variant="overline" color="text.secondary" sx={{ width: "100%", lineHeight: 1.5 }}>
-              Seu plano
+              {t("yourPlan")}
             </Typography>
             <Typography variant="h5" component="p">
-              {getPlan(planId).name}
-              {annual ? " (anual)" : ""}
+              {dataText(getPlan(planId).name, locale)}
+              {annual ? ` (${t("annualShort")})` : ""}
             </Typography>
             <Chip
               size="small"
               color={paymentProblem ? "error" : cancelAt ? "warning" : trialing ? "info" : "success"}
-              label={cancelAt && !paymentProblem ? "Cancelamento agendado" : (STATUS_LABELS[org.subscription_status ?? "incomplete"] ?? org.subscription_status)}
+              label={cancelAt && !paymentProblem ? t("cancelScheduled") : (STATUS_LABELS[org.subscription_status ?? "incomplete"] ?? org.subscription_status)}
             />
           </Stack>
           <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, mb: 2 }}>
@@ -185,7 +188,7 @@ export default async function BillingPage({ params, searchParams }: Props) {
           {quotaExceeded && (
             <Alert severity="error" sx={{ mt: 2 }}>
               {trialQuotaHit
-                ? `O teste grátis inclui ${TRIAL_MESSAGE_QUOTA} respostas da IA e elas acabaram. Assine agora para liberar o plano completo; enquanto isso, as conversas vão para a sua equipe.`
+                ? t("trialQuotaHit", { count: TRIAL_MESSAGE_QUOTA })
                 : t("quotaExceeded")}
             </Alert>
           )}
@@ -197,7 +200,7 @@ export default async function BillingPage({ params, searchParams }: Props) {
 
       <Box>
         <Typography variant="h6" sx={{ mb: 2 }}>
-          {choosingPlan ? t("choosePlanLabel") : "Comparar e mudar de plano"}
+          {choosingPlan ? t("choosePlanLabel") : t("compareAndChangePlans")}
         </Typography>
         {isOwner ? (
           <PlanCards
@@ -209,7 +212,7 @@ export default async function BillingPage({ params, searchParams }: Props) {
             source="billing"
           />
         ) : (
-          <Alert severity="info">Só o dono da empresa pode escolher ou trocar o plano.</Alert>
+          <Alert severity="info">{t("onlyTheCompanyOwner")}</Alert>
         )}
       </Box>
     </Stack>

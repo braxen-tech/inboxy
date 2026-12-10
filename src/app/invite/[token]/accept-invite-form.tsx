@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { firstError, newPasswordSchema, PASSWORD_MIN_LENGTH } from "@/lib/form-schemas";
 import { useState, useTransition } from "react";
@@ -26,16 +27,17 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 export function InviteUnavailable({ message }: { message: string }) {
+  const t = useTranslations("invite");
   return (
     <Shell>
       <Typography variant="h5" sx={{ mb: 1 }}>
-        Convite indisponível
+        {t("inviteUnavailable")}
       </Typography>
       <Typography color="text.secondary" sx={{ mb: 3 }}>
         {message}
       </Typography>
       <Button component={Link} href="/login" variant="outlined">
-        Ir para o login
+        {t("goToSignIn")}
       </Button>
     </Shell>
   );
@@ -56,6 +58,7 @@ export function AcceptInviteForm({
   suggestedName: string;
   loggedInEmail: string | null;
 }) {
+  const t = useTranslations("invite");
   const router = useRouter();
   const [pending, start] = useTransition();
   const [fullName, setFullName] = useState(suggestedName);
@@ -64,17 +67,17 @@ export function AcceptInviteForm({
   const [error, setError] = useState<string | null>(null);
   const [needsLogin, setNeedsLogin] = useState(false);
 
-  const roleText = role === "admin" ? "administrador(a)" : "agente de atendimento";
+  const roleText = role === "admin" ? t("roleAdmin") : t("roleAgent");
   const loginHref = `/login?next=${encodeURIComponent(`/invite/${token}`)}`;
   const sameUser = loggedInEmail?.toLowerCase() === email.toLowerCase();
 
   const header = (
     <>
       <Typography variant="h5" sx={{ mb: 1 }}>
-        Convite para {orgName}
+        {t("inviteTo", { org: orgName })}
       </Typography>
       <Typography color="text.secondary" sx={{ mb: 3 }}>
-        Você foi convidado(a) como <strong>{roleText}</strong> no Inboxy.
+        {t.rich("invitedAs", { role: roleText, strong: (c) => <strong>{c}</strong> })}
       </Typography>
     </>
   );
@@ -84,10 +87,9 @@ export function AcceptInviteForm({
       <Shell>
         {header}
         <Alert severity="warning" sx={{ mb: 2 }}>
-          Este convite é para <strong>{email}</strong>, mas você está conectado como <strong>{loggedInEmail}</strong>.
-          Saia e abra o link de novo.
+          {t.rich("wrongUser", { email, current: loggedInEmail, strong: (c) => <strong>{c}</strong> })}
         </Alert>
-        <SignOutButton variant="outline" next={`/invite/${token}`}>Sair</SignOutButton>
+        <SignOutButton variant="outline" next={`/invite/${token}`}>{t("signOut")}</SignOutButton>
       </Shell>
     );
   }
@@ -110,7 +112,7 @@ export function AcceptInviteForm({
             })
           }
         >
-          {pending ? "Entrando…" : `Aceitar e entrar em ${orgName}`}
+          {pending ? t("joining") : t("acceptAndEnter", { org: orgName })}
         </Button>
       </Shell>
     );
@@ -142,20 +144,20 @@ export function AcceptInviteForm({
           });
         }}
       >
-        <TextField label="E-mail" value={email} size="small" slotProps={{ input: { readOnly: true } }} />
-        <TextField label="Seu nome" required size="small" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+        <TextField label={t("eMail")} value={email} size="small" slotProps={{ input: { readOnly: true } }} />
+        <TextField label={t("yourName")} required size="small" value={fullName} onChange={(e) => setFullName(e.target.value)} />
         <TextField
-          label="Crie uma senha"
+          label={t("createAPassword")}
           type="password"
           required
           size="small"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          helperText="Mínimo de 8 caracteres"
+          helperText={t("atLeast8Characters")}
           slotProps={{ htmlInput: { minLength: PASSWORD_MIN_LENGTH, "data-sensitive": true } }}
         />
         <TextField
-          label="Confirme a senha"
+          label={t("confirmPassword")}
           type="password"
           required
           size="small"
@@ -178,10 +180,10 @@ export function AcceptInviteForm({
           </Alert>
         )}
         <Button type="submit" variant="contained" color="secondary" disabled={pending}>
-          {pending ? "Criando acesso…" : "Criar acesso e entrar"}
+          {pending ? t("creatingAccess") : t("createAccessAndJoin")}
         </Button>
         <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
-          Já tem conta no Inboxy? <Link href={loginHref}>Entrar</Link>
+          {t.rich("haveAccount", { link: (c) => <Link href={loginHref}>{c}</Link> })}
         </Typography>
       </Stack>
     </Shell>

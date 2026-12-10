@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -28,16 +29,6 @@ import {
   revokeInviteAction,
 } from "./actions";
 
-const ROLE_LABEL = { admin: "Administrador", agent: "Agente" } as const;
-const ROLE_HELP = {
-  admin: "Configura a IA, canais, base de conhecimento e equipe; vê todas as conversas.",
-  agent: "Acessa só o Inbox: vê as conversas atribuídas a ele e a fila sem dono.",
-} as const;
-const CREATOR_ROLE_HELP = {
-  admin: "Cuida da loja, dos produtos, dos cursos e da equipe; vê todas as conversas.",
-  agent: "Acessa só as Conversas: responde quem a IA transferir para uma pessoa.",
-} as const;
-
 export function TeamManager({
   orgSlug,
   currentUserId,
@@ -51,12 +42,12 @@ export function TeamManager({
   invites: PendingInvite[];
   hasInbox: boolean;
 }) {
+  const t = useTranslations("team");
   const router = useRouter();
   const [pending, start] = useTransition();
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [role, setRole] = useState<"admin" | "agent">("agent");
-  const roleHelp = hasInbox ? ROLE_HELP : CREATOR_ROLE_HELP;
   const [error, setError] = useState<string | null>(null);
   const [lastLink, setLastLink] = useState<{ email: string; link: string } | null>(null);
 
@@ -75,17 +66,17 @@ export function TeamManager({
   return (
     <Stack spacing={3}>
       <Box>
-        <Typography variant="h5">Equipe</Typography>
+        <Typography variant="h5">{t("team")}</Typography>
         <Typography color="text.secondary">
           {hasInbox
-            ? "Convide atendentes humanos. Eles recebem as conversas que a IA transferir."
-            : "Convide quem ajuda você: atendentes para as conversas que a IA transferir e quem cuida da loja."}
+            ? t("inviteHumanAgentsThey")
+            : t("inviteThePeopleWho")}
         </Typography>
       </Box>
 
       <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
         <Typography variant="h6" sx={{ mb: 2 }}>
-          Convidar pessoa
+          {t("invitePerson")}
         </Typography>
         <Box
           component="form"
@@ -107,29 +98,29 @@ export function TeamManager({
           }}
           sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", md: "2fr 2fr 1.3fr auto" }, alignItems: "start" }}
         >
-          <TextField label="E-mail" type="email" required size="small" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <TextField label="Nome (opcional)" size="small" value={name} onChange={(e) => setName(e.target.value)} />
+          <TextField label={t("eMail")} type="email" required size="small" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <TextField label={t("nameOptional")} size="small" value={name} onChange={(e) => setName(e.target.value)} />
           <TextField
             select
-            label="Papel"
+            label={t("role")}
             size="small"
             value={role}
             onChange={(e) => setRole(e.target.value as "admin" | "agent")}
-            helperText={roleHelp[role]}
+            helperText={t(hasInbox ? `help_${role}` : `creatorHelp_${role}`)}
           >
-            <MenuItem value="agent">{ROLE_LABEL.agent}</MenuItem>
-            <MenuItem value="admin">{ROLE_LABEL.admin}</MenuItem>
+            <MenuItem value="agent">{t("role_agent")}</MenuItem>
+            <MenuItem value="admin">{t("role_admin")}</MenuItem>
           </TextField>
           <Button type="submit" variant="contained" color="secondary" disabled={pending} startIcon={<UserPlus size={16} />}>
-            {pending ? "Enviando…" : "Convidar"}
+            {pending ? "Enviando…" : t("invite")}
           </Button>
         </Box>
         {lastLink && (
           <Alert severity="success" sx={{ mt: 2 }} onClose={() => setLastLink(null)}>
             <Typography variant="body2" sx={{ mb: 1 }}>
-              Convite enviado para <strong>{lastLink.email}</strong>. Se o e-mail não chegar, envie este link (vale 7 dias):
+              {t.rich("inviteSent", { email: lastLink.email, strong: (c) => <strong>{c}</strong> })}
             </Typography>
-            <CopyField label="Link do convite" value={lastLink.link} />
+            <CopyField label={t("inviteLink")} value={lastLink.link} />
           </Alert>
         )}
         {error && (
@@ -143,9 +134,9 @@ export function TeamManager({
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell>Pessoa</TableCell>
-              <TableCell>Papel</TableCell>
-              <TableCell align="right">Ações</TableCell>
+              <TableCell>{t("person")}</TableCell>
+              <TableCell>{t("role")}</TableCell>
+              <TableCell align="right">{t("actions")}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -155,7 +146,7 @@ export function TeamManager({
                 <TableRow key={m.userId}>
                   <TableCell>
                     <Typography component="div" sx={{ fontWeight: 600 }}>
-                      {m.displayName} {m.userId === currentUserId && <Chip size="small" label="você" sx={{ ml: 1 }} />}
+                      {m.displayName} {m.userId === currentUserId && <Chip size="small" label={t("you")} sx={{ ml: 1 }} />}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
                       {m.email}
@@ -163,7 +154,7 @@ export function TeamManager({
                   </TableCell>
                   <TableCell sx={{ minWidth: 170 }}>
                     {locked ? (
-                      <Chip size="small" label={m.isOwner ? "Dono · Administrador" : ROLE_LABEL[m.role]} />
+                      <Chip size="small" label={m.isOwner ? t("ownerAdmin") : t(`role_${m.role}`)} />
                     ) : (
                       <TextField
                         select
@@ -172,19 +163,19 @@ export function TeamManager({
                         disabled={pending}
                         onChange={(e) => run(() => changeMemberRoleAction(orgSlug, m.userId, e.target.value as "admin" | "agent"))}
                       >
-                        <MenuItem value="agent">{ROLE_LABEL.agent}</MenuItem>
-                        <MenuItem value="admin">{ROLE_LABEL.admin}</MenuItem>
+                        <MenuItem value="agent">{t("role_agent")}</MenuItem>
+                        <MenuItem value="admin">{t("role_admin")}</MenuItem>
                       </TextField>
                     )}
                   </TableCell>
                   <TableCell align="right">
                     {!locked && (
-                      <Tooltip title="Remover da equipe">
+                      <Tooltip title={t("removeFromTeam")}>
                         <IconButton
-                          aria-label={`Remover ${m.displayName}`}
+                          aria-label={t("removeName", { name: m.displayName })}
                           disabled={pending}
                           onClick={() => {
-                            if (window.confirm(`Remover ${m.displayName}? As conversas dele voltam para a fila.`)) {
+                            if (window.confirm(t("confirmRemove", { name: m.displayName }))) {
                               run(() => removeMemberAction(orgSlug, m.userId));
                             }
                           }}
@@ -202,16 +193,16 @@ export function TeamManager({
                 <TableCell>
                   <Typography sx={{ fontWeight: 600 }}>{inv.displayName || inv.email}</Typography>
                   <Typography variant="body2" color="text.secondary">
-                    {inv.email} · convite pendente até {new Date(inv.expiresAt).toLocaleDateString("pt-BR")}
+                    {inv.email} · {t("pendingUntil", { date: new Date(inv.expiresAt).toLocaleDateString() })}
                   </Typography>
                 </TableCell>
                 <TableCell>
-                  <Chip size="small" variant="outlined" color="warning" label={`${ROLE_LABEL[inv.role]} · pendente`} />
+                  <Chip size="small" variant="outlined" color="warning" label={`${t(`role_${inv.role}`)} · ${t("pending")}`} />
                 </TableCell>
                 <TableCell align="right">
-                  <Tooltip title="Cancelar convite">
+                  <Tooltip title={t("cancelInvite")}>
                     <IconButton
-                      aria-label={`Cancelar convite de ${inv.email}`}
+                      aria-label={t("cancelInviteFor", { email: inv.email })}
                       disabled={pending}
                       onClick={() => run(() => revokeInviteAction(orgSlug, inv.id))}
                     >

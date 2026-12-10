@@ -26,6 +26,8 @@ import {
   type PlanComparisonValue,
   type PlanId,
 } from "@/lib/plans";
+import { useLocale, useTranslations } from "next-intl";
+import { dataText } from "@/i18n/data-text";
 
 export interface PlanCardData {
   id: PlanId;
@@ -60,29 +62,31 @@ function formatBrl(value: number): string {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 }
 
-function trialEndDate(): string {
+function trialEndDate(locale: string): string {
   const end = new Date(Date.now() + TRIAL_DAYS * 86_400_000);
-  return end.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  return end.toLocaleDateString(locale === "en" ? "en-US" : "pt-BR", { day: "2-digit", month: "2-digit" });
 }
 
 function Cell({ value }: { value: PlanComparisonValue }) {
+  const t = useTranslations("planCards");
+  const locale = useLocale();
   if (value === true) {
     return (
-      <Box component="span" sx={{ color: "success.main", display: "inline-flex" }} aria-label="Incluído">
+      <Box component="span" sx={{ color: "success.main", display: "inline-flex" }} aria-label={t("included")}>
         <Check size={16} />
       </Box>
     );
   }
   if (value === false) {
     return (
-      <Box component="span" sx={{ color: "text.disabled", display: "inline-flex" }} aria-label="Não incluído">
+      <Box component="span" sx={{ color: "text.disabled", display: "inline-flex" }} aria-label={t("notIncluded")}>
         <Minus size={16} />
       </Box>
     );
   }
   return (
     <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
-      {value}
+      {dataText(value, locale)}
     </Typography>
   );
 }
@@ -92,6 +96,8 @@ function Cell({ value }: { value: PlanComparisonValue }) {
  * another doesn't is visible at a glance. Scrolls sideways on small screens with the feature names pinned.
  */
 export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, currentInterval, highlightPlan, source }: Props) {
+  const t = useTranslations("planCards");
+  const locale = useLocale();
   const [interval, setInterval] = useState<BillingInterval>(currentInterval ?? "monthly");
   const [pendingPlan, setPendingPlan] = useState<PlanId | null>(null);
   const [, startTransition] = useTransition();
@@ -111,7 +117,7 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
         r = await createCheckoutSessionAction(orgSlug, planId, interval);
       } catch {
         // Usually a page opened before a new version of the app went live: its server action no longer exists.
-        setError("O Inboxy foi atualizado. Recarregando a página…");
+        setError(t("appUpdated"));
         setPendingPlan(null);
         window.setTimeout(() => window.location.reload(), 1200);
         return;
@@ -129,9 +135,9 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
   }
 
   function ctaLabel(plan: PlanCardData): string {
-    if (pendingPlan === plan.id) return "Abrindo…";
-    if (subscribed) return "Mudar de plano";
-    return trialUsed ? "Assinar" : "Começar grátis";
+    if (pendingPlan === plan.id) return t("opening");
+    if (subscribed) return t("changePlan");
+    return trialUsed ? t("subscribe") : t("startFree");
   }
 
   const columnSx = (planId: PlanId) => (theme: Theme) =>
@@ -146,20 +152,20 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
         {/* The trial end date depends on the browser's clock and time zone. */}
         <Typography variant="body2" color="text.secondary" suppressHydrationWarning>
           {subscribed
-            ? "Ao mudar de plano, o Stripe mostra o valor ajustado antes de você confirmar."
+            ? t("changeNote")
             : trialUsed
-              ? "Pagamento no cartão. Sem fidelidade: cancele quando quiser."
-              : `${TRIAL_DAYS} dias grátis. Cadastre o cartão agora e a primeira cobrança só acontece em ${trialEndDate()}. Cancele quando quiser.`}
+              ? t("cardNote")
+              : t("trialNote", { days: TRIAL_DAYS, date: trialEndDate(locale) })}
         </Typography>
         <ToggleButtonGroup
           size="small"
           exclusive
           value={interval}
           onChange={(_, v: BillingInterval | null) => v && setInterval(v)}
-          aria-label="Período de cobrança"
+          aria-label={t("billingPeriod")}
         >
-          <ToggleButton value="monthly">Mensal</ToggleButton>
-          <ToggleButton value="annual">Anual: 2 meses grátis</ToggleButton>
+          <ToggleButton value="monthly">{t("monthly")}</ToggleButton>
+          <ToggleButton value="annual">{t("annual")}</ToggleButton>
         </ToggleButtonGroup>
       </Stack>
 
@@ -174,7 +180,7 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
           {/* Header: name, price and button per plan */}
           <Box role="columnheader" sx={{ ...stickySx, ...cellSx, textAlign: "left", display: "flex", alignItems: "flex-end", pb: 2 }}>
             <Typography variant="caption" color="text.secondary">
-              {interval === "annual" ? "Valor por mês no plano anual" : "Valor por mês"}
+              {interval === "annual" ? t("perMonthAnnual") : t("perMonth")}
             </Typography>
           </Box>
           {plans.map((plan) => {
@@ -187,30 +193,30 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
                 sx={[{ ...cellSx, display: "flex", flexDirection: "column", alignItems: "center", gap: 0.5, pt: 2, pb: 2 }, columnSx(plan.id)]}
               >
                 <Typography component="span" sx={{ fontSize: 17, fontWeight: 700, lineHeight: 1.3 }}>
-                  {plan.name}
+                  {dataText(plan.name, locale)}
                 </Typography>
                 <Box sx={{ minHeight: 24, display: "flex", alignItems: "center" }}>
                   {plan.isCurrent && subscribed ? (
-                    <Chip size="small" color="success" label="Seu plano" />
+                    <Chip size="small" color="success" label={t("yourPlan")} />
                   ) : plan.id === featured ? (
-                    <Chip size="small" color="primary" label={highlightPlan ? "Escolhido" : "Mais escolhido"} />
+                    <Chip size="small" color="primary" label={highlightPlan ? t("chosen") : t("popular")} />
                   ) : null}
                 </Box>
                 <Typography variant="caption" color="text.secondary" sx={{ minHeight: 36, lineHeight: 1.4 }}>
-                  {plan.tagline}
+                  {dataText(plan.tagline, locale)}
                 </Typography>
                 <Typography sx={{ fontSize: 24, fontWeight: 800, fontFamily: "var(--font-bricolage), sans-serif", lineHeight: 1.1, mt: 0.5 }}>
                   {formatBrl(Math.round(monthly))}
                   <Typography component="span" variant="body2" color="text.secondary">
-                    /mês
+                    {t("perMonthSuffix")}
                   </Typography>
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  {interval === "annual" ? `${formatBrl(plan.price * ANNUAL_MONTHS_CHARGED)} por ano` : "cobrado todo mês"}
+                  {interval === "annual" ? t("perYear", { amount: formatBrl(plan.price * ANNUAL_MONTHS_CHARGED) }) : t("billedMonthly")}
                 </Typography>
                 {isCurrentHere ? (
                   <Button variant="outlined" size="small" fullWidth disabled sx={{ mt: 1 }}>
-                    Plano atual
+                    {t("currentPlan")}
                   </Button>
                 ) : (
                   <Button
@@ -230,7 +236,7 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
 
           {/* Feature rows */}
           {(plans.every((p) => PLANS[p.id].audience === "creator") ? CREATOR_PLAN_COMPARISON : PLAN_COMPARISON).map((group) => (
-            <Fragment key={group.section}>
+            <Fragment key={dataText(group.section, locale)}>
               <Box
                 role="rowheader"
                 sx={{
@@ -245,16 +251,16 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
                 }}
               >
                 <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700, letterSpacing: 0.6, lineHeight: 1.8 }}>
-                  {group.section}
+                  {dataText(group.section, locale)}
                 </Typography>
               </Box>
               {group.rows.map((row) => (
                 <Fragment key={row.label}>
                   <Box role="rowheader" sx={{ ...stickySx, ...cellSx, textAlign: "left" }}>
                     <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
-                      <Typography sx={{ fontSize: 13.5 }}>{row.label}</Typography>
+                      <Typography sx={{ fontSize: 13.5 }}>{dataText(row.label, locale)}</Typography>
                       {row.hint && (
-                        <Tooltip title={row.hint}>
+                        <Tooltip title={dataText(row.hint, locale)}>
                           <Box component="span" sx={{ color: "text.secondary", display: "inline-flex" }}>
                             <Info size={14} />
                           </Box>
@@ -275,9 +281,9 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
       </Box>
 
       <Typography variant="caption" color="text.secondary">
-        {plans.some((p) => p.id === "byok") ? PLAN_COMPARISON_FOOTNOTE : null}
+        {plans.some((p) => p.id === "byok") ? dataText(PLAN_COMPARISON_FOOTNOTE, locale) : null}
         {!subscribed && !trialUsed
-          ? ` No teste grátis, os planos com IA inclusa têm até ${TRIAL_MESSAGE_QUOTA} respostas de IA.`
+          ? ` ${t("trialQuota", { count: TRIAL_MESSAGE_QUOTA })}`
           : ""}
       </Typography>
     </Stack>
