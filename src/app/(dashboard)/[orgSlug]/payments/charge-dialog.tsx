@@ -92,11 +92,11 @@ export function ChargeDialog({
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>Cobrar cliente</DialogTitle>
+      <DialogTitle>{t("chargeCustomer")}</DialogTitle>
       <DialogContent dividers>
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         {loaded && services.length === 0 && !error && (
-          <Alert severity="info">Cadastre serviços em Agente de IA → Instruções → Serviços e preços para poder cobrar.</Alert>
+          <Alert severity="info">{t("addServicesInAi")}</Alert>
         )}
         <List dense disablePadding>
           {services.map((s) => (
@@ -121,7 +121,7 @@ export function ChargeDialog({
         </List>
         {orders.length > 0 && (
           <Box sx={{ mt: 2 }}>
-            <Typography variant="subtitle2" gutterBottom>Cobranças desta conversa</Typography>
+            <Typography variant="subtitle2" gutterBottom>{t("chargesInThisConversation")}</Typography>
             {orders.map((o) => (
               <Box key={o.id} sx={{ display: "flex", alignItems: "center", gap: 1, py: 0.5 }}>
                 <Chip size="small" color={STATUS[o.status]?.color ?? "default"} label={STATUS[o.status]?.label ?? o.status} />
@@ -136,7 +136,7 @@ export function ChargeDialog({
         <Typography sx={{ mr: "auto", pl: 1, fontWeight: 600 }}>Total: {formatBRL(total)}</Typography>
         <Button onClick={onClose}>Cancelar</Button>
         <Button variant="contained" disabled={pending || items.length === 0} onClick={send}>
-          {pending ? "Enviando…" : "Enviar link"}
+          {pending ? "Enviando…" : t("sendLink")}
         </Button>
       </DialogActions>
     </Dialog>

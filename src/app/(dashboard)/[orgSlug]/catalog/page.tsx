@@ -20,6 +20,7 @@ interface Props {
 }
 
 export default async function CatalogPage({ params }: Props) {
+  const t = await getTranslations("catalogPage");
   const { orgSlug } = await params;
   const org = await getOrgBySlug(orgSlug);
   if (!org) notFound();
@@ -40,9 +41,9 @@ export default async function CatalogPage({ params }: Props) {
   return (
     <Stack spacing={3}>
       <div>
-        <Typography variant="h5" component="h1">Catálogo</Typography>
+        <Typography variant="h5" component="h1">{t("catalog")}</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-          Produtos e preços que o agente de IA oferece e cobra. Ficam salvos no seu Stripe.
+          {t("productsAndPricesThe")}
         </Typography>
       </div>
 
@@ -51,14 +52,14 @@ export default async function CatalogPage({ params }: Props) {
           severity="warning"
           action={
             <Button href={`/${orgSlug}/integrations`} color="inherit" size="small">
-              Conectar
+              {t("connect")}
             </Button>
           }
         >
-          Conecte o Stripe em Integrações para cadastrar produtos e receber pagamentos.
+          {t("connectStripeInIntegrations")}
         </Alert>
       ) : loadError ? (
-        <Alert severity="error">Não foi possível carregar os produtos do Stripe. Tente novamente em instantes.</Alert>
+        <Alert severity="error">{t("couldnTLoadProducts")}</Alert>
       ) : (
         <CatalogManager orgSlug={orgSlug} items={items} />
       )}

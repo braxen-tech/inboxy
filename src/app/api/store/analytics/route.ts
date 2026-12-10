@@ -1,6 +1,13 @@
+import { getTranslations } from "next-intl/server";
 import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOrgAdminWithModule } from "@/lib/authz-server";
+
+/** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
+async function e(key: string, values?: Record<string, string | number>): Promise<string> {
+  const t = await getTranslations("apiErrors");
+  return t.has(key) ? t(key, values) : key;
+}
 
 const POSTHOG_HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com";
 const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "";
@@ -77,6 +84,6 @@ export async function GET(req: NextRequest) {
     });
   } catch (err) {
     logger.error("Store analytics failed", { error: String(err) });
-    return NextResponse.json({ error: "Erro ao buscar analytics." }, { status: 500 });
+    return NextResponse.json({ error: await e("couldnTLoadAnalytics") }, { status: 500 });
   }
 }

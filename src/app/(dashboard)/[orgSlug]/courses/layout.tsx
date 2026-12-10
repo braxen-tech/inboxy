@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GraduationCap } from "lucide-react";
@@ -13,6 +14,7 @@ interface Props {
 
 /** Courses and live lessons come with "Loja + Cursos" (and the business plans that include the store). */
 export default async function CoursesLayout({ params, children }: Props) {
+  const t = await getTranslations("coursesLocked");
   const { orgSlug } = await params;
   const org = await getOrgBySlug(orgSlug);
   if (!org) notFound();
@@ -20,15 +22,15 @@ export default async function CoursesLayout({ params, children }: Props) {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Cursos</h1>
+      <h1 className="text-2xl font-bold">{t("courses")}</h1>
       <Card className="p-8 text-center">
         <GraduationCap className="mx-auto size-12 text-muted-foreground/50" />
-        <h2 className="mt-4 text-lg font-semibold">Cursos fazem parte do plano Loja + Cursos</h2>
+        <h2 className="mt-4 text-lg font-semibold">{t("coursesArePartOf")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Venda cursos com aulas em vídeo protegidas, aulas ao vivo com replay e área do aluno com progresso.
+          {t("sellCoursesWithProtected")}
         </p>
         <Link href={`/${orgSlug}/billing`}>
-          <Button className="mt-4">Ver planos</Button>
+          <Button className="mt-4">{t("seePlans")}</Button>
         </Link>
       </Card>
     </div>

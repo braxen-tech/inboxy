@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -41,6 +42,7 @@ function loadTrackers() {
  * signup button (data-track="lead") is clicked. `event` fires one conversion on mount (StartTrial after checkout).
  */
 export function MarketingTracking({ banner = true, event }: { banner?: boolean; event?: "StartTrial" }) {
+  const t = useTranslations("cookieBanner");
   const [consent, setConsent] = useState<Consent | null | undefined>(undefined);
 
   useEffect(() => {
@@ -85,15 +87,15 @@ export function MarketingTracking({ banner = true, event }: { banner?: boolean; 
       }}
     >
       <span style={{ flex: "1 1 260px" }}>
-        Usamos cookies para medir nossos anúncios e melhorar o site. Veja a{" "}
-        <Link href="/privacy" style={{ color: "#ffd43b", textDecoration: "underline" }}>política de privacidade</Link>.
+        {t("weUseCookiesTo")}{" "}
+        <Link href="/privacy" style={{ color: "#ffd43b", textDecoration: "underline" }}>{t("privacyPolicy")}</Link>.
       </span>
       <span style={{ display: "flex", gap: 8 }}>
         <button type="button" onClick={() => choose("denied")} style={{ padding: "8px 14px", borderRadius: 99, border: "1px solid #55524c", background: "transparent", color: "inherit", cursor: "pointer" }}>
-          Recusar
+          {t("decline")}
         </button>
         <button type="button" onClick={() => choose("granted")} style={{ padding: "8px 14px", borderRadius: 99, border: 0, background: "#ffd43b", color: "#0e0e10", fontWeight: 600, cursor: "pointer" }}>
-          Aceitar
+          {t("accept")}
         </button>
       </span>
     </div>

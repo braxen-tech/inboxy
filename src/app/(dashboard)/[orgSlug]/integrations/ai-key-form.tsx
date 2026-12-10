@@ -90,7 +90,7 @@ export function AiKeyForm({ orgSlug, state }: { orgSlug: string; state: AiKeySta
             onChange={(e) => run(() => setAiModelAction({ orgSlug, model: e.target.value }), t("modelUpdated"))}
             helperText={t("largerModelsAnswerBetter")}
           >
-            <ListSubheader>Recomendados</ListSubheader>
+            <ListSubheader>{t("recommended")}</ListSubheader>
             {curated.map((o) => (
               <MenuItem key={o.id} value={o.id}>
                 {o.label}
@@ -127,7 +127,7 @@ export function AiKeyForm({ orgSlug, state }: { orgSlug: string; state: AiKeySta
                 }
               }}
             >
-              Remover
+              {t("remove")}
             </Button>
           </Stack>
           {state.fetchedAt && (

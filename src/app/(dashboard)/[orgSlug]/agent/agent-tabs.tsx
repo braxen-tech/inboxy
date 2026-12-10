@@ -1,16 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 
 import { AGENT_TABS, type AgentTab } from "./agent-tab-ids";
 
-const LABELS: Record<AgentTab, string> = {
-  instrucoes: "Instruções",
-  testar: "Testar",
-};
 
 interface Props {
   initialTab: AgentTab;
@@ -19,6 +16,7 @@ interface Props {
 
 /** Tabs keep every panel mounted (unsaved edits survive switching) and mirror the tab in the URL. */
 export function AgentTabs({ initialTab, panels }: Props) {
+  const tr = useTranslations("agentTabs");
   const [tab, setTab] = useState<AgentTab>(initialTab);
 
   function select(next: AgentTab) {
@@ -38,7 +36,7 @@ export function AgentTabs({ initialTab, panels }: Props) {
         sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}
       >
         {AGENT_TABS.map((t) => (
-          <Tab key={t} value={t} label={LABELS[t]} id={`agent-tab-${t}`} aria-controls={`agent-panel-${t}`} />
+          <Tab key={t} value={t} label={tr(`tab_${t}`)} id={`agent-tab-${t}`} aria-controls={`agent-panel-${t}`} />
         ))}
       </Tabs>
       {AGENT_TABS.map((t) => (

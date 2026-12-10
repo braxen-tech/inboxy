@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useState } from "react";
 import Box from "@mui/material/Box";
@@ -16,13 +17,14 @@ interface IntegrationCardProps {
   summary: string;
   icon: React.ReactNode;
   status: "active" | "pending";
-  /** Not open yet: the card shows "Em breve" and does not open the form. */
+  /** Not open yet: the card shows t("comingSoon") and does not open the form. */
   comingSoon?: boolean;
   children: React.ReactNode;
 }
 
 /** Card that opens a side drawer with the connection form. */
 export function IntegrationCard({ name, description, summary, icon, status, comingSoon = false, children }: IntegrationCardProps) {
+  const t = useTranslations("integrationCard");
   const [open, setOpen] = useState(false);
   const isActive = status === "active";
 
@@ -60,12 +62,12 @@ export function IntegrationCard({ name, description, summary, icon, status, comi
               <Chip
                 size="small"
                 color={comingSoon ? "default" : isActive ? "success" : "warning"}
-                label={comingSoon ? "Em breve" : isActive ? "Conectado" : "Pendente"}
+                label={comingSoon ? t("comingSoon") : isActive ? "Conectado" : "Pendente"}
                 sx={{ height: 20, fontSize: 11 }}
               />
             </Box>
             <Typography noWrap variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-              {comingSoon ? "Disponível em breve" : summary}
+              {comingSoon ? t("availableSoon") : summary}
             </Typography>
           </Box>
           {!comingSoon && <Settings2 size={16} style={{ opacity: 0.6, flexShrink: 0 }} />}

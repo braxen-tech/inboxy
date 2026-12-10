@@ -1,8 +1,15 @@
+import { getTranslations } from "next-intl/server";
 import { NextResponse } from "next/server";
 import { getServerClientFromCookies, getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { GoogleCalendarAdapter } from "@/infrastructure/adapters/google-calendar/adapter";
 import { calendarContextFromRow, findOpenSlots, getCalendarConnection } from "@/application/services/scheduling";
 import { AesSecretStore } from "@/infrastructure/crypto/aes-secret-store";
+
+/** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
+async function e(key: string, values?: Record<string, string | number>): Promise<string> {
+  const t = await getTranslations("apiErrors");
+  return t.has(key) ? t(key, values) : key;
+}
 
 export async function GET(
   request: Request,
@@ -78,7 +85,7 @@ export async function GET(
 
   const result = await findOpenSlots(new GoogleCalendarAdapter(), calendar, { startDate, endDate });
   if (!result.ok) {
-    return NextResponse.json({ error: "Não foi possível consultar a agenda." }, { status: 502 });
+    return NextResponse.json({ error: await e("couldnTCheckThe") }, { status: 502 });
   }
 
   return NextResponse.json({

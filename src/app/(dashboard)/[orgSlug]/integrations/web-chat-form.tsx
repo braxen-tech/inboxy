@@ -143,7 +143,7 @@ export function WebChatForm({ orgSlug, appUrl, settings }: { orgSlug: string; ap
               if ("error" in r && r.error) setMessage({ type: "error", text: r.error });
               router.refresh();
             })}>
-            Desativar
+            {t("turnOff")}
           </Button>
         )}
       </Stack>

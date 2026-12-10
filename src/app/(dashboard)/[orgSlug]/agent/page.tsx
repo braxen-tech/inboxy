@@ -27,6 +27,7 @@ interface Props {
 }
 
 export default async function AgentPage({ params, searchParams }: Props) {
+  const t = await getTranslations("agentPage");
   const { orgSlug } = await params;
   const { tab } = await searchParams;
   const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
@@ -48,9 +49,9 @@ export default async function AgentPage({ params, searchParams }: Props) {
   return (
     <Stack spacing={3}>
       <Box>
-        <Typography variant="h5">Agente de IA</Typography>
+        <Typography variant="h5">{t("aiAgent")}</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-          Conte para a IA sobre o seu negócio e como ela deve atender. Depois, teste as respostas.
+          {t("tellTheAiAbout")}
         </Typography>
       </Box>
 

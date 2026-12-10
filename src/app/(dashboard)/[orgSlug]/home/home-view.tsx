@@ -239,12 +239,12 @@ export function HomeView({ orgSlug, orgName, data }: { orgSlug: string; orgName:
     <Stack spacing={3}>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ justifyContent: "space-between", alignItems: { sm: "flex-end" } }}>
         <Box>
-          <Typography variant="h5">Início</Typography>
+          <Typography variant="h5">{t("home")}</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
             {t("subtitle", { org: orgName, days })}
           </Typography>
         </Box>
-        <ButtonGroup size="small" aria-label="Período">
+        <ButtonGroup size="small" aria-label={t("period")}>
           {HOME_PERIODS.map((p) => (
             <Button
               key={p}

@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import NextLink from "next/link";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -8,6 +9,7 @@ import { Lock } from "lucide-react";
 
 /** Shown instead of the channel cards until the AI has instructions. */
 export function IntegrationsLocked({ orgSlug }: { orgSlug: string }) {
+  const t = useTranslations("integrationsLocked");
   return (
     <Paper variant="outlined" sx={{ p: { xs: 3, sm: 4 }, maxWidth: 640 }}>
       <Box
@@ -16,18 +18,16 @@ export function IntegrationsLocked({ orgSlug }: { orgSlug: string }) {
       >
         <Lock size={20} />
       </Box>
-      <Typography variant="h6">Ensine a IA antes de conectar os canais</Typography>
+      <Typography variant="h6">{t("teachTheAiBefore")}</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1, mb: 3 }}>
-        Assim que um canal é conectado, a IA começa a responder seus clientes. Conte primeiro o que o seu negócio faz,
-        os horários, os preços e o jeito de atender. Depois disso, WhatsApp, Telegram, chat do site, Google Agenda e
-        pagamentos ficam liberados aqui.
+        {t("asSoonAsA")}
       </Typography>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
         <Button component={NextLink} href={`/${orgSlug}/agent`} variant="contained" color="secondary">
-          Preencher instruções da IA
+          {t("fillInTheAi")}
         </Button>
         <Button component={NextLink} href={`/${orgSlug}/getting-started`} color="inherit">
-          Ver primeiros passos
+          {t("seeGettingStarted")}
         </Button>
       </Stack>
     </Paper>

@@ -1,7 +1,14 @@
+import { getTranslations } from "next-intl/server";
 import { NextResponse } from "next/server";
 import { getAdminClient, getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
 import { canDownloadPurchase } from "@/application/services/course-access";
 import { logger } from "@/lib/logger";
+
+/** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
+async function e(key: string, values?: Record<string, string | number>): Promise<string> {
+  const t = await getTranslations("apiErrors");
+  return t.has(key) ? t(key, values) : key;
+}
 
 const BUCKET = "digital-products";
 const SIGNED_URL_TTL_SECONDS = 60 * 60; // 1 hour
@@ -13,7 +20,7 @@ export async function GET(
 ) {
   const { purchaseId } = await params;
   if (!UUID_RE.test(purchaseId)) {
-    return NextResponse.json({ error: "Compra não encontrada." }, { status: 404 });
+    return NextResponse.json({ error: await e("purchaseNotFound") }, { status: 404 });
   }
   const db = getAdminClient();
 
@@ -24,7 +31,7 @@ export async function GET(
     .maybeSingle();
 
   if (!purchase) {
-    return NextResponse.json({ error: "Compra não encontrada." }, { status: 404 });
+    return NextResponse.json({ error: await e("purchaseNotFound") }, { status: 404 });
   }
 
   // Only the buyer may download: a purchase id alone is not a credential.
@@ -32,13 +39,13 @@ export async function GET(
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Entre na sua conta para baixar." }, { status: 401 });
+  if (!user) return NextResponse.json({ error: await e("signInToYour") }, { status: 401 });
   if (!canDownloadPurchase(purchase, user)) {
-    return NextResponse.json({ error: "Compra não encontrada." }, { status: 404 });
+    return NextResponse.json({ error: await e("purchaseNotFound") }, { status: 404 });
   }
 
   if (purchase.status !== "active") {
-    return NextResponse.json({ error: "Acesso não ativo para esta compra." }, { status: 403 });
+    return NextResponse.json({ error: await e("accessIsnTActive") }, { status: 403 });
   }
 
   const { data: product } = await db
@@ -49,7 +56,7 @@ export async function GET(
 
   // Access comes from the purchase: an archived or paused product still delivers to its buyers.
   if (!product) {
-    return NextResponse.json({ error: "Produto não disponível." }, { status: 404 });
+    return NextResponse.json({ error: await e("productNotAvailable") }, { status: 404 });
   }
 
   const { data: signedData, error: signError } = await db.storage
@@ -64,7 +71,7 @@ export async function GET(
       filePath: product.file_path,
       error: signError?.message,
     });
-    return NextResponse.json({ error: "Erro ao gerar link de download." }, { status: 500 });
+    return NextResponse.json({ error: await e("couldnTGenerateThe2") }, { status: 500 });
   }
 
   await db

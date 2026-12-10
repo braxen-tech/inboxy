@@ -1,8 +1,15 @@
+import { getTranslations } from "next-intl/server";
 import { NextResponse } from "next/server";
 import { getServerClientFromCookies, getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { createMuxSignedToken } from "@/infrastructure/adapters/mux";
 import { logger } from "@/lib/logger";
 import { hasActiveEnrollment, lessonScope } from "@/application/services/course-access";
+
+/** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
+async function e(key: string, values?: Record<string, string | number>): Promise<string> {
+  const t = await getTranslations("apiErrors");
+  return t.has(key) ? t(key, values) : key;
+}
 
 export async function GET(
   _request: Request,
@@ -19,7 +26,7 @@ export async function GET(
     .maybeSingle();
 
   if (!lesson || !lesson.published || !lesson.mux_playback_id) {
-    return NextResponse.json({ error: "Aula não encontrada." }, { status: 404 });
+    return NextResponse.json({ error: await e("lessonNotFound") }, { status: 404 });
   }
 
   // Preview lessons are accessible without authentication
@@ -28,14 +35,14 @@ export async function GET(
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
-      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+      return NextResponse.json({ error: await e("notSignedIn") }, { status: 401 });
     }
 
     const scope = await lessonScope(db, lessonId);
     const enrollment = scope ? await hasActiveEnrollment(db, user.id, scope.courseId) : null;
 
     if (!enrollment) {
-      return NextResponse.json({ error: "Sem acesso a este curso." }, { status: 403 });
+      return NextResponse.json({ error: await e("noAccessToThis") }, { status: 403 });
     }
   }
 
@@ -44,6 +51,6 @@ export async function GET(
     return NextResponse.json({ token });
   } catch (error) {
     logger.error("MUX token: failed to sign", { lessonId, error: String(error) });
-    return NextResponse.json({ error: "Erro ao gerar token de vídeo." }, { status: 500 });
+    return NextResponse.json({ error: await e("couldnTGenerateThe") }, { status: 500 });
   }
 }

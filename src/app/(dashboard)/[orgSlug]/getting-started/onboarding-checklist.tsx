@@ -43,8 +43,8 @@ export function OnboardingChecklist({ orgSlug, state }: Props) {
         <Typography variant="h5">Primeiros passos</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
           {requiredDone
-            ? "Tudo pronto: a IA já está atendendo. Os passos opcionais deixam o atendimento ainda melhor."
-            : "Siga os passos na ordem. Em poucos minutos a IA começa a atender seus clientes."}
+            ? t("allSetTheAi")
+            : t("followTheStepsIn")}
         </Typography>
       </Box>
 
@@ -95,8 +95,8 @@ export function OnboardingChecklist({ orgSlug, state }: Props) {
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
                   <Typography sx={{ fontWeight: 600 }}>{step.title}</Typography>
-                  {step.optional && <Chip size="small" label="Opcional" variant="outlined" />}
-                  {step.done && <Chip size="small" color="success" label="Concluído" />}
+                  {step.optional && <Chip size="small" label={t("optional")} variant="outlined" />}
+                  {step.done && <Chip size="small" color="success" label={t("done")} />}
                 </Stack>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                   {locked ? step.lockedReason : step.description}

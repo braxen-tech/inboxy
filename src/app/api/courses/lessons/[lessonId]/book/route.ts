@@ -1,9 +1,16 @@
+import { getTranslations } from "next-intl/server";
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { getServerClientFromCookies, getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { GoogleCalendarAdapter } from "@/infrastructure/adapters/google-calendar/adapter";
 import { bookSlot, calendarContextFromRow, getCalendarConnection } from "@/application/services/scheduling";
 import { AesSecretStore } from "@/infrastructure/crypto/aes-secret-store";
+
+/** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
+async function e(key: string, values?: Record<string, string | number>): Promise<string> {
+  const t = await getTranslations("apiErrors");
+  return t.has(key) ? t(key, values) : key;
+}
 
 const bookingSchema = z.object({
   start: z.string(),

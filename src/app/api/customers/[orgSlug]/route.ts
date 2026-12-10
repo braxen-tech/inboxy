@@ -1,8 +1,15 @@
+import { getTranslations } from "next-intl/server";
 import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerClientFromCookies, getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getOrgBySlug } from "@/lib/get-org";
 import { z } from "zod";
+
+/** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
+async function e(key: string, values?: Record<string, string | number>): Promise<string> {
+  const t = await getTranslations("apiErrors");
+  return t.has(key) ? t(key, values) : key;
+}
 
 const querySchema = z.object({
   page: z.coerce.number().min(1).default(1),
@@ -46,7 +53,7 @@ export async function GET(
     const supabase = await getServerClientFromCookies();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
-      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+      return NextResponse.json({ error: await e("notSignedIn") }, { status: 401 });
     }
 
     const { orgSlug } = await params;
@@ -56,7 +63,7 @@ export async function GET(
     }
 
     if (org.owner_user_id !== user.id) {
-      return NextResponse.json({ error: "Sem permissão." }, { status: 403 });
+      return NextResponse.json({ error: await e("noPermission") }, { status: 403 });
     }
 
     const searchParams = request.nextUrl.searchParams;

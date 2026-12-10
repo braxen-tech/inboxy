@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useState, useTransition } from "react";
 import posthog from "posthog-js";
@@ -66,6 +67,7 @@ function ChunkList({
 }
 
 export function KbAgentTest({ orgSlug, hasReadyDocuments, hasManualKb }: Props) {
+  const t = useTranslations("kbTest");
   const [question, setQuestion] = useState("");
   const [result, setResult] = useState<KbAgentTestOutput | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -104,15 +106,14 @@ export function KbAgentTest({ orgSlug, hasReadyDocuments, hasManualKb }: Props) 
   return (
     <Stack spacing={2}>
       <Box>
-        <Typography variant="h6">Testar agente</Typography>
+        <Typography variant="h6">{t("testTheAgent")}</Typography>
         <Typography variant="body2" color="text.secondary">
-          Simule uma pergunta de cliente e veja a resposta da IA, incluindo se ela consultou os documentos indexados.
-          Não passa pelo WhatsApp e não consome cota de mensagens.
+          {t("simulateACustomerQuestion")}
         </Typography>
       </Box>
 
       {!canTest && (
-        <Alert severity="info">Adicione texto manual ou envie documentos indexados para habilitar o teste.</Alert>
+        <Alert severity="info">{t("addManualTextOr")}</Alert>
       )}
 
       <TextField
@@ -122,17 +123,17 @@ export function KbAgentTest({ orgSlug, hasReadyDocuments, hasManualKb }: Props) 
         value={question}
         onChange={(e) => setQuestion(e.target.value)}
         disabled={!canTest || isPending}
-        placeholder="Ex.: Qual o horário de funcionamento da clínica?"
+        placeholder={t("eGWhatAre")}
         slotProps={{ input: { sx: { bgcolor: "background.paper" } } }}
       />
 
       <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
         <Button variant="contained" onClick={handleSubmit} disabled={!canTest || isPending || !question.trim()}>
-          {isPending ? "Consultando…" : "Perguntar"}
+          {isPending ? t("checking") : t("ask")}
         </Button>
         {hasReadyDocuments && (
           <Typography variant="caption" color="text.secondary">
-            Busca semântica ativa · documentos indexados
+            {t("semanticSearchOnIndexed")}
           </Typography>
         )}
       </Box>
@@ -144,12 +145,12 @@ export function KbAgentTest({ orgSlug, hasReadyDocuments, hasManualKb }: Props) 
           <Stack spacing={2}>
             <Box>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 1 }}>
-                <Typography sx={{ fontWeight: 600, fontSize: 14 }}>Resposta da IA</Typography>
+                <Typography sx={{ fontWeight: 600, fontSize: 14 }}>{t("aiAnswer")}</Typography>
                 {result.hasIndexedDocuments && (
                   <Chip
                     size="small"
                     color={result.usedLookupKnowledge ? "primary" : "default"}
-                    label={result.usedLookupKnowledge ? "Consultou documentos" : "Não consultou documentos"}
+                    label={result.usedLookupKnowledge ? t("checkedDocuments") : t("didnTCheckDocuments")}
                   />
                 )}
               </Box>

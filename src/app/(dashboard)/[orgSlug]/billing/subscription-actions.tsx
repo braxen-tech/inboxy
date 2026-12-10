@@ -10,7 +10,7 @@ import Typography from "@mui/material/Typography";
 import { ExternalLink } from "lucide-react";
 import { createPortalSessionAction, endTrialNowAction } from "./actions";
 
-/** "Gerenciar assinatura" (Stripe portal) and, while trialing, "Assinar agora" (ends the trial). */
+/** t("manageSubscription") (Stripe portal) and, while trialing, "Assinar agora" (ends the trial). */
 export function SubscriptionActions({ orgSlug, trialing, canManage }: { orgSlug: string; trialing: boolean; canManage: boolean }) {
   const t = useTranslations("subscriptionActions");
   const router = useRouter();
@@ -21,7 +21,7 @@ export function SubscriptionActions({ orgSlug, trialing, canManage }: { orgSlug:
 
   function reloadAfterUpdate() {
     // A page opened before a new version of the app went live: its server actions no longer exist.
-    setError("O Inboxy foi atualizado. Recarregando a página…");
+    setError(t("inboxyWasUpdatedReloading"));
     window.setTimeout(() => window.location.reload(), 1200);
   }
 
@@ -48,16 +48,16 @@ export function SubscriptionActions({ orgSlug, trialing, canManage }: { orgSlug:
     <Stack spacing={1.5}>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
         <Button variant={trialing ? "outlined" : "contained"} onClick={openPortal} disabled={pending} endIcon={<ExternalLink size={16} />}>
-          Gerenciar assinatura
+          {t("manageSubscription")}
         </Button>
         {trialing && (
           <Button variant="contained" onClick={endTrial} disabled={pending}>
-            Assinar agora e liberar o plano completo
+            {t("subscribeNowAndUnlock")}
           </Button>
         )}
       </Stack>
       <Typography variant="caption" color="text.secondary">
-        Abre o portal seguro do Stripe: faturas e recibos, cartão de pagamento, troca de plano e cancelamento.
+        {t("opensStripeSSecure")}
       </Typography>
       {error && (
         <Alert severity="error" onClose={() => setError(null)}>
