@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -26,6 +27,7 @@ const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
 
 /** Website chat: look & feel, allowed sites, the copyable script and a live preview. */
 export function WebChatForm({ orgSlug, appUrl, settings }: { orgSlug: string; appUrl: string; settings: WebChatSettings }) {
+  const t = useTranslations("webChatForm");
   const router = useRouter();
   const [form, setForm] = useState({
     title: settings.title,
@@ -63,7 +65,7 @@ export function WebChatForm({ orgSlug, appUrl, settings }: { orgSlug: string; ap
     start(async () => {
       const r = await saveWebChatAction({ orgSlug, ...form });
       if ("error" in r && r.error) return setMessage({ type: "error", text: r.error });
-      setMessage({ type: "success", text: settings.active ? "Configurações salvas." : "Chat do site ativado." });
+      setMessage({ type: "success", text: settings.active ? t("settingsSaved") : t("websiteChatTurnedOn") });
       setPreviewKey((k) => k + 1);
       router.refresh();
     });
@@ -72,14 +74,13 @@ export function WebChatForm({ orgSlug, appUrl, settings }: { orgSlug: string; ap
   return (
     <Stack spacing={2.5}>
       <Typography variant="body2" color="text.secondary">
-        Um chat no canto do seu site com o mesmo agente de IA do WhatsApp e do Telegram: tira dúvidas, agenda, cobra e
-        transfere para a equipe. As conversas aparecem no Inbox.
+        {t("intro")}
       </Typography>
 
       {snippet && settings.active && (
         <Box>
           <Typography variant="subtitle2" gutterBottom>
-            Cole antes de &lt;/body&gt; em todas as páginas do seu site
+            {t("pasteBeforeBody")}
           </Typography>
           <Box
             component="pre"
@@ -98,43 +99,42 @@ export function WebChatForm({ orgSlug, appUrl, settings }: { orgSlug: string; ap
               });
             }}
           >
-            {copied ? "Copiado!" : "Copiar script"}
+            {copied ? t("copied") : t("copyScript")}
           </Button>
           <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
-            WordPress: plugin “WPCode” → Rodapé. Wix: Configurações → Código personalizado → Corpo (fim). Shopify: Tema →
-            Editar código → theme.liquid, antes de &lt;/body&gt;.
+            {t("platformsHelp")}
           </Typography>
         </Box>
       )}
 
-      <TextField size="small" label="Título" placeholder="Nome do seu negócio" value={form.title}
+      <TextField size="small" label={t("title")} placeholder={t("yourBusinessName")} value={form.title}
         onChange={(e) => setForm({ ...form, title: e.target.value })} slotProps={{ htmlInput: { maxLength: 60 } }} />
-      <TextField size="small" label="Mensagem de boas-vindas" placeholder="Olá! Como posso ajudar?" multiline minRows={2}
+      <TextField size="small" label={t("welcomeMessage")} placeholder={t("hiHowCanI")} multiline minRows={2}
         value={form.welcomeMessage} onChange={(e) => setForm({ ...form, welcomeMessage: e.target.value })}
         slotProps={{ htmlInput: { maxLength: 300 } }} />
       <Stack direction="row" spacing={2}>
-        <TextField size="small" type="color" label="Cor" value={form.primaryColor} sx={{ width: 72 }}
-          onChange={(e) => setColor(e.target.value)} slotProps={{ htmlInput: { "aria-label": "Escolher cor" } }} />
+        <TextField size="small" type="color" label={t("color")} value={form.primaryColor} sx={{ width: 72 }}
+          onChange={(e) => setColor(e.target.value)} slotProps={{ htmlInput: { "aria-label": t("chooseColor") } }} />
         <TextField size="small" label="Hexadecimal" value={hexDraft} sx={{ width: 130 }}
           onChange={(e) => onHexChange(e.target.value)}
           onBlur={() => { if (!hexValid) setHexDraft(form.primaryColor.toUpperCase()); }}
           error={!hexValid}
           placeholder="#2B3BFF"
           slotProps={{ htmlInput: { maxLength: 7, spellCheck: false, style: { fontFamily: "var(--font-geist-mono), monospace" } } }} />
-        <TextField size="small" select label="Posição" value={form.position} sx={{ flex: 1 }}
+        <TextField size="small" select label={t("position")} value={form.position} sx={{ flex: 1 }}
           onChange={(e) => setForm({ ...form, position: e.target.value as "right" | "left" })}>
-          <MenuItem value="right">Canto direito</MenuItem>
-          <MenuItem value="left">Canto esquerdo</MenuItem>
+          <MenuItem value="right">{t("rightCorner")}</MenuItem>
+          <MenuItem value="left">{t("leftCorner")}</MenuItem>
         </TextField>
       </Stack>
-      <TextField size="small" label="Sites permitidos (um por linha)" placeholder={"meusite.com.br\nwww.meusite.com.br"}
+      <TextField size="small" label={t("allowedSitesOnePer")} placeholder={"meusite.com.br\nwww.meusite.com.br"}
         multiline minRows={2} value={form.allowedOrigins} onChange={(e) => setForm({ ...form, allowedOrigins: e.target.value })}
-        helperText="Recomendado. Em branco, o chat funciona em qualquer site que tiver o script." />
+        helperText={t("recommendedIfEmptyThe")} />
 
       {message && <Alert severity={message.type}>{message.text}</Alert>}
       <Stack direction="row" spacing={1}>
         <Button variant="contained" disabled={pending} onClick={save}>
-          {settings.active ? "Salvar" : "Ativar chat no site"}
+          {settings.active ? t("save") : t("turnOnWebsiteChat")}
         </Button>
         {settings.active && (
           <Button color="error" disabled={pending}
@@ -150,11 +150,11 @@ export function WebChatForm({ orgSlug, appUrl, settings }: { orgSlug: string; ap
 
       {settings.active && settings.publicKey && (
         <Box>
-          <Typography variant="subtitle2" gutterBottom>Prévia</Typography>
+          <Typography variant="subtitle2" gutterBottom>{t("preview")}</Typography>
           <Box
             component="iframe"
             key={previewKey}
-            title="Prévia do chat"
+            title={t("chatPreview")}
             src={`/widget/frame?key=${encodeURIComponent(settings.publicKey)}&preview=1`}
             sx={{ width: "100%", maxWidth: 380, height: 460, border: 1, borderColor: "divider", borderRadius: 3 }}
           />

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getTranslations } from "next-intl/server";
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { AesSecretStore, isValidEncryptionKeyHex } from "@/infrastructure/crypto/aes-secret-store";
@@ -19,20 +20,26 @@ import {
   type LiveModel,
 } from "@/lib/ai-models";
 
+async function e(key: string): Promise<string> {
+  const t = await getTranslations("aiKeyErrors");
+  return t(key);
+}
+
 type ActionResult = { success: true } | { error: string };
 
 function secretStore() {
   const key = process.env.ENCRYPTION_KEY?.trim() ?? "";
-  if (!isValidEncryptionKeyHex(key)) throw new Error("ENCRYPTION_KEY inválida");
+  if (!isValidEncryptionKeyHex(key)) throw new Error("Invalid ENCRYPTION_KEY");
   return new AesSecretStore(key);
 }
 
-function rejectionMessage(provider: AiProvider, status: number, message: string): string {
+async function rejectionMessage(provider: AiProvider, status: number, message: string): Promise<string> {
+  const t = await getTranslations("aiKeyErrors");
   const name = provider === "openai" ? "OpenAI" : "Anthropic";
-  if (status === 401 || status === 403) return `A ${name} recusou a chave. Confira se ela foi copiada inteira e se está ativa.`;
-  if (status === 429) return `A ${name} limitou as chamadas desta chave (limite ou crédito). Confira o faturamento na conta da ${name}.`;
-  if (status === 0) return `Não foi possível falar com a ${name} agora. Tente de novo em instantes.`;
-  return `A ${name} respondeu com erro: ${message}`;
+  if (status === 401 || status === 403) return t("rejected", { name });
+  if (status === 429) return t("rateLimited", { name });
+  if (status === 0) return t("unreachable", { name });
+  return t("providerError", { name, message });
 }
 
 function pickModel(provider: AiProvider, live: LiveModel[], wanted?: string): string {
@@ -44,13 +51,13 @@ function pickModel(provider: AiProvider, live: LiveModel[], wanted?: string): st
 const saveSchema = z.object({
   orgSlug: z.string().min(1),
   provider: z.enum(["anthropic", "openai"]),
-  apiKey: z.string().trim().min(1, "Cole a chave de API.").max(300),
+  apiKey: z.string().trim().min(1, await e("pasteTheApiKey")).max(300),
 });
 
 /** Checks the key with the provider, stores it encrypted and picks a model. The key never goes back to the browser. */
 export async function saveAiKeyAction(raw: z.input<typeof saveSchema>): Promise<ActionResult> {
   const parsed = saveSchema.safeParse(raw);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? await e("invalidData") };
   const { orgSlug, provider, apiKey } = parsed.data;
   const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
   if (!auth.ok) return { error: auth.error };
@@ -59,13 +66,13 @@ export async function saveAiKeyAction(raw: z.input<typeof saveSchema>): Promise<
     return {
       error:
         provider === "anthropic"
-          ? "Isso não parece uma chave da Anthropic (começa com sk-ant-)."
-          : "Isso não parece uma chave da OpenAI (começa com sk-).",
+          ? await e("thisDoesnTLook")
+          : await e("thisDoesnTLook2"),
     };
   }
 
   const check = await listProviderModels(provider, apiKey);
-  if (!check.ok) return { error: rejectionMessage(provider, check.status, check.message) };
+  if (!check.ok) return { error: await rejectionMessage(provider, check.status, check.message) };
   const live = filterLiveModels(provider, check.models);
 
   const db = getAdminClient();
@@ -83,7 +90,7 @@ export async function saveAiKeyAction(raw: z.input<typeof saveSchema>): Promise<
       model: pickModel(provider, live, (org?.model as string | null) ?? undefined),
     })
     .eq("id", auth.org.id);
-  if (error) return { error: "Não foi possível salvar a chave." };
+  if (error) return { error: await e("couldnTSaveThe") };
   revalidatePath(`/${orgSlug}/integrations`);
   return { success: true };
 }
@@ -92,19 +99,19 @@ const modelSchema = z.object({ orgSlug: z.string().min(1), model: z.string().tri
 
 export async function setAiModelAction(raw: z.input<typeof modelSchema>): Promise<ActionResult> {
   const parsed = modelSchema.safeParse(raw);
-  if (!parsed.success) return { error: "Modelo inválido." };
+  if (!parsed.success) return { error: await e("invalidModel") };
   const auth = await requireOrgAdminWithModule(parsed.data.orgSlug, "atendimento");
   if (!auth.ok) return { error: auth.error };
 
   const db = getAdminClient();
   const { data: org } = await db.from("organizations").select("ai_provider, ai_models").eq("id", auth.org.id).maybeSingle();
-  if (!isAiProvider(org?.ai_provider)) return { error: "Conecte uma chave de IA primeiro." };
+  if (!isAiProvider(org?.ai_provider)) return { error: await e("connectAnAiKey") };
   const options = mergeModelOptions(org.ai_provider, (org.ai_models as LiveModel[] | null) ?? null);
   if (!options.some((o) => o.id === parsed.data.model) || providerOfModel(parsed.data.model) !== org.ai_provider) {
     return { error: `Esse modelo não está disponível para ${AI_PROVIDER_LABEL[org.ai_provider]}.` };
   }
   const { error } = await db.from("organizations").update({ model: parsed.data.model }).eq("id", auth.org.id);
-  if (error) return { error: "Não foi possível salvar o modelo." };
+  if (error) return { error: await e("couldnTSaveThe2") };
   revalidatePath(`/${parsed.data.orgSlug}/integrations`);
   return { success: true };
 }
@@ -120,11 +127,11 @@ export async function refreshAiModelsAction(orgSlug: string): Promise<ActionResu
     .eq("id", auth.org.id)
     .maybeSingle();
   const creds = org ? orgAiCredentials(org) : null;
-  if (!creds) return { error: "Conecte uma chave de IA primeiro." };
+  if (!creds) return { error: await e("connectAnAiKey") };
 
   const check = await listProviderModels(creds.provider, creds.apiKey);
   if (!check.ok) {
-    const message = rejectionMessage(creds.provider, check.status, check.message);
+    const message = await rejectionMessage(creds.provider, check.status, check.message);
     if (check.status === 401 || check.status === 403) {
       await db.from("organizations").update({ ai_key_status: "invalid", ai_key_error: message }).eq("id", auth.org.id);
       revalidatePath(`/${orgSlug}/integrations`);
@@ -161,7 +168,7 @@ export async function removeAiKeyAction(orgSlug: string): Promise<ActionResult> 
       model: DEFAULT_AGENT_MODEL,
     })
     .eq("id", auth.org.id);
-  if (error) return { error: "Não foi possível remover a chave." };
+  if (error) return { error: await e("couldnTRemoveThe") };
   revalidatePath(`/${orgSlug}/integrations`);
   return { success: true };
 }

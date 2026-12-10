@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -31,6 +32,7 @@ const KEY_HELP: Record<AiProvider, { url: string; text: string }> = {
 
 /** The company plugs its own OpenAI/Anthropic key; the agent then runs (and bills) on it. */
 export function AiKeyForm({ orgSlug, state }: { orgSlug: string; state: AiKeyState }) {
+  const t = useTranslations("aiKeyForm");
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -61,8 +63,7 @@ export function AiKeyForm({ orgSlug, state }: { orgSlug: string; state: AiKeySta
   return (
     <Stack spacing={2}>
       <Typography variant="body2" color="text.secondary">
-        Use a sua própria conta da OpenAI ou da Anthropic. O agente passa a responder com a sua chave e o consumo de
-        tokens é cobrado direto na sua conta do provedor. Sem chave, o Inboxy usa a IA da plataforma.
+        {t("intro")}
       </Typography>
 
       {error && <Alert severity="error">{error}</Alert>}
@@ -72,22 +73,22 @@ export function AiKeyForm({ orgSlug, state }: { orgSlug: string; state: AiKeySta
         <>
           {state.status === "invalid" ? (
             <Alert severity="error">
-              A chave foi recusada pelo provedor. As conversas estão indo para a fila humana até você trocar a chave.
+              {t("theProviderRejectedThe")}
               {state.error ? ` (${state.error})` : ""}
             </Alert>
           ) : (
             <Alert severity="success">
-              Conectado à {AI_PROVIDER_LABEL[state.provider!]} com a chave {state.hint}.
+              {t("connectedTo", { provider: AI_PROVIDER_LABEL[state.provider!], hint: state.hint ?? "" })}
             </Alert>
           )}
 
           <TextField
             select
-            label="Modelo"
+            label={t("model")}
             value={state.options.some((o) => o.id === state.model) ? state.model : ""}
             disabled={pending}
-            onChange={(e) => run(() => setAiModelAction({ orgSlug, model: e.target.value }), "Modelo atualizado.")}
-            helperText="Modelos maiores respondem melhor e custam mais por mensagem."
+            onChange={(e) => run(() => setAiModelAction({ orgSlug, model: e.target.value }), t("modelUpdated"))}
+            helperText={t("largerModelsAnswerBetter")}
           >
             <ListSubheader>Recomendados</ListSubheader>
             {curated.map((o) => (
@@ -96,7 +97,7 @@ export function AiKeyForm({ orgSlug, state }: { orgSlug: string; state: AiKeySta
                 {o.recommended && <Chip size="small" label="recomendado" sx={{ ml: 1 }} />}
               </MenuItem>
             ))}
-            {live.length > 0 && <ListSubheader>Outros modelos da sua conta</ListSubheader>}
+            {live.length > 0 && <ListSubheader>{t("otherModelsInYour")}</ListSubheader>}
             {live.map((o) => (
               <MenuItem key={o.id} value={o.id}>
                 {o.label}
@@ -109,20 +110,20 @@ export function AiKeyForm({ orgSlug, state }: { orgSlug: string; state: AiKeySta
               variant="outlined"
               startIcon={<RefreshCw size={16} />}
               disabled={pending}
-              onClick={() => run(() => refreshAiModelsAction(orgSlug), "Lista de modelos atualizada.")}
+              onClick={() => run(() => refreshAiModelsAction(orgSlug), t("modelListUpdated"))}
             >
-              Atualizar modelos
+              {t("refreshModels")}
             </Button>
             <Button variant="outlined" disabled={pending} onClick={() => setReplacing(true)}>
-              Trocar chave
+              {t("changeKey")}
             </Button>
             <Button
               color="error"
               variant="outlined"
               disabled={pending}
               onClick={() => {
-                if (window.confirm("Remover sua chave? O agente volta a usar a IA da plataforma.")) {
-                  run(() => removeAiKeyAction(orgSlug), "Chave removida.");
+                if (window.confirm(t("removeYourKeyThe"))) {
+                  run(() => removeAiKeyAction(orgSlug), t("keyRemoved"));
                 }
               }}
             >
@@ -131,7 +132,7 @@ export function AiKeyForm({ orgSlug, state }: { orgSlug: string; state: AiKeySta
           </Stack>
           {state.fetchedAt && (
             <Typography variant="caption" color="text.secondary">
-              Lista de modelos lida da sua conta em {new Date(state.fetchedAt).toLocaleString("pt-BR")}.
+              {t("modelsFetchedAt", { date: new Date(state.fetchedAt).toLocaleString() })}
             </Typography>
           )}
         </>
@@ -141,10 +142,10 @@ export function AiKeyForm({ orgSlug, state }: { orgSlug: string; state: AiKeySta
           spacing={2}
           onSubmit={(e) => {
             e.preventDefault();
-            run(() => saveAiKeyAction({ orgSlug, provider, apiKey }), "Chave conectada.");
+            run(() => saveAiKeyAction({ orgSlug, provider, apiKey }), t("keyConnected"));
           }}
         >
-          <TextField select label="Provedor" value={provider} onChange={(e) => setProvider(e.target.value as AiProvider)}>
+          <TextField select label={t("provider")} value={provider} onChange={(e) => setProvider(e.target.value as AiProvider)}>
             {AI_PROVIDERS.map((p) => (
               <MenuItem key={p} value={p}>
                 {AI_PROVIDER_LABEL[p]}
@@ -152,7 +153,7 @@ export function AiKeyForm({ orgSlug, state }: { orgSlug: string; state: AiKeySta
             ))}
           </TextField>
           <TextField
-            label="Chave de API"
+            label={t("apiKey")}
             type="password"
             autoComplete="off"
             value={apiKey}
@@ -160,21 +161,17 @@ export function AiKeyForm({ orgSlug, state }: { orgSlug: string; state: AiKeySta
             placeholder={provider === "anthropic" ? "sk-ant-…" : "sk-…"}
             helperText={
               <>
-                Crie em{" "}
-                <a href={KEY_HELP[provider].url} target="_blank" rel="noopener noreferrer">
-                  {KEY_HELP[provider].text}
-                </a>
-                . Guardamos a chave criptografada e nunca a mostramos de novo.
+                {t.rich("keyHelp", { link: () => <a href={KEY_HELP[provider].url} target="_blank" rel="noopener noreferrer">{KEY_HELP[provider].text}</a> })}
               </>
             }
           />
           <Stack direction="row" spacing={1}>
             <Button type="submit" variant="contained" disabled={pending || !apiKey.trim()}>
-              {pending ? "Verificando…" : "Verificar e conectar"}
+              {pending ? t("verifying") : t("verifyAndConnect")}
             </Button>
             {replacing && (
               <Button disabled={pending} onClick={() => setReplacing(false)}>
-                Cancelar
+                {t("cancel")}
               </Button>
             )}
           </Stack>

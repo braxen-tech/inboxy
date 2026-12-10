@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -28,18 +29,15 @@ interface Props {
   flash: string | null;
 }
 
-const FLASH: Record<string, { type: "success" | "error"; text: string }> = {
-  connected: { type: "success", text: "Google Agenda conectado. Confira as regras de horário abaixo." },
-  denied: { type: "error", text: "A conexão foi cancelada no Google." },
-  missing_scope: {
-    type: "error",
-    text: "Marque a permissão de ver e editar eventos da agenda na tela do Google e tente de novo.",
-  },
-  no_refresh_token: { type: "error", text: "O Google não liberou o acesso contínuo. Tente conectar de novo." },
-  not_configured: { type: "error", text: "A integração com o Google ainda não foi configurada no servidor." },
-  invalid_state: { type: "error", text: "A conexão expirou. Clique em conectar de novo." },
-  forbidden: { type: "error", text: "Apenas administradores podem conectar a agenda." },
-  failed: { type: "error", text: "Não foi possível conectar o Google Agenda. Tente de novo." },
+const FLASH: Record<string, "success" | "error"> = {
+  connected: "success",
+  denied: "error",
+  missing_scope: "error",
+  no_refresh_token: "error",
+  not_configured: "error",
+  invalid_state: "error",
+  forbidden: "error",
+  failed: "error",
 };
 
 // Monday first, Sunday last.
@@ -62,9 +60,10 @@ function connectUrl(orgSlug: string) {
 
 export function GoogleCalendarForm({ orgSlug, connection, flash }: Props) {
   const router = useRouter();
+  const t = useTranslations("calendarForm");
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(
-    flash ? (FLASH[flash] ?? null) : null,
+    flash && FLASH[flash] ? { type: FLASH[flash]!, text: t(`flash_${flash}`) } : null,
   );
 
   const rules = connection?.rules;
@@ -80,13 +79,11 @@ export function GoogleCalendarForm({ orgSlug, connection, flash }: Props) {
       <Stack spacing={2}>
         {message && <Alert severity={message.type}>{message.text}</Alert>}
         <Typography variant="body2" color="text.secondary">
-          Conecte a agenda do Google da sua empresa. O agente de IA consulta os horários livres e marca os
-          atendimentos direto nela. Você define o horário de atendimento, a duração e quantas pessoas cabem no
-          mesmo horário.
+          {t("intro")}
         </Typography>
         <Box>
           <Button variant="contained" href={connectUrl(orgSlug)}>
-            Conectar Google Agenda
+            {t("connectGoogleCalendar")}
           </Button>
         </Box>
       </Stack>
@@ -111,14 +108,14 @@ export function GoogleCalendarForm({ orgSlug, connection, flash }: Props) {
       });
       if ("error" in r && r.error) setMessage({ type: "error", text: r.error });
       else {
-        setMessage({ type: "success", text: "Regras da agenda salvas." });
+        setMessage({ type: "success", text: t("calendarRulesSaved") });
         router.refresh();
       }
     });
   }
 
   function disconnect() {
-    if (!window.confirm("Desconectar o Google Agenda? O agente para de oferecer horários.")) return;
+    if (!window.confirm(t("disconnectGoogleCalendarThe"))) return;
     setMessage(null);
     start(async () => {
       const r = await disconnectGoogleCalendarAction(orgSlug);
@@ -135,29 +132,24 @@ export function GoogleCalendarForm({ orgSlug, connection, flash }: Props) {
           severity="warning"
           action={
             <Button color="inherit" size="small" href={connectUrl(orgSlug)}>
-              Conectar de novo
+              {t("connectAgain")}
             </Button>
           }
         >
-          {connection.lastError ?? "O acesso ao Google Agenda expirou."}
+          {connection.lastError ?? t("accessToGoogleCalendar")}
         </Alert>
       ) : (
         <Stack spacing={1}>
           <Typography variant="body2" color="text.secondary">
-            Conectado{connection.accountEmail ? ` como ${connection.accountEmail}` : ""}. Cada evento com horário na
-            sua agenda ocupa uma vaga. Eventos de dia inteiro (lembretes, aniversários) não ocupam vaga.
+            {connection.accountEmail ? t("connectedAs", { email: connection.accountEmail }) : t("connectedPlain")}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            <b>Para fechar a agenda</b> (feriado, obra, férias, almoço), crie no Google Agenda um evento{" "}
-            <b>Fora do escritório</b> cobrindo o período: um horário, um dia inteiro ou vários dias. A IA não oferece
-            horários nesse período. Esse tipo de evento só existe em contas Google Workspace; numa conta Gmail comum,
-            crie um evento normal com <b>fechado</b> ou <b>closed</b> no título (ex.: &quot;Fechado - feriado&quot;),
-            que tem o mesmo efeito.
+            {t.rich("closeHelp", { b: (c: React.ReactNode) => <b>{c}</b> })}
           </Typography>
         </Stack>
       )}
 
-      <Typography variant="subtitle2">Horário de atendimento</Typography>
+      <Typography variant="subtitle2">{t("workingHours")}</Typography>
       <Stack spacing={1}>
         {DAY_ORDER.map((day) => {
           const d = days[day]!;
@@ -198,48 +190,48 @@ export function GoogleCalendarForm({ orgSlug, connection, flash }: Props) {
         <TextField
           size="small"
           type="number"
-          label="Duração do atendimento (min)"
+          label={t("appointmentLengthMin")}
           value={duration}
           onChange={(e) => setDuration(e.target.value)}
-          helperText="Serviços podem ter duração própria."
+          helperText={t("servicesCanHaveTheir")}
         />
         <TextField
           size="small"
           type="number"
-          label="Vagas por horário"
+          label={t("spotsPerTimeSlot")}
           value={capacity}
           onChange={(e) => setCapacity(e.target.value)}
-          helperText="Quantos clientes no mesmo horário. Cada serviço pode ter o seu número."
+          helperText={t("howManyCustomersAt")}
         />
         <TextField
           size="small"
           type="number"
-          label="Intervalo entre atendimentos (min)"
+          label={t("gapBetweenAppointmentsMin")}
           value={buffer}
           onChange={(e) => setBuffer(e.target.value)}
         />
         <TextField
           size="small"
           type="number"
-          label="Antecedência mínima (horas)"
+          label={t("minimumNoticeHours")}
           value={noticeHours}
           onChange={(e) => setNoticeHours(e.target.value)}
         />
         <TextField
           size="small"
-          label="Fuso horário"
+          label={t("timeZone")}
           value={timezone}
           onChange={(e) => setTimezone(e.target.value)}
-          helperText="Ex.: America/Sao_Paulo"
+          helperText={t("eGAmericaSao")}
         />
       </Box>
 
       <Stack direction="row" spacing={1}>
         <Button variant="contained" onClick={save} disabled={pending}>
-          Salvar regras
+          {t("saveRules")}
         </Button>
         <Button color="error" onClick={disconnect} disabled={pending}>
-          Desconectar
+          {t("disconnect")}
         </Button>
       </Stack>
     </Stack>

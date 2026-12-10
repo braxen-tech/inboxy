@@ -35,7 +35,10 @@ import { isComingSoon } from "@/lib/coming-soon";
 import Button from "@mui/material/Button";
 import { parseStorePage } from "@/lib/store-page";
 
-export const metadata: Metadata = { title: "Integrações · Inboxy" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("integrations");
+  return { title: `${t("pageTitle")} · Inboxy` };
+}
 
 interface ConnectionRow {
   id: string;
@@ -227,11 +230,11 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
       {locked && <IntegrationsLocked orgSlug={orgSlug} />}
 
       {atendimento && !locked && (
-        <IntegrationSection title="Conversas" description="Os canais onde o agente de IA e a sua equipe atendem os clientes.">
+        <IntegrationSection title={t("conversations")} description={t("theChannelsWhereThe")}>
         <IntegrationCard
           name="WhatsApp"
-          description="API oficial da Meta (WhatsApp Cloud API) com o agente de IA"
-          summary={isWaActive ? (wa?.config.display_phone_number ?? "Conectado") : wa?.status === "error" ? "Erro: reconecte" : t("pending")}
+          description={t("metaSOfficialApi")}
+          summary={isWaActive ? (wa?.config.display_phone_number ?? t("connected")) : wa?.status === "error" ? t("errorReconnect") : t("pending")}
           icon={<WhatsAppIcon />}
           status={isWaActive ? "active" : "pending"}
         >
@@ -249,7 +252,7 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
 
         <IntegrationCard
           name="Telegram"
-          description="Atenda pelo seu bot do Telegram com o agente de IA"
+          description={t("serveCustomersThroughYour")}
           summary={isTgActive && tg?.config.bot_username ? `@${tg.config.bot_username}` : t("pending")}
           icon={<TelegramIcon />}
           status={isTgActive ? "active" : "pending"}
@@ -265,7 +268,7 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
         <IntegrationCard
           name="Instagram Direct"
           comingSoon={isComingSoon("instagram") && !isIgActive}
-          description="A IA responde as mensagens diretas do seu Instagram profissional"
+          description={t("theAiRepliesTo")}
           summary={isIgActive ? (ig?.config.username ? `@${ig.config.username}` : "Conectado") : t("pending")}
           icon={<InstagramIcon />}
           status={isIgActive ? "active" : "pending"}
@@ -283,8 +286,8 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
         <IntegrationCard
           name="Messenger"
           comingSoon={isComingSoon("messenger") && !isFbActive}
-          description="A IA responde as mensagens da sua Página do Facebook"
-          summary={isFbActive ? (fb?.config.page_name ?? "Conectado") : t("pending")}
+          description={t("theAiRepliesTo2")}
+          summary={isFbActive ? (fb?.config.page_name ?? t("connected")) : t("pending")}
           icon={<MessengerIcon />}
           status={isFbActive ? "active" : "pending"}
         >
@@ -299,10 +302,10 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
         </IntegrationCard>
 
         <IntegrationCard
-          name="E-mail (Gmail)"
+          name={t("eMailGmail")}
           comingSoon={isComingSoon("gmail") && !isMailActive}
-          description="A IA responde os e-mails da sua caixa do Gmail, do seu próprio endereço"
-          summary={isMailActive ? (mail?.config.email_address ?? "Conectado") : mail?.status === "error" ? "Reconectar" : t("pending")}
+          description={t("theAiRepliesTo3")}
+          summary={isMailActive ? (mail?.config.email_address ?? t("connected")) : mail?.status === "error" ? "Reconectar" : t("pending")}
           icon={<EmailIcon />}
           status={isMailActive ? "active" : "pending"}
         >
@@ -310,14 +313,14 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
             orgSlug={orgSlug}
             isConnected={isMailActive}
             emailAddress={mail?.config.email_address ?? null}
-            lastError={mail?.status === "error" ? (mail.last_error ?? "A conexão com o Gmail parou. Conecte de novo.") : null}
+            lastError={mail?.status === "error" ? (mail.last_error ?? t("theGmailConnectionStopped")) : null}
             result={typeof gmail === "string" ? gmail : null}
           />
         </IntegrationCard>
 
         <IntegrationCard
           name="Chat no site"
-          description="Um chat no seu site com o mesmo agente de IA, copiando e colando um script"
+          description={t("aChatOnYour")}
           summary={isWebActive ? "Ativo" : t("pending")}
           icon={<WebChatIcon />}
           status={isWebActive ? "active" : "pending"}
@@ -329,7 +332,7 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
               active: isWebActive,
               publicKey: (webCfg.public_key as string | undefined) ?? null,
               title: (webCfg.title as string | undefined) ?? org.name ?? "",
-              welcomeMessage: (webCfg.welcome_message as string | undefined) ?? "Olá! Como posso ajudar?",
+              welcomeMessage: (webCfg.welcome_message as string | undefined) ?? t("hiHowCanI"),
               primaryColor: (webCfg.primary_color as string | undefined) ?? "#2B3BFF",
               position: webCfg.position === "left" ? "left" : "right",
               allowedOrigins: Array.isArray(webCfg.allowed_origins) ? (webCfg.allowed_origins as string[]) : [],
@@ -341,29 +344,28 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
 
       {!atendimento && criador && (
         <IntegrationSection
-          title="Conversas"
-          description="Onde a IA conversa com o seu público. As conversas aparecem em Conversas, e você ou a sua equipe respondem quando a IA transferir."
+          title={t("conversations")}
+          description={t("whereTheAiTalks")}
         >
           <IntegrationCard
-            name="IA na sua loja"
-            description="Tira dúvidas sobre os seus cursos, produtos e mentorias e envia o link de compra"
-            summary={storeAiOn ? "Ativa na sua loja" : "Desligada"}
+            name={t("aiInYourStore")}
+            description={t("answersQuestionsAboutYour")}
+            summary={storeAiOn ? t("activeInYourStore") : t("off")}
             icon={<WebChatIcon />}
             status={storeAiOn ? "active" : "pending"}
           >
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              A IA aparece no canto das páginas da sua loja e já conhece tudo o que você vende: preços, descrições, aulas,
-              perguntas frequentes e garantia. Ligue, escolha se ela abre sozinha e publique no editor.
+              {t("theAiShowsUp")}
             </Typography>
             <Button variant="contained" color="secondary" href={`/editor/${orgSlug}?tab=ia`}>
-              {storeAiOn ? "Ajustar no editor" : "Ligar no editor"}
+              {storeAiOn ? t("adjustInTheEditor") : t("turnOnInThe")}
             </Button>
           </IntegrationCard>
           {[
-            { name: "WhatsApp", description: "A IA responde no seu WhatsApp", icon: <WhatsAppIcon /> },
-            { name: "Instagram Direct", description: "A IA responde as mensagens diretas do seu Instagram", icon: <InstagramIcon /> },
-            { name: "Messenger", description: "A IA responde as mensagens da sua Página do Facebook", icon: <MessengerIcon /> },
-            { name: "Telegram", description: "A IA responde no seu bot do Telegram", icon: <TelegramIcon /> },
+            { name: "WhatsApp", description: t("theAiRepliesOn"), icon: <WhatsAppIcon /> },
+            { name: "Instagram Direct", description: t("theAiRepliesTo4"), icon: <InstagramIcon /> },
+            { name: "Messenger", description: t("theAiRepliesTo2"), icon: <MessengerIcon /> },
+            { name: "Telegram", description: t("theAiRepliesIn"), icon: <TelegramIcon /> },
           ].map((c) => (
             <IntegrationCard key={c.name} name={c.name} description={c.description} summary="" icon={c.icon} status="pending" comingSoon>
               {null}
@@ -374,8 +376,8 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
 
       {atendimento && !locked && (
         <IntegrationSection
-          title="Pagamentos pelo chat"
-          description="Conecte a sua própria conta. A IA envia o link de pagamento (Pix, boleto ou cartão) e o dinheiro cai direto na sua conta. Se conectar mais de um, escolha qual a IA usa."
+          title={t("paymentsInTheChat")}
+          description={t("connectYourOwnAccount")}
         >
           {PAYMENT_PROVIDER_KINDS.map((kind) => {
             const conn = payments.get(kind) ?? null;
@@ -384,8 +386,8 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
               <IntegrationCard
                 key={kind}
                 name={PAYMENT_PROVIDER_LABELS[kind]}
-                description={PAYMENT_DESCRIPTIONS[kind]}
-                summary={isActive ? `${conn?.isDefault ? "Usado pela IA" : "Conectado"}${conn?.mode === "test" ? " · teste" : ""}` : t("pending")}
+                description={t(`payDesc_${kind}`)}
+                summary={isActive ? `${conn?.isDefault ? t("usedByAi") : t("connected")}${conn?.mode === "test" ? ` · ${t("test")}` : ""}` : t("pending")}
                 icon={<PaymentsIcon />}
                 status={isActive ? "active" : "pending"}
               >
@@ -397,15 +399,15 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
       )}
 
       {!locked && (
-        <IntegrationSection title="Agenda" description="Para a IA consultar horários livres e marcar atendimentos.">
+        <IntegrationSection title={t("calendar")} description={t("soTheAiCan")}>
         <IntegrationCard
-          name="Google Agenda"
-          description="Agendamentos pela IA direto na agenda do Google da empresa, com vagas por horário"
+          name={t("googleCalendar")}
+          description={t("aiBookingsStraightInto")}
           summary={
             calendar
               ? calendar.status === "error"
                 ? "Reconectar"
-                : (calendar.account_email ?? "Conectado")
+                : (calendar.account_email ?? t("connected"))
               : t("pending")
           }
           icon={<CalendarIcon />}
@@ -431,16 +433,16 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
 
       {/* The own AI key never talks to customers, so it isn't locked: on "Conecte sua IA" it comes first. */}
       {atendimento && (
-        <IntegrationSection title="Inteligência artificial" description="Opcional nos planos com IA inclusa. Obrigatória no plano Conecte sua IA.">
+        <IntegrationSection title={t("artificialIntelligence")} description={t("optionalOnPlansWith")}>
         <IntegrationCard
-          name="IA própria (OpenAI / Anthropic)"
-          description="Use sua chave de API: o consumo de tokens vai para a sua conta"
+          name={t("yourOwnAiOpenai")}
+          description={t("useYourApiKey")}
           summary={
             aiProvider
-              ? `${AI_PROVIDER_LABEL[aiProvider]} · ${org.model}${org.ai_key_status === "invalid" ? " · chave recusada" : ""}`
+              ? `${AI_PROVIDER_LABEL[aiProvider]} · ${org.model}${org.ai_key_status === "invalid" ? ` · ${t("keyRejected")}` : ""}`
               : plan.aiIncluded
-                ? "Usando a IA da plataforma"
-                : "Obrigatória no seu plano: conecte sua chave"
+                ? t("usingThePlatformS")
+                : t("requiredOnYourPlan")
           }
           icon={<AiIcon />}
           status={aiProvider && org.ai_key_status !== "invalid" ? "active" : "pending"}
@@ -463,13 +465,13 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
 
       {atendimento && (
         <IntegrationSection
-          title="Claude, ChatGPT e outros apps"
-          description="Consulte leads e conversas e responda clientes pelo seu assistente de IA (MCP)."
+          title={t("claudeChatgptAndOther")}
+          description={t("lookUpLeadsAnd")}
         >
           <IntegrationCard
-            name="Conexão MCP"
-            description="Use o Inboxy dentro do Claude, do ChatGPT ou do seu próprio sistema"
-            summary={apiKeys.length ? `${apiKeys.length} chave${apiKeys.length > 1 ? "s" : ""} ativa${apiKeys.length > 1 ? "s" : ""}` : apiAllowed ? "Nenhuma chave criada" : "Plano Profissional ou superior"}
+            name={t("mcpConnection")}
+            description={t("useInboxyInsideClaude")}
+            summary={apiKeys.length ? t("activeKeys", { count: apiKeys.length }) : apiAllowed ? t("noKeysYet") : t("professionalPlanOrHigher")}
             icon={<PlugZap size={20} />}
             status={apiKeys.length ? "active" : "pending"}
           >
@@ -479,7 +481,7 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
       )}
 
       {criador && (
-        <IntegrationSection title="Loja do Criador" description="Recebimentos da loja, dos cursos e das mentorias.">
+        <IntegrationSection title={t("creatorStore")} description={t("payoutsFromTheStore")}>
         <IntegrationCard
           name="Stripe"
           description={t("stripeDescription")}
@@ -507,11 +509,6 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
   );
 }
 
-const PAYMENT_DESCRIPTIONS: Record<PaymentProviderKind, string> = {
-  asaas: "Pix, boleto e cartão na sua conta Asaas",
-  mercadopago: "Pix, boleto e cartão na sua conta Mercado Pago",
-  stripe: "Cartão, Pix e boleto na sua conta Stripe",
-};
 
 /** A titled group of integration cards (conversations, payments, calendar, AI…). */
 function IntegrationSection({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {

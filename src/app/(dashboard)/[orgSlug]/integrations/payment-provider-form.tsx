@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -29,39 +30,40 @@ interface ProviderHelp {
   docsLabel: string;
 }
 
+/** Text values are keys in the paymentsForm messages. */
 export const PAYMENT_PROVIDER_HELP: Record<PaymentProviderKind, ProviderHelp> = {
   asaas: {
-    keyLabel: "Chave de API do Asaas",
+    keyLabel: "help0",
     placeholder: "$aact_prod_…",
     steps: [
-      "Entre na sua conta Asaas.",
-      "Abra Integrações → Chaves de API e gere uma chave.",
-      "Copie a chave inteira e cole abaixo.",
+      "help1",
+      "help2",
+      "help3",
     ],
     docsUrl: "https://www.asaas.com/customerApiAccessToken/index",
-    docsLabel: "Abrir chaves de API do Asaas",
+    docsLabel: "help4",
   },
   mercadopago: {
-    keyLabel: "Access Token do Mercado Pago",
+    keyLabel: "help5",
     placeholder: "APP_USR-…",
     steps: [
-      "Entre em Mercado Pago Developers → Suas integrações e crie uma aplicação (Checkout Pro).",
-      "Em Credenciais de produção, copie o Access Token (começa com APP_USR-).",
-      "Para testar antes, use o Access Token da sua conta de teste do Mercado Pago (seletor Teste no painel).",
+      "help6",
+      "help7",
+      "help8",
     ],
     docsUrl: "https://www.mercadopago.com.br/developers/panel/app",
-    docsLabel: "Abrir suas integrações no Mercado Pago",
+    docsLabel: "help9",
   },
   stripe: {
-    keyLabel: "Chave restrita do Stripe",
+    keyLabel: "help10",
     placeholder: "rk_live_…",
     steps: [
-      "No Stripe, abra Desenvolvedores → Chaves de API → Criar chave restrita.",
-      "Dê permissão de gravação em Checkout Sessions e em Webhook Endpoints. O resto pode ficar sem acesso.",
-      "Para Pix e boleto, ative esses meios em Configurações → Formas de pagamento.",
+      "help11",
+      "help12",
+      "help13",
     ],
     docsUrl: "https://dashboard.stripe.com/apikeys",
-    docsLabel: "Abrir chaves de API do Stripe",
+    docsLabel: "help14",
   },
 };
 
@@ -80,6 +82,7 @@ export function PaymentProviderForm({
   /** The plan (or an admin exception) includes chat payments. */
   allowed: boolean;
 }) {
+  const t = useTranslations("paymentsForm");
   const router = useRouter();
   const help = PAYMENT_PROVIDER_HELP[provider];
   const [apiKey, setApiKey] = useState("");
@@ -92,7 +95,7 @@ export function PaymentProviderForm({
   if (!allowed) {
     return (
       <Typography variant="body2" color="text.secondary">
-        A cobrança pelo chat faz parte do plano Profissional ou superior. Troque de plano em Assinatura para liberar.
+        {t("chargingInTheChat")}
       </Typography>
     );
   }
@@ -108,8 +111,8 @@ export function PaymentProviderForm({
       setReplacing(false);
       setNotice(
         r.mode === "test"
-          ? `${label} conectado em modo de teste. As cobranças não movimentam dinheiro de verdade.`
-          : `${label} conectado. A IA já pode enviar links de pagamento.`,
+          ? t("connectedTest", { label })
+          : t("connectedLive", { label }),
       );
       router.refresh();
     });
@@ -119,9 +122,7 @@ export function PaymentProviderForm({
     <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start", color: "text.secondary" }}>
       <ShieldCheck size={16} style={{ flexShrink: 0, marginTop: 2 }} />
       <Typography variant="caption">
-        A chave é guardada criptografada (AES-256) e só o servidor do Inboxy a usa, para gerar links de pagamento e
-        confirmar pagamentos. Depois de salva, ela não aparece mais em nenhuma tela, nem para você nem para a equipe do Inboxy. O dinheiro cai
-        direto na sua conta {label}. Você pode revogar a chave no {label} a qualquer momento.
+        {t("security", { label })}
       </Typography>
     </Stack>
   );
@@ -131,9 +132,9 @@ export function PaymentProviderForm({
       {active && connection && (
         <Stack spacing={1.5}>
           <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", alignItems: "center" }}>
-            <Chip size="small" color="success" label="Conectado" />
-            <Chip size="small" variant="outlined" color={connection.mode === "test" ? "warning" : "default"} label={connection.mode === "test" ? "Modo de teste" : "Produção"} />
-            {connection.isDefault && <Chip size="small" color="primary" label="Usado pela IA para cobrar" />}
+            <Chip size="small" color="success" label={t("connected")} />
+            <Chip size="small" variant="outlined" color={connection.mode === "test" ? "warning" : "default"} label={connection.mode === "test" ? t("testMode") : t("production")} />
+            {connection.isDefault && <Chip size="small" color="primary" label={t("usedByTheAi")} />}
           </Stack>
           {connection.accountName && (
             <Typography variant="body2">
@@ -152,19 +153,19 @@ export function PaymentProviderForm({
                 })
               }
             >
-              Usar o {label} para cobrar
+              {t("useForCharging", { label })}
             </Button>
           )}
           <Stack direction="row" spacing={1}>
             <Button size="small" onClick={() => setReplacing((v) => !v)} disabled={pending}>
-              {replacing ? "Cancelar troca" : "Trocar chave"}
+              {replacing ? t("cancelChange") : t("changeKey")}
             </Button>
             <Button
               size="small"
               color="error"
               disabled={pending}
               onClick={() => {
-                if (!window.confirm(`Desconectar o ${label}? A chave é apagada e a IA para de cobrar por ele.`)) return;
+                if (!window.confirm(t("confirmDisconnect", { label }))) return;
                 start(async () => {
                   const r = await disconnectPaymentsAction(orgSlug, connection.id);
                   if ("error" in r && r.error) return setError(r.error);
@@ -172,32 +173,32 @@ export function PaymentProviderForm({
                 });
               }}
             >
-              Desconectar
+              {t("disconnect")}
             </Button>
           </Stack>
         </Stack>
       )}
 
       {connection?.status === "error" && (
-        <Alert severity="warning">A última conexão não terminou. Cole a chave de novo para tentar outra vez.</Alert>
+        <Alert severity="warning">{t("theLastConnectionDidn")}</Alert>
       )}
 
       {(!active || replacing) && (
         <Stack component="form" spacing={2} onSubmit={connect}>
           <Stack component="ol" spacing={0.5} sx={{ m: 0, pl: 2.5 }}>
-            {help.steps.map((step) => (
+            {help.steps.map((k) => t(k)).map((step) => (
               <Typography key={step} component="li" variant="body2" color="text.secondary">
                 {step}
               </Typography>
             ))}
           </Stack>
           <Link href={help.docsUrl} target="_blank" rel="noreferrer" variant="body2" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-            {help.docsLabel} <ExternalLink size={14} />
+            {t(help.docsLabel)} <ExternalLink size={14} />
           </Link>
           <TextField
             size="small"
             type="password"
-            label={help.keyLabel}
+            label={t(help.keyLabel)}
             placeholder={help.placeholder}
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value.trim())}
@@ -206,7 +207,7 @@ export function PaymentProviderForm({
             slotProps={{ htmlInput: { "data-sensitive": true, spellCheck: false } }}
           />
           <Button type="submit" variant="contained" disabled={pending || apiKey.length < 20}>
-            {pending ? "Verificando a chave…" : active ? "Salvar nova chave" : `Conectar ${label}`}
+            {pending ? t("checkingKey") : active ? t("saveNewKey") : t("connectX", { label })}
           </Button>
         </Stack>
       )}

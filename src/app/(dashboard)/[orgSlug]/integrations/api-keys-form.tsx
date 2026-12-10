@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -16,6 +17,7 @@ import type { ApiKeyRow } from "@/application/services/api-keys";
 import { createApiKeyAction, revokeApiKeyAction } from "./api-key-actions";
 
 function CopyLine({ label, value }: { label: string; value: string }) {
+  const t = useTranslations("apiKeysForm");
   const [copied, setCopied] = useState(false);
   return (
     <Stack spacing={0.5}>
@@ -34,7 +36,7 @@ function CopyLine({ label, value }: { label: string; value: string }) {
             setCopied(true);
           }}
         >
-          {copied ? "Copiado" : "Copiar"}
+          {copied ? t("copied") : t("copy")}
         </Button>
       </Stack>
     </Stack>
@@ -53,6 +55,7 @@ export function ApiKeysForm({
   keys: ApiKeyRow[];
   allowed: boolean;
 }) {
+  const t = useTranslations("apiKeysForm");
   const router = useRouter();
   const [name, setName] = useState("Claude");
   const [canWrite, setCanWrite] = useState(false);
@@ -63,7 +66,7 @@ export function ApiKeysForm({
   if (!allowed) {
     return (
       <Typography variant="body2" color="text.secondary">
-        A conexão com Claude e ChatGPT faz parte do plano Profissional ou superior. Troque de plano em Assinatura para liberar.
+        {t("theClaudeAndChatgpt")}
       </Typography>
     );
   }
@@ -71,15 +74,14 @@ export function ApiKeysForm({
   return (
     <Stack spacing={2}>
       <Typography variant="body2" color="text.secondary">
-        Conecte o Inboxy ao Claude, ao ChatGPT ou a outro app compatível com MCP e pergunte, por exemplo, &quot;quais leads
-        estão aguardando pagamento?&quot; ou &quot;resuma as conversas que esperam atendimento&quot;.
+        {t("intro")}
       </Typography>
-      <CopyLine label="Endereço do servidor MCP" value={mcpUrl} />
+      <CopyLine label={t("mcpServerAddress")} value={mcpUrl} />
       <Stack component="ol" spacing={0.5} sx={{ m: 0, pl: 2.5 }}>
         {[
-          "Crie uma chave abaixo e copie.",
-          "No Claude (Configurações → Conectores → Adicionar conector personalizado) ou no ChatGPT (modo desenvolvedor → Conectores), informe o endereço acima.",
-          "Quando o app pedir autenticação, use o cabeçalho Authorization: Bearer seguido da chave. No Claude Code: claude mcp add --transport http inboxy <endereço> --header \"Authorization: Bearer <chave>\".",
+          t("step1"),
+          t("step2"),
+          t("step3"),
         ].map((step) => (
           <Typography key={step} component="li" variant="body2" color="text.secondary">
             {step}
@@ -90,7 +92,7 @@ export function ApiKeysForm({
       {newKey && (
         <Alert severity="success" onClose={() => setNewKey(null)}>
           <Stack spacing={1}>
-            <Typography variant="body2">Copie a chave agora. Ela não aparece de novo.</Typography>
+            <Typography variant="body2">{t("copyTheKeyNow")}</Typography>
             <CopyLine label="Chave" value={newKey} />
           </Stack>
         </Alert>
@@ -111,13 +113,13 @@ export function ApiKeysForm({
           });
         }}
       >
-        <TextField size="small" label="Nome da chave" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Claude do João" />
+        <TextField size="small" label={t("keyName")} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("eGJoO")} />
         <FormControlLabel
           control={<Checkbox checked={canWrite} onChange={(e) => setCanWrite(e.target.checked)} />}
-          label={<Typography variant="body2">Permitir responder clientes e criar notas (sem isso, só consulta)</Typography>}
+          label={<Typography variant="body2">{t("allowReplyingToCustomers")}</Typography>}
         />
         <Button type="submit" variant="contained" disabled={pending || !name.trim()}>
-          {pending ? "Criando…" : "Criar chave"}
+          {pending ? "Criando…" : t("createKey")}
         </Button>
       </Stack>
 
@@ -131,9 +133,9 @@ export function ApiKeysForm({
               <Typography variant="caption" color="text.secondary">
                 {k.prefix}…
               </Typography>
-              <Chip size="small" variant="outlined" label={k.scopes.includes("write") ? "Consulta e respostas" : "Só consulta"} />
+              <Chip size="small" variant="outlined" label={k.scopes.includes("write") ? t("readAndReply") : t("readOnly")} />
               <Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>
-                {k.lastUsedAt ? `Usada em ${new Date(k.lastUsedAt).toLocaleString("pt-BR")}` : "Nunca usada"}
+                {k.lastUsedAt ? t("usedAt", { date: new Date(k.lastUsedAt).toLocaleString() }) : t("neverUsed")}
               </Typography>
               <Button
                 size="small"
@@ -148,7 +150,7 @@ export function ApiKeysForm({
                   });
                 }}
               >
-                Revogar
+                {t("revoke")}
               </Button>
             </Stack>
           ))}
@@ -159,8 +161,7 @@ export function ApiKeysForm({
       <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start", color: "text.secondary" }}>
         <ShieldCheck size={16} style={{ flexShrink: 0, marginTop: 2 }} />
         <Typography variant="caption">
-          A chave dá acesso aos dados desta empresa: trate como uma senha. O Inboxy guarda só uma impressão digital dela
-          (hash), então nem a nossa equipe consegue vê-la. Revogue a qualquer momento.
+          {t("securityNote")}
         </Typography>
       </Stack>
     </Stack>
