@@ -1,6 +1,8 @@
 import { creatorMarketingEnabled } from "@/lib/features";
 import Link from "next/link";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { dataText, localizeComparison } from "@/i18n/data-text";
 import { PLAN_COMPARISON, PLAN_COMPARISON_FOOTNOTE, type PlanComparisonRow, type PlanComparisonValue, type PlanId } from "@/lib/plans";
 
 /* ---------- Icons (Lucide-style strokes) ---------- */
@@ -31,6 +33,7 @@ export function Loader() {
 
 /* ---------- Nav ---------- */
 export function Nav({ links, cta, switchLink }: { links: { href: string; label: string }[]; cta: { href: string; label: string }; switchLink?: { href: string; label: string } }) {
+  const t = useTranslations("siteParts");
   return (
     <header className="nav" id="nav">
       <nav className="nav__links" aria-label="Principal">
@@ -39,9 +42,9 @@ export function Nav({ links, cta, switchLink }: { links: { href: string; label: 
         ))}
         {switchLink && <Link href={switchLink.href}>{switchLink.label}</Link>}
       </nav>
-      <Link className="nav__logo" href="/" aria-label="Inboxy, início"><LogoMark />Inboxy</Link>
+      <Link className="nav__logo" href="/" aria-label={t("inboxyHome")}><LogoMark />Inboxy</Link>
       <div className="nav__cta">
-        <Link className="login" href="/login">Entrar</Link>
+        <Link className="login" href="/login">{t("signIn")}</Link>
         <a className="btn btn--ink" href={cta.href}>{cta.label}</a>
       </div>
     </header>
@@ -63,8 +66,9 @@ export function Hero({
   phone: ReactNode;
   floats: ReactNode;
 }) {
+  const t = useTranslations("siteParts");
   return (
-    <section className="hero" id="hero" aria-label="Apresentação">
+    <section className="hero" id="hero" aria-label={t("introduction")}>
       <div className="hero__words" aria-hidden="true">
         <span className="line w1"><span className="display split">{words[0]}</span></span>
         <span className="line w2"><span className="display split">{words[1]}</span></span>
@@ -138,22 +142,23 @@ export function StorePhone({ initial, name, url, chips, products, cta, coverTone
 }
 
 export function ChatPhone() {
+  const t = useTranslations("siteParts");
   return (
     <Phone>
       <div className="chat__head">
         <div className="chat__av">S</div>
-        <div><b>Clínica Sorriso</b><small>Agente IA online</small></div>
+        <div><b>{t("smileClinic")}</b><small>{t("aiAgentOnline")}</small></div>
       </div>
       <div className="chat__body">
-        <div className="bub bub--in" data-msg>Oi! Vocês têm horário amanhã à tarde?<small>14:02</small></div>
-        <div className="bub bub--bot" data-msg>Temos sim! 14h ou 16h. Qual fica melhor pra você?<small>Agente IA · 14:02</small></div>
-        <div className="bub bub--in" data-msg>16h. Quanto custa a avaliação?<small>14:03</small></div>
-        <div className="bub bub--bot" data-msg>R$ 120. Já deixei reservado — é só confirmar o pagamento:<small>Agente IA · 14:03</small></div>
+        <div className="bub bub--in" data-msg>{t("hiDoYouHave")}<small>14:02</small></div>
+        <div className="bub bub--bot" data-msg>{t("weDo2Pm")}<small>{t("aiAgent202")}</small></div>
+        <div className="bub bub--in" data-msg>{t("n4PmHowMuch")}<small>14:03</small></div>
+        <div className="bub bub--bot" data-msg>{t("r120IVe")}<small>{t("aiAgent203")}</small></div>
         <div className="chat__pay" data-msg>
           <div className="prod__t t-yellow" style={{ width: 34, height: 34 }}>R$</div>
-          <div><b>Avaliação · amanhã 16h</b><small>R$ 120,00 · Pix, boleto ou cartão</small></div>
+          <div><b>{t("assessmentTomorrow4Pm")}</b><small>{t("r12000Pix")}</small></div>
         </div>
-        <div className="bub bub--in" data-msg>Pago! ✓<small>14:05</small></div>
+        <div className="bub bub--in" data-msg>{t("paid")}<small>14:05</small></div>
       </div>
       <div className="chat__input">Mensagem</div>
     </Phone>
@@ -162,29 +167,30 @@ export function ChatPhone() {
 
 /* ---------- Dashboard mock ---------- */
 export function Dashboard() {
+  const t = useTranslations("siteParts");
   return (
     <div className="dash" id="bizDash">
       <div className="dash__side"><b>i</b><i className="on" /><i /><i /><i /><i /></div>
       <div className="dash__main">
-        <div className="dash__top"><h4>Inbox · Novembro</h4><span className="live">Agente online</span></div>
+        <div className="dash__top"><h4>{t("inboxNovember")}</h4><span className="live">{t("agentOnline")}</span></div>
         <div className="dash__stats" id="dStats">
-          <div className="st"><span>Recebido pelo chat</span><strong data-count="12480" data-prefix="R$ ">R$ 0</strong><em>Pix · boleto · cartão</em></div>
+          <div className="st"><span>{t("receivedViaChat")}</span><strong data-count="12480" data-prefix="R$ ">R$ 0</strong><em>{t("pixBoletoCard")}</em></div>
           <div className="st"><span>Conversas</span><strong data-count="1932">0</strong><em>3 canais</em></div>
-          <div className="st"><span>Leads interessados</span><strong data-count="214">0</strong><em>pela IA</em></div>
+          <div className="st"><span>{t("interestedLeads")}</span><strong data-count="214">0</strong><em>{t("byTheAi")}</em></div>
         </div>
         <div className="dash__row">
           <div className="dash__chart" id="dChart">
-            <span className="label" style={{ color: "var(--ink-muted)" }}>Novos leads por semana</span>
+            <span className="label" style={{ color: "var(--ink-muted)" }}>{t("newLeadsPerWeek")}</span>
             <div className="bars">
               {[35, 48, 42, 60, 55, 72].map((h, i) => <span key={i} style={{ height: `${h}%` }} />)}
               <span className="on" style={{ height: "96%" }} />
             </div>
           </div>
           <div className="dash__inbox" id="dInbox">
-            <div className="msg"><i className="t-coral">A</i><div><b>Ana · WhatsApp</b><small>Agendado para 16h ✓</small></div><u>IA</u></div>
-            <div className="msg"><i className="t-yellow">J</i><div><b>João · Telegram</b><small>Link de pagamento enviado</small></div><u>IA</u></div>
-            <div className="msg"><i className="t-blue">P</i><div><b>Paula · WhatsApp</b><small>Quero falar com atendente</small></div><u className="h">humano</u></div>
-            <div className="msg"><i className="t-ink">L</i><div><b>Lucas · Site</b><small>Vocês atendem sábado?</small></div><u>IA</u></div>
+            <div className="msg"><i className="t-coral">A</i><div><b>{t("anaWhatsapp")}</b><small>{t("bookedFor4Pm")}</small></div><u>IA</u></div>
+            <div className="msg"><i className="t-yellow">J</i><div><b>{t("joOTelegram")}</b><small>{t("paymentLinkSent")}</small></div><u>IA</u></div>
+            <div className="msg"><i className="t-blue">P</i><div><b>{t("paulaWhatsapp")}</b><small>{t("iWantToTalk")}</small></div><u className="h">humano</u></div>
+            <div className="msg"><i className="t-ink">L</i><div><b>{t("lucasWebsite")}</b><small>{t("areYouOpenOn")}</small></div><u>IA</u></div>
           </div>
         </div>
       </div>
@@ -259,9 +265,10 @@ export function GiantWord({ text }: { text: string }) {
 
 export type Step = { k: string; title: string; text: string; meta: string; color: string };
 export function Steps({ title, steps }: { title: string; steps: Step[] }) {
+  const t = useTranslations("siteParts");
   return (
-    <section className="steps" aria-label="Como funciona" id="como-funciona">
-      <div className="steps__head"><h2>{title}</h2><span className="label">Como funciona</span></div>
+    <section className="steps" aria-label={t("howItWorks")} id="como-funciona">
+      <div className="steps__head"><h2>{title}</h2><span className="label">{t("howItWorks")}</span></div>
       {steps.map((s, i) => (
         <div className={`step c-${s.color}`} key={s.k}>
           <div className="k" style={i === steps.length - 1 && s.color === "ink" ? { color: "var(--yellow)" } : undefined}>{s.k}</div>
@@ -305,6 +312,7 @@ export function Bridge({ color, shape, label, title, text, href, cta }: { color:
 }
 
 export function Footer({ id, title, text, primary, secondary }: { id: string; title: ReactNode; text: string; primary: { href: string; label: string; external?: boolean }; secondary: { href: string; label: string; external?: boolean } }) {
+  const t = useTranslations("siteParts");
   const creators = creatorMarketingEnabled();
   const ext = (e?: boolean) => (e ? { target: "_blank", rel: "noopener noreferrer" } : {});
   return (
@@ -320,12 +328,12 @@ export function Footer({ id, title, text, primary, secondary }: { id: string; ti
         </div>
       </div>
       <div className="foot">
-        <div><h5 className="label">Produto</h5><Link href="/">Para empresas</Link>{creators && <Link href="/creators">Para criadores</Link>}<Link href="/login">Entrar</Link></div>
-        <div><h5 className="label">Empresas</h5><Link href="/#painel">Inbox e leads</Link><Link href="/#agente">Agente IA</Link><Link href="/#como-funciona">Como funciona</Link></div>
-        {creators && <div><h5 className="label">Criadores</h5><Link href="/creators#recursos">Loja</Link><Link href="/creators#recursos">Cursos</Link><Link href="/creators#precos">Preços</Link></div>}
-        <div><h5 className="label">Inboxy</h5><span style={{ color: "#a3a09a", lineHeight: "30px", fontSize: 15 }}>Um produto Braxen Tech</span></div>
+        <div><h5 className="label">Produto</h5><Link href="/">{t("forBusiness")}</Link>{creators && <Link href="/creators">{t("forCreators")}</Link>}<Link href="/login">{t("signIn")}</Link></div>
+        <div><h5 className="label">Empresas</h5><Link href="/#painel">{t("inboxAndLeads")}</Link><Link href="/#agente">{t("aiAgent")}</Link><Link href="/#como-funciona">{t("howItWorks")}</Link></div>
+        {creators && <div><h5 className="label">Criadores</h5><Link href="/creators#recursos">Loja</Link><Link href="/creators#recursos">Cursos</Link><Link href="/creators#precos">{t("pricing")}</Link></div>}
+        <div><h5 className="label">Inboxy</h5><span style={{ color: "#a3a09a", lineHeight: "30px", fontSize: 15 }}>{t("aBraxenTechProduct")}</span></div>
       </div>
-      <div className="legal"><span>© {new Date().getFullYear()} Inboxy · Braxen Tech</span><span><Link href="/privacy">Privacidade</Link> · <Link href="/terms">Termos de uso</Link></span></div>
+      <div className="legal"><span>© {new Date().getFullYear()} Inboxy · Braxen Tech</span><span><Link href="/privacy">{t("privacy")}</Link> · <Link href="/terms">{t("termsOfUse")}</Link></span></div>
       <div className="mega" aria-hidden="true" id="mega">Inboxy</div>
     </footer>
   );
@@ -339,26 +347,29 @@ export function Pricing({
   id: string; title: ReactNode; lead: string; plans: PricingPlan[]; trialDays: number;
   comparison?: { section: string; rows: PlanComparisonRow[] }[]; footnote?: string | null;
 }) {
+  const t = useTranslations("siteParts");
+  const locale = useLocale();
+  const rows = localizeComparison(comparison, locale);
   return (
-    <section className="pricing" id={id} aria-label="Planos e preços">
-      <div className="steps__head"><h2>{title}</h2><span className="label">Planos</span></div>
+    <section className="pricing" id={id} aria-label={t("plansAndPricing")}>
+      <div className="steps__head"><h2>{title}</h2><span className="label">{t("plans")}</span></div>
       <p className="pricing__lead">{lead}</p>
       <div className="pricing__grid">
         {plans.map((p) => (
           <article key={p.id} className={`pricing__card${p.featured ? " pricing__card--featured" : ""}`}>
-            {p.featured && <span className="label pricing__badge">Mais escolhido</span>}
+            {p.featured && <span className="label pricing__badge">{t("mostPopular")}</span>}
             <h3>{p.name}</h3>
             <p className="pricing__tag">{p.tagline}</p>
-            <div className="pricing__price">R$ {p.price}<small>/mês</small></div>
+            <div className="pricing__price">R$ {p.price}<small>{t("mo")}</small></div>
             <ul>{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
             <a className={`btn ${p.featured ? "btn--ink" : "btn--secondary"}`} href={`/login?plan=${p.id}`} data-track="lead" data-plan={p.id}>
-              Testar {trialDays} dias grátis <span className="arr">→</span>
+              {t("tryFree", { days: trialDays })} <span className="arr">→</span>
             </a>
           </article>
         ))}
       </div>
       <details className="compare">
-        <summary className="btn btn--secondary">Comparar todos os recursos <span className="arr">↓</span></summary>
+        <summary className="btn btn--secondary">{t("compareAllFeatures")} <span className="arr">↓</span></summary>
         <div className="compare__scroll">
           <table className="compare__table">
             <thead>
@@ -367,13 +378,13 @@ export function Pricing({
                 {plans.map((p) => (
                   <th key={p.id} scope="col" className={p.featured ? "is-featured" : undefined}>
                     {p.name}
-                    <small>R$ {p.price}/mês</small>
+                    <small>R$ {p.price}{t("mo")}</small>
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {comparison.map((group) => (
+              {rows.map((group) => (
                 <Fragment key={group.section}>
                   <tr className="compare__section"><th colSpan={plans.length + 1} scope="colgroup">{group.section}</th></tr>
                   {group.rows.map((row) => (
@@ -391,29 +402,31 @@ export function Pricing({
             </tbody>
           </table>
         </div>
-        {footnote && <p className="compare__note">{footnote}</p>}
+        {footnote && <p className="compare__note">{dataText(footnote, locale)}</p>}
       </details>
     </section>
   );
 }
 
 function CompareValue({ value }: { value: PlanComparisonValue }) {
-  if (value === true) return <span className="compare__yes" aria-label="Incluído"><IconCheck /></span>;
-  if (value === false) return <span className="compare__no" aria-label="Não incluído">—</span>;
+  const t = useTranslations("siteParts");
+  if (value === true) return <span className="compare__yes" aria-label={t("included")}><IconCheck /></span>;
+  if (value === false) return <span className="compare__no" aria-label={t("notIncluded")}>—</span>;
   return <>{value}</>;
 }
 
 /** Frequently asked questions, as native <details> (works without JS, good for SEO with FAQPage JSON-LD). */
 export function Faq({ id, title, items }: { id: string; title: ReactNode; items: { q: string; a: string }[] }) {
+  const t = useTranslations("siteParts");
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
     mainEntity: items.map((i) => ({ "@type": "Question", name: i.q, acceptedAnswer: { "@type": "Answer", text: i.a } })),
   };
   return (
-    <section className="faq" id={id} aria-label="Perguntas frequentes">
+    <section className="faq" id={id} aria-label={t("frequentlyAskedQuestions")}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <div className="steps__head"><h2>{title}</h2><span className="label">Dúvidas</span></div>
+      <div className="steps__head"><h2>{title}</h2><span className="label">{t("faq")}</span></div>
       <div className="faq__list">
         {items.map((i) => (
           <details key={i.q} className="faq__item">

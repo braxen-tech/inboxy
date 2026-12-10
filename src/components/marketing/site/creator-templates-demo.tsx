@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useState } from "react";
 import { Hero3D } from "@/components/store/site/hero-3d";
@@ -9,18 +10,18 @@ import { STORE_TEMPLATES } from "@/lib/store-theme";
  * creator's site uses (desktop only, never with reduced motion).
  */
 export function CreatorTemplatesDemo() {
+  const t = useTranslations("templatesDemo");
   const [active, setActive] = useState(STORE_TEMPLATES[0]!.id);
   const tpl = STORE_TEMPLATES.find((t) => t.id === active) ?? STORE_TEMPLATES[0]!;
 
   return (
     <section className="tpl" id="templates" aria-label="Templates do site">
       <div className="steps__head">
-        <h2>Um site que parece<br />de agência.</h2>
+        <h2>{t.rich("title", { br: () => <br /> })}</h2>
         <span className="label">{STORE_TEMPLATES.length} templates</span>
       </div>
       <p className="tpl__lead">
-        Escolha um template, coloque sua foto e seus produtos. Efeitos de scroll, 3D e páginas de venda prontas,
-        no seu link: <b>inboxy.braxentech.com/s/seunome</b>.
+        {t.rich("lead", { b: (c) => <b>{c}</b> })}
       </p>
 
       <div className="tpl__tabs" role="tablist" aria-label="Templates">
@@ -43,10 +44,10 @@ export function CreatorTemplatesDemo() {
         <div className="tpl__3d" aria-hidden="true">
           <Hero3D key={tpl.id} template={tpl.theme.template} color={tpl.theme.primaryColor} />
         </div>
-        <div className="tpl__frame" role="tabpanel" aria-label={`Template ${tpl.name}`}>
+        <div className="tpl__frame" role="tabpanel" aria-label={t("template", { name: tpl.name })}>
           <div className="tpl__bar" aria-hidden="true"><span /><span /><span /><em>/s/seunome</em></div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img key={tpl.id} src={tpl.previewDesktop} alt={`Prévia do template ${tpl.name}`} />
+          <img key={tpl.id} src={tpl.previewDesktop} alt={t("preview", { name: tpl.name })} />
         </div>
         <p className="tpl__desc">{tpl.description}</p>
       </div>

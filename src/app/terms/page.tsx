@@ -1,15 +1,26 @@
 import type { Metadata } from "next";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { LegalPage } from "@/components/legal/legal-page";
 
-export const metadata: Metadata = {
-  title: "Termos de Uso · Inboxy",
-  description: "Regras de uso do Inboxy, serviço da Braxen Tech.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("terms");
+  return { title: `${t("title")} · Inboxy`, description: t("description") };
+}
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const locale = await getLocale();
+  const t = await getTranslations("terms");
   return (
-    <LegalPage title="Termos de Uso" updatedAt="3 de dezembro de 2026">
+    <LegalPage title={t("title")} updatedAt={t("updatedAt")}>
+      {locale === "en" ? <TermsEn /> : <TermsPt />}
+    </LegalPage>
+  );
+}
+
+function TermsPt() {
+  return (
+    <>
       <p>
         Estes termos regem o uso do Inboxy, serviço da Braxen Tech. Ao criar uma conta ou usar o serviço, você concorda
         com eles e com a <Link className="underline" href="/privacy">Política de Privacidade</Link>.
@@ -73,6 +84,74 @@ export default function TermsPage() {
       <p>
         Podemos atualizar estes termos e avisaremos sobre mudanças relevantes. Aplica-se a lei brasileira.
       </p>
-    </LegalPage>
+    </>
+  );
+}
+
+function TermsEn() {
+  return (
+    <>
+      <p><em>This English version is provided for convenience. If it differs from the Portuguese version, the Portuguese version prevails.</em></p>
+      <p>
+        These terms govern the use of Inboxy, a Braxen Tech service. By creating an account or using the service, you
+        agree to them and to the <Link className="underline" href="/privacy">Privacy Policy</Link>.
+      </p>
+
+      <h2>The service</h2>
+      <p>
+        Inboxy offers an AI agent that serves customers on WhatsApp, Telegram and website chat, a team inbox, Google
+        Calendar booking, chat payments, lead management and, in the Creator module, a store and courses. Available
+        features depend on the plan you subscribe to.
+      </p>
+
+      <h2>Your account</h2>
+      <ul>
+        <li>You are responsible for the users you invite and for keeping access credentials confidential.</li>
+        <li>Sign-up information must be accurate and kept up to date.</li>
+        <li>You must be authorized to connect the channels, calendars and payment accounts you use in Inboxy.</li>
+      </ul>
+
+      <h2>Acceptable use</h2>
+      <p>You may not use Inboxy to:</p>
+      <ul>
+        <li>send spam or messages that break the rules of WhatsApp, Telegram or other channels;</li>
+        <li>engage in illegal activity, fraud, or content that infringes third-party rights;</li>
+        <li>try to access other companies’ data or bypass limits and security measures.</li>
+      </ul>
+
+      <h2>AI agent</h2>
+      <p>
+        The agent replies based on the information and rules you provide. AI replies may contain mistakes: review your
+        knowledge base, follow conversations in the Inbox and take over when needed. Prices and charges are calculated
+        by the system from your service list, never by the AI.
+      </p>
+
+      <h2>Third-party integrations</h2>
+      <p>
+        Channels, Google Calendar, payment and AI providers are third-party services with their own terms. We are not
+        liable for their unavailability or changes, but we will let you know when something affects Inboxy.
+      </p>
+
+      <h2>Plans and payment</h2>
+      <p>
+        Prices and limits for each plan are shown at sign-up. Recurring charges can be cancelled at any time and remain
+        valid until the end of the period already paid. Trial or pilot periods follow the agreed conditions.
+      </p>
+
+      <h2>Availability and liability</h2>
+      <p>
+        We work to keep the service available and secure, but it is provided as is. To the extent permitted by law, our
+        liability is limited to the amount paid in the 12 months before the event.
+      </p>
+
+      <h2>Termination</h2>
+      <p>
+        You can close your account at any time. We may suspend accounts that violate these terms. After closure, data
+        is deleted as described in the Privacy Policy.
+      </p>
+
+      <h2>Changes and governing law</h2>
+      <p>We may update these terms and will notify you of relevant changes. Brazilian law applies.</p>
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { ATTRIBUTION_COOKIE } from "@/lib/attribution";
 import { SIGNUP_PLAN_COOKIE } from "@/lib/auth-routes";
 import { cookies } from "next/headers";
@@ -12,12 +13,12 @@ import { listUserOrgs } from "@/lib/authz-server";
 import { homePathFor, isPlatformAdminEmail } from "@/lib/authz";
 
 function NoCompany({ email }: { email: string | undefined }) {
+  const t = useTranslations("noCompany");
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-4">
-      <h1 className="text-xl font-semibold">Sua conta ainda não está vinculada a uma empresa</h1>
+      <h1 className="text-xl font-semibold">{t("title")}</h1>
       <p className="text-muted-foreground max-w-md text-center text-sm">
-        Você entrou como <code className="text-xs">{email}</code>. Esta conta não tem uma empresa no
-        Inboxy. Saia e entre com o e-mail da sua empresa, ou fale com o time da Inboxy.
+        {t.rich("body", { email: email ?? "", code: (c) => <code className="text-xs">{c}</code> })}
       </p>
       <SignOutButton variant="outline" />
     </div>

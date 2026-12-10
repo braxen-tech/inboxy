@@ -32,3 +32,14 @@ describe("dataText", () => {
     expect(dataText("texto desconhecido", "en")).toBe("texto desconhecido");
   });
 });
+
+describe("localizeComparison", () => {
+  it("translates sections and labels in English and leaves Portuguese untouched", async () => {
+    const { localizeComparison } = await import("@/i18n/data-text");
+    const { CREATOR_PLAN_COMPARISON } = await import("@/lib/plans");
+    expect(localizeComparison(CREATOR_PLAN_COMPARISON, "pt")).toBe(CREATOR_PLAN_COMPARISON);
+    const en = localizeComparison(CREATOR_PLAN_COMPARISON, "en");
+    expect(en[0].section).not.toBe(CREATOR_PLAN_COMPARISON[0].section);
+    expect(en[0].rows[0].label).not.toBe(CREATOR_PLAN_COMPARISON[0].rows[0].label);
+  });
+});

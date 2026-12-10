@@ -1,14 +1,25 @@
 import type { Metadata } from "next";
+import { getLocale, getTranslations } from "next-intl/server";
 import { LegalPage } from "@/components/legal/legal-page";
 
-export const metadata: Metadata = {
-  title: "Política de Privacidade · Inboxy",
-  description: "Como o Inboxy coleta, usa e protege os dados das empresas e dos clientes atendidos.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("privacy");
+  return { title: `${t("title")} · Inboxy`, description: t("description") };
+}
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const locale = await getLocale();
+  const t = await getTranslations("privacy");
   return (
-    <LegalPage title="Política de Privacidade" updatedAt="3 de dezembro de 2026">
+    <LegalPage title={t("title")} updatedAt={t("updatedAt")}>
+      {locale === "en" ? <PrivacyEn /> : <PrivacyPt />}
+    </LegalPage>
+  );
+}
+
+function PrivacyPt() {
+  return (
+    <>
       <p>
         O Inboxy é um serviço da Braxen Tech que oferece um agente de IA para atendimento no WhatsApp, no Telegram e no
         chat do site, com caixa de entrada para a equipe, agenda, cobrança pelo chat e gestão de leads. Esta política
@@ -100,6 +111,103 @@ export default function PrivacyPage() {
         nós. Para receber novidades por e-mail, o consentimento é pedido na conversa e pode ser retirado pelo link de
         descadastro.
       </p>
-    </LegalPage>
+    </>
+  );
+}
+
+function PrivacyEn() {
+  return (
+    <>
+      <p><em>This English version is provided for convenience. If it differs from the Portuguese version, the Portuguese version prevails.</em></p>
+      <p>
+        Inboxy is a Braxen Tech service that provides an AI agent for customer service on WhatsApp, Telegram and website
+        chat, with a team inbox, booking, chat payments and lead management. This policy explains what data we process,
+        why, and what your rights are, under Brazil’s General Data Protection Law (LGPD, Law 13.709/2018).
+      </p>
+
+      <h2>Who is who</h2>
+      <p>
+        The company that subscribes to Inboxy (the &quot;customer&quot;) decides how to serve its own customers and is
+        the controller of conversation data. Braxen Tech processes that data as a processor, following the
+        customer’s instructions. For the customer’s sign-up and account usage data, Braxen Tech is the controller.
+      </p>
+
+      <h2>Data we process</h2>
+      <ul>
+        <li>Account: name, e-mail, company and access data of dashboard users.</li>
+        <li>
+          Conversations: messages, name, phone number or channel identifier, e-mail and other information end
+          customers send on the connected channels.
+        </li>
+        <li>Knowledge base: documents and text the customer uploads to train the agent.</li>
+        <li>Bookings and charges: time, service, amount and payment status.</li>
+        <li>Technical data: access logs, errors and usage metrics, to keep the service running.</li>
+      </ul>
+
+      <h2>What we use it for</h2>
+      <ul>
+        <li>Replying to messages with the AI agent and letting the customer’s team respond through the Inbox.</li>
+        <li>Booking appointments, creating charges and organizing leads, as the customer configures.</li>
+        <li>Billing, support, security and compliance with legal obligations.</li>
+      </ul>
+      <p>We do not sell personal data and do not use conversation content for advertising.</p>
+
+      <h2>Google Calendar</h2>
+      <p>
+        When the customer connects Google Calendar, Inboxy asks for permission to view and edit calendar events
+        (<code>calendar.events</code> scope). We use this access only to:
+      </p>
+      <ul>
+        <li>read busy times and calculate the free slots offered to end customers;</li>
+        <li>create calendar events for bookings made by the AI agent or for mentoring sessions.</li>
+      </ul>
+      <p>
+        We do not read e-mails, contacts or other Google account data, we do not store the content of events not
+        created by Inboxy, and we do not share Google data with third parties, except as needed to provide this
+        feature or when required by law. The access token is stored encrypted and the customer can disconnect the
+        calendar at any time in Integrations, which revokes access.
+      </p>
+      <p>
+        Inboxy’s use and transfer to any other app of information received from Google APIs will adhere to the{" "}
+        <a className="underline" href="https://developers.google.com/terms/api-services-user-data-policy">
+          Google API Services User Data Policy
+        </a>
+        , including the Limited Use requirements.
+      </p>
+
+      <h2>Who we share with</h2>
+      <p>We use vendors to operate the service, always limited to what is necessary:</p>
+      <ul>
+        <li>hosting and database (Vercel and Supabase);</li>
+        <li>AI models (Anthropic or OpenAI, or the customer’s own AI key);</li>
+        <li>messaging channels (Meta/WhatsApp and Telegram), e-mail (Resend) and payments (Asaas and Stripe);</li>
+        <li>Google, when the customer connects Google Calendar.</li>
+      </ul>
+      <p>Some of these vendors are located outside Brazil, with the safeguards required by the LGPD.</p>
+
+      <h2>Cookies and ad measurement</h2>
+      <p>
+        On Inboxy’s public pages (such as the home page, the creators page and sign-up), we only use measurement cookies
+        if you accept them in the cookie notice. With your consent, we load PostHog (usage statistics) and the Meta
+        Pixel (ad measurement on Facebook and Instagram). If you decline, neither is loaded. We also keep, for up to 90
+        days, the campaign that brought you to the site (UTM parameters and ad click identifiers), to learn which ads
+        lead to sign-ups.
+      </p>
+
+      <h2>Security and retention</h2>
+      <p>
+        Channel credentials, API keys and tokens are stored encrypted. Access to each company’s data is separated by
+        account and by user permission. We keep data while the account is active or for the period required by law;
+        the customer can request deletion of their company’s data.
+      </p>
+
+      <h2>Your rights</h2>
+      <p>
+        You can request access, correction, portability or deletion of your data, and withdraw consent. If you were
+        served by a company that uses Inboxy, contact that company first; we will help with whatever is up to us. To
+        receive news by e-mail, consent is requested in the conversation and can be withdrawn through the unsubscribe
+        link.
+      </p>
+    </>
   );
 }
