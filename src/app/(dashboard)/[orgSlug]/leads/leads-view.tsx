@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
@@ -30,7 +31,7 @@ import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { LeadChannel, LeadDetail, LeadFilters, LeadRow } from "@/application/services/leads";
-import { CONTACT_CHANNEL_LABEL, LEAD_STATUSES, LEAD_STATUS_LABEL, type LeadStatus } from "@/lib/leads";
+import { CONTACT_CHANNEL_LABEL, LEAD_STATUSES, type LeadStatus } from "@/lib/leads";
 import { INACTIVE_DAY_OPTIONS, leadFiltersToQuery } from "./filters";
 import { getLeadDetailAction } from "./actions";
 import { LeadsBoard } from "./leads-board";
@@ -61,14 +62,14 @@ function brl(cents: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 }
 
-function relative(iso: string | null): string {
+function relative(iso: string | null, t: LeadsT): string {
   if (!iso) return "—";
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
-  if (days <= 0) return "hoje";
-  if (days === 1) return "ontem";
-  if (days < 30) return `há ${days} dias`;
-  return new Date(iso).toLocaleDateString("pt-BR");
+  if (days < 30) return t("daysAgo", { days: Math.max(days, 0) });
+  return new Date(iso).toLocaleDateString();
 }
+
+type LeadsT = (key: string, values?: Record<string, string | number>) => string;
 
 interface Props {
   orgSlug: string;
@@ -83,6 +84,7 @@ interface Props {
 }
 
 export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, interests, stages, boardLimit }: Props) {
+  const t = useTranslations("leads");
   const board = filters.view !== "table";
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -90,7 +92,7 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
   const [syncedQ, setSyncedQ] = useState(filters.q);
   const [openId, setOpenId] = useState<string | null>(null);
 
-  // Keep the box in step when the URL changes (back button, "Limpar filtros").
+  // Keep the box in step when the URL changes (back button, t("clearFilters")).
   if (syncedQ !== filters.q) {
     setSyncedQ(filters.q);
     setQ(filters.q ?? "");
@@ -113,7 +115,7 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
             Leads
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Todo mundo que conversou com você, organizado pela IA. {total} {total === 1 ? "lead" : "leads"}
+            {t("subtitle", { count: total })}
             {hasFilters ? " com estes filtros" : ""}.
           </Typography>
         </Box>
@@ -124,7 +126,7 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
           onChange={(_, v) => v && apply({ view: v, page: undefined })}
         >
           <ToggleButton value="board">
-            <Columns3 size={16} style={{ marginRight: 6 }} /> Funil
+            <Columns3 size={16} style={{ marginRight: 6 }} /> {t("board")}
           </ToggleButton>
           <ToggleButton value="table">
             <Table2 size={16} style={{ marginRight: 6 }} /> Tabela
@@ -132,7 +134,7 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
         </ToggleButtonGroup>
         {isAdmin && (
           <Button component="a" href={exportHref} variant="outlined" startIcon={<Download size={16} />} disabled={total === 0}>
-            Exportar CSV
+            {t("exportCsv")}
           </Button>
         )}
       </Stack>
@@ -148,7 +150,7 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
         >
           <TextField
             size="small"
-            placeholder="Buscar por nome, telefone ou e-mail"
+            placeholder={t("searchByNamePhone")}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
@@ -172,14 +174,14 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
           <TextField
             select
             size="small"
-            label="Status"
+            label={t("status")}
             value={filters.status ?? ""}
             onChange={(e) => apply({ status: (e.target.value || undefined) as LeadStatus | undefined })}
           >
-            <MenuItem value="">Todos</MenuItem>
+            <MenuItem value="">{t("all")}</MenuItem>
             {LEAD_STATUSES.map((s) => (
               <MenuItem key={s} value={s}>
-                {LEAD_STATUS_LABEL[s]}
+                {t(`status_${s}`)}
               </MenuItem>
             ))}
           </TextField>
@@ -187,11 +189,11 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
           <TextField
             select
             size="small"
-            label="Interesse"
+            label={t("interest")}
             value={filters.interest ?? ""}
             onChange={(e) => apply({ interest: e.target.value || undefined })}
           >
-            <MenuItem value="">Todos</MenuItem>
+            <MenuItem value="">{t("all")}</MenuItem>
             {filters.interest && !interests.includes(filters.interest) && (
               <MenuItem value={filters.interest}>{filters.interest}</MenuItem>
             )}
@@ -204,11 +206,11 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
           <TextField
             select
             size="small"
-            label="Canal"
+            label={t("channel")}
             value={filters.channel ?? ""}
             onChange={(e) => apply({ channel: (e.target.value || undefined) as LeadChannel | undefined })}
           >
-            <MenuItem value="">Todos</MenuItem>
+            <MenuItem value="">{t("all")}</MenuItem>
             {(Object.keys(CHANNEL_LABEL) as LeadChannel[]).map((c) => (
               <MenuItem key={c} value={c}>
                 {CHANNEL_LABEL[c]}
@@ -218,26 +220,26 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
           <TextField
             select
             size="small"
-            label="Sem contato há"
+            label={t("noContactFor")}
             value={filters.inactiveDays ? String(filters.inactiveDays) : ""}
             onChange={(e) => apply({ inactiveDays: e.target.value ? Number(e.target.value) : undefined })}
           >
-            <MenuItem value="">Qualquer data</MenuItem>
+            <MenuItem value="">{t("anyDate")}</MenuItem>
             {INACTIVE_DAY_OPTIONS.map((d) => (
               <MenuItem key={d} value={String(d)}>
-                {d} dias ou mais
+                {t("daysOrMore", { days: d })}
               </MenuItem>
             ))}
           </TextField>
           <FormControlLabel
             sx={{ m: 0, whiteSpace: "nowrap" }}
             control={<Switch size="small" checked={!!filters.consent} onChange={(e) => apply({ consent: e.target.checked || undefined })} />}
-            label="Aceitou e-mail"
+            label={t("acceptedEMail")}
           />
         </Box>
         {hasFilters && (
           <Button size="small" startIcon={<X size={14} />} sx={{ mt: 1 }} onClick={() => apply({ status: undefined, interest: undefined, channel: undefined, inactiveDays: undefined, consent: undefined, q: undefined })}>
-            Limpar filtros
+            {t("clearFilters")}
           </Button>
         )}
       </Paper>
@@ -259,11 +261,9 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
         {pending && <LinearProgress />}
         {rows.length === 0 ? (
           <Box sx={{ p: 6, textAlign: "center" }}>
-            <Typography sx={{ fontWeight: 600 }}>{hasFilters ? "Nenhum lead com esses filtros." : "Ainda não há leads."}</Typography>
+            <Typography sx={{ fontWeight: 600 }}>{hasFilters ? t("noMatches") : t("noLeads")}</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              {hasFilters
-                ? "Tente remover algum filtro."
-                : "Cada pessoa que conversar com você no WhatsApp, no Instagram, no Messenger, por e-mail, no Telegram ou no chat do site aparece aqui."}
+              {hasFilters ? t("removeFilter") : t("emptyHelp")}
             </Typography>
           </Box>
         ) : (
@@ -271,12 +271,12 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
             <Table size="small" sx={{ minWidth: 900 }}>
               <TableHead>
                 <TableRow>
-                  <TableCell>Nome</TableCell>
-                  <TableCell>Canal</TableCell>
-                  <TableCell>Status</TableCell>
+                  <TableCell>{t("name")}</TableCell>
+                  <TableCell>{t("channel")}</TableCell>
+                  <TableCell>{t("status")}</TableCell>
                   <TableCell>Interesses</TableCell>
-                  <TableCell>Último contato</TableCell>
-                  <TableCell align="right">Total pago</TableCell>
+                  <TableCell>{t("lastContact")}</TableCell>
+                  <TableCell align="right">{t("totalPaid")}</TableCell>
                   <TableCell>E-mail</TableCell>
                 </TableRow>
               </TableHead>
@@ -295,7 +295,7 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
                     </TableCell>
                     <TableCell>{CHANNEL_LABEL[r.channel]}</TableCell>
                     <TableCell>
-                      <Chip size="small" label={LEAD_STATUS_LABEL[r.status]} color={STATUS_COLOR[r.status]} variant={r.status === "novo" ? "outlined" : "filled"} />
+                      <Chip size="small" label={t(`status_${r.status}`)} color={STATUS_COLOR[r.status]} variant={r.status === "novo" ? "outlined" : "filled"} />
                     </TableCell>
                     <TableCell>
                       <Stack direction="row" spacing={0.5} sx={{ flexWrap: "wrap", gap: 0.5 }}>
@@ -305,14 +305,14 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
                         {r.interests.length > 3 && <Chip size="small" variant="outlined" label={`+${r.interests.length - 3}`} />}
                       </Stack>
                     </TableCell>
-                    <TableCell sx={{ whiteSpace: "nowrap" }}>{relative(r.lastContactAt)}</TableCell>
+                    <TableCell sx={{ whiteSpace: "nowrap" }}>{relative(r.lastContactAt, t)}</TableCell>
                     <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
                       {r.totalPaidCents > 0 ? brl(r.totalPaidCents) : "—"}
                     </TableCell>
                     <TableCell>
                       {r.email ? (
                         <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
-                          <Tooltip title={r.emailConsent ? "Aceitou receber e-mails" : r.unsubscribed ? "Descadastrou" : "Não aceitou receber e-mails"}>
+                          <Tooltip title={r.emailConsent ? t("acceptedEMails") : r.unsubscribed ? "Descadastrou" : t("didnTAcceptE")}>
                             <Box component="span" sx={{ display: "inline-flex", color: r.emailConsent ? "success.main" : "text.disabled" }}>
                               {r.emailConsent ? <MailCheck size={16} /> : <Mail size={16} />}
                             </Box>
@@ -348,6 +348,7 @@ export function LeadsView({ orgSlug, isAdmin, filters, rows, total, pageSize, in
 }
 
 function LeadDrawer({ orgSlug, contactId, onClose }: { orgSlug: string; contactId: string | null; onClose: () => void }) {
+  const t = useTranslations("leads");
   const [loaded, setLoaded] = useState<{ id: string; lead: LeadDetail | null; error: string | null } | null>(null);
 
   useEffect(() => {
@@ -372,7 +373,7 @@ function LeadDrawer({ orgSlug, contactId, onClose }: { orgSlug: string; contactI
         <Typography variant="h6" sx={{ flex: 1, fontWeight: 700 }} noWrap>
           {lead?.name ?? "Lead"}
         </Typography>
-        <IconButton onClick={onClose} aria-label="Fechar">
+        <IconButton onClick={onClose} aria-label={t("close")}>
           <X size={18} />
         </IconButton>
       </Stack>
@@ -387,7 +388,7 @@ function LeadDrawer({ orgSlug, contactId, onClose }: { orgSlug: string; contactI
         {lead && (
           <Stack spacing={2.5}>
             <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
-              <Chip size="small" label={LEAD_STATUS_LABEL[lead.status]} color={STATUS_COLOR[lead.status]} />
+              <Chip size="small" label={t(`status_${lead.status}`)} color={STATUS_COLOR[lead.status]} />
               <Chip size="small" variant="outlined" label={CHANNEL_LABEL[lead.channel]} />
               {lead.interests.map((i) => (
                 <Chip key={i} size="small" variant="outlined" label={i} />
@@ -396,9 +397,9 @@ function LeadDrawer({ orgSlug, contactId, onClose }: { orgSlug: string; contactI
 
             <Box>
               <Typography variant="overline" color="text.secondary" sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-                <Sparkles size={14} /> Resumo da IA
+                <Sparkles size={14} /> {t("aiSummary")}
               </Typography>
-              <Typography variant="body2">{lead.summary ?? "A IA ainda não classificou esta conversa. Isso acontece 30 minutos depois da última mensagem."}</Typography>
+              <Typography variant="body2">{lead.summary ?? t("theAiHasnT")}</Typography>
             </Box>
 
             <Box sx={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 2, rowGap: 0.75 }}>
@@ -406,11 +407,11 @@ function LeadDrawer({ orgSlug, contactId, onClose }: { orgSlug: string; contactI
               <Typography variant="body2">{lead.phone ?? "—"}</Typography>
               <Typography variant="body2" color="text.secondary">E-mail</Typography>
               <Typography variant="body2" sx={{ wordBreak: "break-all" }}>{lead.email ?? "—"}</Typography>
-              <Typography variant="body2" color="text.secondary">Novidades por e-mail</Typography>
-              <Typography variant="body2">{lead.emailConsent ? "Aceitou" : lead.unsubscribed ? "Descadastrou" : "Não aceitou"}</Typography>
-              <Typography variant="body2" color="text.secondary">Último contato</Typography>
+              <Typography variant="body2" color="text.secondary">{t("eMailUpdates")}</Typography>
+              <Typography variant="body2">{lead.emailConsent ? t("accepted") : lead.unsubscribed ? "Descadastrou" : t("didnTAccept")}</Typography>
+              <Typography variant="body2" color="text.secondary">{t("lastContact")}</Typography>
               <Typography variant="body2">{lead.lastContactAt ? new Date(lead.lastContactAt).toLocaleString("pt-BR") : "—"}</Typography>
-              <Typography variant="body2" color="text.secondary">Total pago</Typography>
+              <Typography variant="body2" color="text.secondary">{t("totalPaid")}</Typography>
               <Typography variant="body2">
                 {brl(lead.totalPaidCents)} ({lead.paidOrdersCount} {lead.paidOrdersCount === 1 ? "pedido" : "pedidos"})
               </Typography>
@@ -418,10 +419,10 @@ function LeadDrawer({ orgSlug, contactId, onClose }: { orgSlug: string; contactI
 
             <Box>
               <Typography variant="overline" color="text.secondary">
-                Cobranças
+                {t("charges")}
               </Typography>
               {lead.orders.length === 0 ? (
-                <Typography variant="body2" color="text.secondary">Nenhuma cobrança.</Typography>
+                <Typography variant="body2" color="text.secondary">{t("noCharges")}</Typography>
               ) : (
                 <Stack divider={<Divider flexItem />} spacing={1}>
                   {lead.orders.map((o) => (
@@ -447,7 +448,7 @@ function LeadDrawer({ orgSlug, contactId, onClose }: { orgSlug: string; contactI
                 variant="contained"
                 startIcon={<MessagesSquare size={16} />}
               >
-                Abrir conversa
+                {t("openConversation")}
               </Button>
             )}
           </Stack>

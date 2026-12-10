@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -19,7 +20,7 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { LeadChannel, LeadRow } from "@/application/services/leads";
 import { MAX_STAGES, stageOfLead, type LeadStage } from "@/lib/lead-stages";
-import { CONTACT_CHANNEL_LABEL, LEAD_STATUS_LABEL } from "@/lib/leads";
+import { CONTACT_CHANNEL_LABEL } from "@/lib/leads";
 import { moveLeadAction, saveLeadStagesAction } from "./actions";
 
 const CHANNEL_LABEL: Record<LeadChannel, string> = CONTACT_CHANNEL_LABEL;
@@ -28,12 +29,10 @@ function brl(cents: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(cents / 100);
 }
 
-function relative(iso: string | null): string {
+function relative(iso: string | null, t: (key: string, values?: Record<string, number>) => string): string {
   if (!iso) return "";
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
-  if (days <= 0) return "hoje";
-  if (days === 1) return "ontem";
-  return `há ${days} dias`;
+  return t("daysAgo", { days: Math.max(days, 0) });
 }
 
 /** Sparkle that stays inside a line of text (global CSS makes svg block-level). */
@@ -61,6 +60,7 @@ export function LeadsBoard({
   truncated: boolean;
   onOpen: (id: string) => void;
 }) {
+  const t = useTranslations("leads");
   const router = useRouter();
   const [, start] = useTransition();
   // Local moves show at once; the server confirms (or we roll back).
@@ -100,14 +100,13 @@ export function LeadsBoard({
     <Stack spacing={1.5}>
       <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
         <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
-          Arraste os cards entre as colunas. As etapas com <InlineSparkle /> são
-          atualizadas sozinhas pela IA e pelos pagamentos.
-          {rows.length === 0 ? " Ainda não há leads: cada pessoa que conversar com você aparece aqui." : ""}
-          {truncated ? " Mostrando os 500 leads com contato mais recente; use a busca para achar os outros." : ""}
+          {t.rich("boardHelp", { sparkle: () => <InlineSparkle /> })}
+          {rows.length === 0 ? ` ${t("boardEmpty")}` : ""}
+          {truncated ? ` ${t("boardTruncated")}` : ""}
         </Typography>
         {isAdmin && (
           <Button size="small" variant="outlined" startIcon={<Settings2 size={16} />} onClick={() => setEditing(true)}>
-            Editar etapas
+            {t("editStages")}
           </Button>
         )}
       </Stack>
@@ -115,15 +114,15 @@ export function LeadsBoard({
 
       {stages.length === 0 && (
         <Paper variant="outlined" sx={{ p: 4, textAlign: "center" }}>
-          <Typography sx={{ fontWeight: 600 }}>O funil ainda não tem colunas</Typography>
+          <Typography sx={{ fontWeight: 600 }}>{t("theBoardHasNo")}</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2, maxWidth: 520, mx: "auto" }}>
             {isAdmin
-              ? "Clique em \"Editar etapas\" para criar as colunas do seu funil (ex.: Novo, Em negociação, Proposta enviada, Cliente). As etapas automáticas da IA entram sozinhas."
-              : "Peça a um administrador da empresa para configurar as etapas do funil."}
+              ? t("noColumnsHelp")
+              : t("askACompanyAdmin")}
           </Typography>
           {isAdmin && (
             <Button variant="contained" startIcon={<Settings2 size={16} />} onClick={() => setEditing(true)}>
-              Editar etapas
+              {t("editStages")}
             </Button>
           )}
         </Paper>
@@ -159,7 +158,7 @@ export function LeadsBoard({
               <Box sx={{ px: 1.5, py: 1.25 }}>
                 <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
                   {stage.systemStatus && (
-                    <Tooltip title={`Automática: a IA e os pagamentos colocam aqui os leads "${LEAD_STATUS_LABEL[stage.systemStatus]}".`}>
+                    <Tooltip title={t("autoStageHint", { status: t(`status_${stage.systemStatus}`) })}>
                       <Box component="span" sx={{ display: "inline-flex", color: "primary.main" }}>
                         <Sparkles size={14} />
                       </Box>
@@ -202,7 +201,7 @@ export function LeadsBoard({
                     )}
                     <Stack direction="row" spacing={1} sx={{ mt: 0.75, alignItems: "center" }}>
                       <Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>
-                        {CHANNEL_LABEL[l.channel]} · {relative(l.lastContactAt)}
+                        {CHANNEL_LABEL[l.channel]} · {relative(l.lastContactAt, t)}
                       </Typography>
                       {l.totalPaidCents > 0 && (
                         <Typography variant="caption" sx={{ fontWeight: 600, color: "success.main" }}>
@@ -214,7 +213,7 @@ export function LeadsBoard({
                 ))}
                 {leads.length === 0 && (
                   <Typography variant="caption" color="text.secondary" sx={{ textAlign: "center", py: 2 }}>
-                    Solte um card aqui
+                    {t("dropACardHere")}
                   </Typography>
                 )}
               </Stack>
@@ -238,6 +237,7 @@ export function LeadsBoard({
 }
 
 function StagesDialog({ orgSlug, stages, onClose }: { orgSlug: string; stages: LeadStage[]; onClose: (saved: boolean) => void }) {
+  const t = useTranslations("leads");
   const [list, setList] = useState(stages.map((s) => ({ id: s.id as string | undefined, name: s.name, systemStatus: s.systemStatus, key: s.id })));
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -253,12 +253,10 @@ function StagesDialog({ orgSlug, stages, onClose }: { orgSlug: string; stages: L
 
   return (
     <Dialog open onClose={() => onClose(false)} fullWidth maxWidth="sm">
-      <DialogTitle>Etapas do funil</DialogTitle>
+      <DialogTitle>{t("boardStages")}</DialogTitle>
       <DialogContent>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Dê os nomes que a sua equipe usa e arrume a ordem. As etapas com <InlineSparkle /> são
-          automáticas: a IA e os pagamentos colocam os leads nelas, então podem ser renomeadas mas não removidas. As etapas
-          que você criar (ex.: &quot;Proposta enviada&quot;) só a equipe move, e a IA não tira o lead de lá.
+          {t.rich("stagesHelp", { sparkle: () => <InlineSparkle /> })}
         </Typography>
         <Stack spacing={1}>
           {list.map((s, i) => (
@@ -269,7 +267,7 @@ function StagesDialog({ orgSlug, stages, onClose }: { orgSlug: string; stages: L
                 fullWidth
                 value={s.name}
                 slotProps={{ htmlInput: { maxLength: 40 } }}
-                helperText={s.systemStatus ? `Automática: ${LEAD_STATUS_LABEL[s.systemStatus]}` : undefined}
+                helperText={s.systemStatus ? t("autoStatus", { status: t(`status_${s.systemStatus}`) }) : undefined}
                 onChange={(e) => setList((l) => l.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
               />
               <IconButton size="small" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Subir">
@@ -295,15 +293,15 @@ function StagesDialog({ orgSlug, stages, onClose }: { orgSlug: string; stages: L
           disabled={list.length >= MAX_STAGES}
           onClick={() => setList((l) => [...l, { id: undefined, name: "", systemStatus: null, key: crypto.randomUUID() }])}
         >
-          Adicionar etapa
+          {t("addStage")}
         </Button>
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
-          Ao remover uma etapa sua, os leads dela voltam para a etapa automática do status deles.
+          {t("whenYouRemoveOne")}
         </Typography>
         {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
       </DialogContent>
       <DialogActions>
-        <Button onClick={() => onClose(false)}>Cancelar</Button>
+        <Button onClick={() => onClose(false)}>{t("cancel")}</Button>
         <Button
           variant="contained"
           disabled={pending}
@@ -315,7 +313,7 @@ function StagesDialog({ orgSlug, stages, onClose }: { orgSlug: string; stages: L
             })
           }
         >
-          {pending ? "Salvando…" : "Salvar"}
+          {pending ? t("saving") : t("save")}
         </Button>
       </DialogActions>
     </Dialog>
