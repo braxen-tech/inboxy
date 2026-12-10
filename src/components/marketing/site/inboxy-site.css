@@ -398,7 +398,7 @@ html.lenis,html.lenis body{height:auto}
 .ibx-site .faq__item p{margin:0 0 24px;max-width:70ch;font-size:17px;line-height:28px;color:var(--ink-muted)}
 
 /* ---------- Split hero (creators) ---------- */
-.ibx-site .hs{position:relative;background:var(--paper);padding:clamp(112px,14vh,150px) var(--gutter) clamp(56px,8vh,96px);overflow:hidden}
+.ibx-site .hs{position:relative;background:var(--paper);padding:clamp(104px,13vh,140px) var(--gutter) clamp(56px,8vh,96px);overflow:hidden}
 .ibx-site .hs__inner{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(32px,5vw,80px);align-items:center}
 .ibx-site .hs__copy{max-width:600px}
 .ibx-site .hs__eyebrow{margin:0 0 20px;color:var(--blue-text)}
@@ -412,10 +412,10 @@ html.lenis,html.lenis body{height:auto}
 .ibx-site .hs__visual{position:relative;display:flex;justify-content:center}
 .ibx-site .hs__visual::before{content:"";position:absolute;inset:6% 4% 2%;border-radius:48px;background:var(--blue);transform:rotate(-3deg)}
 .ibx-site .hs__device{position:relative;padding:32px 0}
-.ibx-site .hs__device .phone{width:300px;height:610px;transform:rotate(2deg)}
+.ibx-site .hs__device .phone{width:300px;height:clamp(500px,calc(100vh - 170px),610px);transform:rotate(2deg)}
 .ibx-site .hs__badge{position:absolute;z-index:2;animation:hs-in .7s cubic-bezier(.2,.9,.3,1.2) both}
-.ibx-site .hs__badge--sale{left:-96px;top:22%;animation-delay:.5s}
-.ibx-site .hs__badge--access{right:-88px;bottom:18%;animation-delay:.8s}
+.ibx-site .hs__badge--sale{left:-150px;top:58%;animation-delay:.5s}
+.ibx-site .hs__badge--access{right:-140px;top:15%;animation-delay:.8s}
 .ibx-site .hs__copy>*{animation:hs-up .7s cubic-bezier(.2,.8,.2,1) both}
 .ibx-site .hs__copy>:nth-child(2){animation-delay:.06s}
 .ibx-site .hs__copy>:nth-child(3){animation-delay:.12s}
@@ -427,15 +427,16 @@ html.lenis,html.lenis body{height:auto}
   .ibx-site .hs__inner{grid-template-columns:1fr}
   .ibx-site .hs__copy{max-width:none}
   .ibx-site .hs__visual{margin-top:8px}
-  .ibx-site .hs__badge--sale{left:-40px}
-  .ibx-site .hs__badge--access{right:-36px}
+  .ibx-site .hs__badge--sale{left:-60px}
+  .ibx-site .hs__badge--access{right:-56px}
+  .ibx-site .hs__device .phone{height:610px}
 }
 @media (max-width:560px){
   .ibx-site .hs{padding-top:104px}
   .ibx-site .hs__actions .btn{flex:1 1 100%;justify-content:center}
   .ibx-site .hs__device .phone{width:260px;height:530px}
   .ibx-site .hs__badge{transform:scale(.88)}
-  .ibx-site .hs__badge--sale{left:-28px;top:12%}
-  .ibx-site .hs__badge--access{right:-24px;bottom:10%}
+  .ibx-site .hs__badge--sale{left:-24px;top:60%}
+  .ibx-site .hs__badge--access{right:-20px;top:12%}
 }
 @media (prefers-reduced-motion:reduce){.ibx-site .hs__copy>*,.ibx-site .hs__badge{animation:none}}
