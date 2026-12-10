@@ -1,10 +1,14 @@
+import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
 import { FinancesPageClient } from "./finances-page-client";
 
-export const metadata: Metadata = { title: "Financeiro · Inboxy" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("pageTitles");
+  return { title: `${t("t_finances")} · Inboxy` };
+}
 
 interface PageProps {
   params: Promise<{ orgSlug: string }>;

@@ -1711,5 +1711,83 @@
     "howManySessionsThe": "Quantas sessões o aluno pode agendar após o pagamento.",
     "createMentoring": "Criar mentoria →",
     "creating": "Criando..."
+  },
+  "pageTitles": {
+    "t_invite": "Convite",
+    "t_settings": "Configurações",
+    "t_home": "Início",
+    "t_digitalproducts": "Produtos Digitais",
+    "t_emails": "Emails",
+    "t_inbox": "Inbox",
+    "t_knowledgebase": "Base de Conhecimento",
+    "t_leads": "Leads",
+    "t_catalog": "Catálogo",
+    "t_aiagent": "Agente IA",
+    "t_onlinecourses": "Cursos Online",
+    "t_gettingstarted": "Primeiros passos",
+    "t_team": "Equipe",
+    "t_finances": "Financeiro",
+    "t_mentoring": "Mentorias"
+  },
+  "subscriptionActions": {
+    "confirmEndTrial": "A primeira cobrança será feita agora no cartão cadastrado e o limite completo do plano é liberado. Continuar?"
+  },
+  "analytics": {
+    "views": "{count, plural, one {# visita} other {# visitas}}",
+    "newInPeriod": "novo neste período",
+    "vsPrevious": "{pct}% vs. período anterior"
+  },
+  "suspended": {
+    "body": "O acesso da empresa <strong>{org}</strong> ao Inboxy está suspenso e o atendimento automático está pausado. Fale com o suporte da Inboxy para reativar.",
+    "title": "Acesso suspenso"
+  },
+  "chargeDialog": {
+    "linkMessage": "Segue o link para pagamento ({summary}, total {total}): {url}",
+    "sendFailed": "Link criado, mas o envio falhou: {error}. Link: {url}"
+  },
+  "gettingStarted": {
+    "welcome": "Bem-vindo ao Inboxy!",
+    "trialUntil": "Seu teste grátis do plano {plan} vai até {date}. A primeira cobrança só acontece depois disso.",
+    "subscriptionActive": "Sua assinatura do plano {plan} está ativa.",
+    "followSteps": "Siga os passos abaixo para a IA começar a atender."
+  },
+  "checklist": {
+    "doneCount": "{done} de {total} concluídos"
+  },
+  "newBroadcast": {
+    "willSend": "Será enviado para {count, plural, one {# destinatário} other {# destinatários}} da sua base",
+    "noRecipients": "Nenhum destinatário encontrado na sua base",
+    "title": "Novo email"
+  },
+  "leadsExport": {
+    "col_name": "Nome",
+    "col_phone": "Telefone",
+    "col_channel": "Canal",
+    "col_status": "Status",
+    "col_interests": "Interesses",
+    "col_summary": "Resumo",
+    "col_email": "E-mail",
+    "col_consent": "Aceitou e-mail",
+    "col_lastContact": "Último contato",
+    "col_totalPaid": "Total pago (R$)",
+    "col_paidOrders": "Pedidos pagos",
+    "status_novo": "Novo",
+    "status_interessado": "Interessado",
+    "status_aguardando_pagamento": "Aguardando pagamento",
+    "status_cliente": "Cliente",
+    "status_perdido": "Perdido",
+    "yes": "sim",
+    "no": "não"
+  },
+  "invitePage": {
+    "reason_not_found": "Convite não encontrado. Confira se o link está completo.",
+    "reason_expired": "Este convite expirou. Peça um novo ao administrador da empresa.",
+    "reason_used": "Este convite já foi usado. Entre com sua conta normalmente.",
+    "reason_revoked": "Este convite foi cancelado. Peça um novo ao administrador da empresa.",
+    "reason_org_unavailable": "A empresa deste convite não está disponível no momento."
+  },
+  "productToggle": {
+    "oneTime": "único",
+    "monthly": "mensal"
   }
 }

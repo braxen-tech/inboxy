@@ -9,7 +9,10 @@ import Typography from "@mui/material/Typography";
 import { getOrgBySlug } from "@/lib/get-org";
 import { requireOrgAdmin } from "@/lib/authz-server";
 
-export const metadata: Metadata = { title: "Configurações · Inboxy" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("pageTitles");
+  return { title: `${t("t_settings")} · Inboxy` };
+}
 
 interface Props {
   params: Promise<{ orgSlug: string }>;

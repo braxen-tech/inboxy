@@ -1,3 +1,5 @@
+import { getTranslations } from "next-intl/server";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireOrgAdminWithModule } from "@/lib/authz-server";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -10,7 +12,10 @@ interface Props {
   searchParams: Promise<{ dias?: string | string[] }>;
 }
 
-export const metadata = { title: "Início · Inboxy" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("pageTitles");
+  return { title: `${t("t_home")} · Inboxy` };
+}
 
 export default async function HomePage({ params, searchParams }: Props) {
   const { orgSlug } = await params;

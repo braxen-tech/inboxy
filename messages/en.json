@@ -1711,5 +1711,83 @@
     "howManySessionsThe": "How many sessions the student can book after paying.",
     "createMentoring": "Create mentoring →",
     "creating": "Creating..."
+  },
+  "pageTitles": {
+    "t_invite": "Invite",
+    "t_settings": "Settings",
+    "t_home": "Home",
+    "t_digitalproducts": "Digital Products",
+    "t_emails": "E-mails",
+    "t_inbox": "Inbox",
+    "t_knowledgebase": "Knowledge Base",
+    "t_leads": "Leads",
+    "t_catalog": "Catalog",
+    "t_aiagent": "AI Agent",
+    "t_onlinecourses": "Online Courses",
+    "t_gettingstarted": "Getting started",
+    "t_team": "Team",
+    "t_finances": "Finances",
+    "t_mentoring": "Mentoring"
+  },
+  "subscriptionActions": {
+    "confirmEndTrial": "The first charge will be made now on the saved card and the plan’s full limit is unlocked. Continue?"
+  },
+  "analytics": {
+    "views": "{count, plural, one {# view} other {# views}}",
+    "newInPeriod": "new in this period",
+    "vsPrevious": "{pct}% vs. previous period"
+  },
+  "suspended": {
+    "body": "<strong>{org}</strong>’s access to Inboxy is suspended and automatic replies are paused. Contact Inboxy support to reactivate.",
+    "title": "Access suspended"
+  },
+  "chargeDialog": {
+    "linkMessage": "Here’s the payment link ({summary}, total {total}): {url}",
+    "sendFailed": "Link created, but sending failed: {error}. Link: {url}"
+  },
+  "gettingStarted": {
+    "welcome": "Welcome to Inboxy!",
+    "trialUntil": "Your free trial of the {plan} plan runs until {date}. The first charge only happens after that.",
+    "subscriptionActive": "Your {plan} plan subscription is active.",
+    "followSteps": "Follow the steps below so the AI can start helping customers."
+  },
+  "checklist": {
+    "doneCount": "{done} of {total} done"
+  },
+  "newBroadcast": {
+    "willSend": "Will be sent to {count, plural, one {# recipient} other {# recipients}} in your audience",
+    "noRecipients": "No recipients found in your audience",
+    "title": "New e-mail"
+  },
+  "leadsExport": {
+    "col_name": "Name",
+    "col_phone": "Phone",
+    "col_channel": "Channel",
+    "col_status": "Status",
+    "col_interests": "Interests",
+    "col_summary": "Summary",
+    "col_email": "E-mail",
+    "col_consent": "E-mail consent",
+    "col_lastContact": "Last contact",
+    "col_totalPaid": "Total paid (R$)",
+    "col_paidOrders": "Paid orders",
+    "status_novo": "New",
+    "status_interessado": "Interested",
+    "status_aguardando_pagamento": "Awaiting payment",
+    "status_cliente": "Customer",
+    "status_perdido": "Lost",
+    "yes": "yes",
+    "no": "no"
+  },
+  "invitePage": {
+    "reason_not_found": "Invite not found. Check that the link is complete.",
+    "reason_expired": "This invite expired. Ask the company admin for a new one.",
+    "reason_used": "This invite was already used. Sign in with your account as usual.",
+    "reason_revoked": "This invite was cancelled. Ask the company admin for a new one.",
+    "reason_org_unavailable": "This invite’s company isn’t available right now."
+  },
+  "productToggle": {
+    "oneTime": "one-time",
+    "monthly": "monthly"
   }
 }

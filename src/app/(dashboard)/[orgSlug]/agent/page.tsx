@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import { parseLeadCapture } from "@/lib/lead-capture";
 import { notFound } from "next/navigation";
@@ -15,7 +16,10 @@ import { KbAgentTest } from "../kb/kb-agent-test";
 import { listKbDocuments } from "../kb/actions";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 
-export const metadata: Metadata = { title: "Agente IA · Inboxy" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("pageTitles");
+  return { title: `${t("t_aiagent")} · Inboxy` };
+}
 
 interface Props {
   params: Promise<{ orgSlug: string }>;

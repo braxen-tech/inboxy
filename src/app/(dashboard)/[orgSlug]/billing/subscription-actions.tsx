@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -11,6 +12,7 @@ import { createPortalSessionAction, endTrialNowAction } from "./actions";
 
 /** "Gerenciar assinatura" (Stripe portal) and, while trialing, "Assinar agora" (ends the trial). */
 export function SubscriptionActions({ orgSlug, trialing, canManage }: { orgSlug: string; trialing: boolean; canManage: boolean }) {
+  const t = useTranslations("subscriptionActions");
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +35,7 @@ export function SubscriptionActions({ orgSlug, trialing, canManage }: { orgSlug:
   }
 
   function endTrial() {
-    if (!window.confirm("A primeira cobrança será feita agora no cartão cadastrado e o limite completo do plano é liberado. Continuar?")) return;
+    if (!window.confirm(t("confirmEndTrial"))) return;
     startTransition(async () => {
       const r = await endTrialNowAction(orgSlug).catch(() => null);
       if (!r) return reloadAfterUpdate();

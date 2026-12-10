@@ -1,3 +1,5 @@
+import { getTranslations } from "next-intl/server";
+import type { Metadata } from "next";
 import { getAdminClient, getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
 import { findInviteByToken } from "@/application/services/invites";
 import { MuiProvider } from "@/components/mui-provider";
@@ -7,15 +9,10 @@ interface Props {
   params: Promise<{ token: string }>;
 }
 
-const REASONS = {
-  not_found: "Convite não encontrado. Confira se o link está completo.",
-  expired: "Este convite expirou. Peça um novo ao administrador da empresa.",
-  used: "Este convite já foi usado. Entre com sua conta normalmente.",
-  revoked: "Este convite foi cancelado. Peça um novo ao administrador da empresa.",
-  org_unavailable: "A empresa deste convite não está disponível no momento.",
-} as const;
-
-export const metadata = { title: "Convite · Inboxy" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("pageTitles");
+  return { title: `${t("t_invite")} · Inboxy` };
+}
 
 export default async function InvitePage({ params }: Props) {
   const { token } = await params;
@@ -24,7 +21,7 @@ export default async function InvitePage({ params }: Props) {
   if (!lookup.ok) {
     return (
       <MuiProvider>
-        <InviteUnavailable message={REASONS[lookup.reason]} />
+        <InviteUnavailable message={(await getTranslations("invitePage"))(`reason_${lookup.reason}`)} />
       </MuiProvider>
     );
   }

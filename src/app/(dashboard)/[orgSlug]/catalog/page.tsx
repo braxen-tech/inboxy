@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Alert from "@mui/material/Alert";
@@ -9,7 +10,10 @@ import { listCatalogItems, type CatalogItem } from "@/infrastructure/adapters/st
 import { logger } from "@/lib/logger";
 import { CatalogManager } from "./catalog-manager";
 
-export const metadata: Metadata = { title: "Catálogo · Inboxy" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("pageTitles");
+  return { title: `${t("t_catalog")} · Inboxy` };
+}
 
 interface Props {
   params: Promise<{ orgSlug: string }>;

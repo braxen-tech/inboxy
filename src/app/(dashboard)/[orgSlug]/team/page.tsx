@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -5,7 +6,10 @@ import { requireOrgAdmin } from "@/lib/authz-server";
 import { listPendingInvites, listTeamMembers } from "@/application/services/team";
 import { TeamManager } from "./team-manager";
 
-export const metadata: Metadata = { title: "Equipe · Inboxy" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("pageTitles");
+  return { title: `${t("t_team")} · Inboxy` };
+}
 
 interface Props {
   params: Promise<{ orgSlug: string }>;

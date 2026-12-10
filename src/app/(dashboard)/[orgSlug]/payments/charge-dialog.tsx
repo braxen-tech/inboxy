@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useEffect, useState, useTransition } from "react";
 import Alert from "@mui/material/Alert";
@@ -40,6 +41,7 @@ export function ChargeDialog({
   onClose: () => void;
   onSent: () => void;
 }) {
+  const t = useTranslations("chargeDialog");
   const [services, setServices] = useState<BillableService[]>([]);
   const [orders, setOrders] = useState<ChatOrder[]>([]);
   const [qty, setQty] = useState<Record<string, number>>({});
@@ -78,10 +80,10 @@ export function ChargeDialog({
       const sent = await sendReplyAction({
         orgSlug,
         conversationId,
-        content: `Segue o link para pagamento (${r.summary}, total ${formatBRL(r.totalCents ?? 0)}): ${r.url}`,
+        content: t("linkMessage", { summary: r.summary ?? "", total: formatBRL(r.totalCents ?? 0), url: r.url }),
         internalNote: false,
       });
-      if ("error" in sent && sent.error) return setError(`Link criado, mas o envio falhou: ${sent.error}. Link: ${r.url}`);
+      if ("error" in sent && sent.error) return setError(t("sendFailed", { error: sent.error, url: r.url }));
       setQty({});
       onSent();
       onClose();

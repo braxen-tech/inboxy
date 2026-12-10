@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useSyncExternalStore } from "react";
 import NextLink from "next/link";
@@ -29,6 +30,7 @@ function useTested(orgSlug: string): boolean {
 }
 
 export function OnboardingChecklist({ orgSlug, state }: Props) {
+  const t = useTranslations("checklist");
   const hasTested = useTested(orgSlug);
   const steps = onboardingSteps({ ...state, hasTested });
   const doneCount = steps.filter((s) => s.done).length;
@@ -49,7 +51,7 @@ export function OnboardingChecklist({ orgSlug, state }: Props) {
       <Box>
         <Stack direction="row" sx={{ justifyContent: "space-between", mb: 1 }}>
           <Typography variant="body2" color="text.secondary">
-            {doneCount} de {steps.length} concluídos
+            {t("doneCount", { done: doneCount, total: steps.length })}
           </Typography>
         </Stack>
         <LinearProgress variant="determinate" value={(doneCount / steps.length) * 100} sx={{ height: 8, borderRadius: 4 }} />

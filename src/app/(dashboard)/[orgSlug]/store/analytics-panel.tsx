@@ -114,7 +114,7 @@ export function StoreAnalyticsPanel({ orgSlug }: { orgSlug: string }) {
                       <div
                         className="w-full rounded-sm bg-primary/70"
                         style={{ height: `${h}%`, minHeight: d.views > 0 ? 4 : 0 }}
-                        title={`${d.day}: ${d.views} views`}
+                        title={`${d.day}: ${t("views", { count: d.views })}`}
                       />
                     </div>
                   );
@@ -165,14 +165,15 @@ export function StoreAnalyticsPanel({ orgSlug }: { orgSlug: string }) {
 
 /** Change against the previous period of the same length. */
 function Delta({ now, prev }: { now: number; prev: number }) {
+  const t = useTranslations("analytics");
   if (!prev && !now) return null;
-  if (!prev) return <p className="mt-1 text-xs text-green-600">novo neste período</p>;
+  if (!prev) return <p className="mt-1 text-xs text-green-600">{t("newInPeriod")}</p>;
   const pct = Math.round(((now - prev) / prev) * 100);
   const tone = pct > 0 ? "text-green-600" : pct < 0 ? "text-destructive" : "text-muted-foreground";
   return (
     <p className={`mt-1 text-xs ${tone}`}>
       {pct > 0 ? "+" : ""}
-      {pct}% vs. período anterior
+      {t("vsPrevious", { pct })}
     </p>
   );
 }

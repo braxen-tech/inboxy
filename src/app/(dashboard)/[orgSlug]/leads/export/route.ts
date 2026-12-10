@@ -1,7 +1,8 @@
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requireOrgAdminWithModule } from "@/lib/authz-server";
 import { listLeads } from "@/application/services/leads";
-import { CONTACT_CHANNEL_LABEL, LEAD_STATUS_LABEL } from "@/lib/leads";
+import { CONTACT_CHANNEL_LABEL } from "@/lib/leads";
+import { getTranslations } from "next-intl/server";
 import { csvCell } from "@/lib/csv";
 import { parseLeadFilters } from "../filters";
 
@@ -17,17 +18,18 @@ export async function GET(request: Request, { params }: { params: Promise<{ orgS
   const filters = parseLeadFilters(Object.fromEntries(url.searchParams));
   const { rows } = await listLeads(getAdminClient(), auth.org.id, { ...filters, page: undefined }, { all: true });
 
-  const header = ["Nome", "Telefone", "Canal", "Status", "Interesses", "Resumo", "E-mail", "Aceitou e-mail", "Último contato", "Total pago (R$)", "Pedidos pagos"];
+  const t = await getTranslations("leadsExport");
+  const header = ["name", "phone", "channel", "status", "interests", "summary", "email", "consent", "lastContact", "totalPaid", "paidOrders"].map((k) => t(`col_${k}`));
   const lines = rows.map((r) =>
     [
       r.name,
       r.phone,
       CHANNEL_LABEL[r.channel],
-      LEAD_STATUS_LABEL[r.status],
+      t(`status_${r.status}`),
       r.interests.join(", "),
       r.summary,
       r.email,
-      r.emailConsent ? "sim" : "não",
+      r.emailConsent ? t("yes") : t("no"),
       r.lastContactAt ? new Date(r.lastContactAt).toISOString() : "",
       (r.totalPaidCents / 100).toFixed(2).replace(".", ","),
       r.paidOrdersCount,

@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { getOrgBySlug } from "@/lib/get-org";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -8,6 +9,7 @@ interface Props {
 }
 
 export default async function NewBroadcastPage({ params }: Props) {
+  const t = await getTranslations("newBroadcast");
   const { orgSlug } = await params;
   const org = await getOrgBySlug(orgSlug);
   if (!org) notFound();
@@ -23,11 +25,9 @@ export default async function NewBroadcastPage({ params }: Props) {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold">Novo email</h1>
+        <h1 className="text-2xl font-semibold">{t("title")}</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          {count
-            ? `Será enviado para ${count} destinatário${count === 1 ? "" : "s"} da sua base`
-            : "Nenhum destinatário encontrado na sua base"}
+          {count ? t("willSend", { count }) : t("noRecipients")}
         </p>
       </div>
 

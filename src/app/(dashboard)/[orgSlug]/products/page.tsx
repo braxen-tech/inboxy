@@ -7,7 +7,10 @@ import { ProductForm } from "./product-form";
 import { DeleteProductButton } from "./delete-product-button";
 import { PaymentTypeToggle } from "./payment-type-toggle";
 
-export const metadata: Metadata = { title: "Produtos Digitais · Inboxy" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("pageTitles");
+  return { title: `${t("t_digitalproducts")} · Inboxy` };
+}
 
 interface Props {
   params: Promise<{ orgSlug: string }>;

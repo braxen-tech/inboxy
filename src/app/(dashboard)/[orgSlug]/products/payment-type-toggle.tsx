@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useTransition } from "react";
 import { updateDigitalProductPaymentType } from "./actions";
@@ -10,6 +11,7 @@ interface Props {
 }
 
 export function PaymentTypeToggle({ orgSlug, productId, paymentType }: Props) {
+  const t = useTranslations("productToggle");
   const [pending, startTransition] = useTransition();
 
   function toggle() {
@@ -24,7 +26,7 @@ export function PaymentTypeToggle({ orgSlug, productId, paymentType }: Props) {
       disabled={pending}
       className="text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-50"
     >
-      {paymentType === "one_time" ? "único" : "mensal"}
+      {paymentType === "one_time" ? t("oneTime") : t("monthly")}
     </button>
   );
 }

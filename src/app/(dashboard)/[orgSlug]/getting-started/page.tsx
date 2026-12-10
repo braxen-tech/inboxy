@@ -1,3 +1,5 @@
+import { getLocale, getTranslations } from "next-intl/server";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { MarketingTracking } from "@/components/marketing/marketing-tracking";
 import Alert from "@mui/material/Alert";
@@ -7,7 +9,7 @@ import { requireOrgAdminWithModule } from "@/lib/authz-server";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getOnboardingState } from "@/application/services/onboarding";
 import { getPlan } from "@/lib/plans";
-import { formatDatePtBr } from "@/lib/trial-email-content";
+import { dataText } from "@/i18n/data-text";
 import { OnboardingChecklist } from "./onboarding-checklist";
 
 interface Props {
@@ -15,9 +17,13 @@ interface Props {
   searchParams: Promise<{ welcome?: string }>;
 }
 
-export const metadata = { title: "Primeiros passos · Inboxy" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("pageTitles");
+  return { title: `${t("t_gettingstarted")} · Inboxy` };
+}
 
 export default async function GettingStartedPage({ params, searchParams }: Props) {
+  const t = await getTranslations("gettingStarted");
   const { orgSlug } = await params;
   const { welcome } = await searchParams;
   const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
@@ -28,20 +34,18 @@ export default async function GettingStartedPage({ params, searchParams }: Props
     db.from("organizations").select("subscription_plan, subscription_status, trial_ends_at").eq("id", auth.org.id).maybeSingle(),
   ]);
 
-  const planName = getPlan(billing?.subscription_plan).name;
+  const planName = dataText(getPlan(billing?.subscription_plan).name, await getLocale());
   const trialEnds = billing?.subscription_status === "trialing" && billing.trial_ends_at
-    ? formatDatePtBr(new Date(billing.trial_ends_at))
+    ? new Date(billing.trial_ends_at).toLocaleDateString(await getLocale())
     : null;
 
   return (
     <Stack spacing={3}>
       {welcome && (
         <Alert severity="success">
-          <AlertTitle>Bem-vindo ao Inboxy!</AlertTitle>
-          {trialEnds
-            ? `Seu teste grátis do plano ${planName} vai até ${trialEnds}. A primeira cobrança só acontece depois disso.`
-            : `Sua assinatura do plano ${planName} está ativa.`}{" "}
-          Siga os passos abaixo para a IA começar a atender.
+          <AlertTitle>{t("welcome")}</AlertTitle>
+          {trialEnds ? t("trialUntil", { plan: planName, date: trialEnds }) : t("subscriptionActive", { plan: planName })}{" "}
+          {t("followSteps")}
         </Alert>
       )}
       {/* Paid-traffic conversion: the trial (or subscription) just started. Fires only with consent. */}

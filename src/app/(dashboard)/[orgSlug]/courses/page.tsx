@@ -6,7 +6,10 @@ import { getOrgBySlug } from "@/lib/get-org";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { Button } from "@/components/ui/button";
 
-export const metadata: Metadata = { title: "Cursos Online · Inboxy" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("pageTitles");
+  return { title: `${t("t_onlinecourses")} · Inboxy` };
+}
 
 interface Props {
   params: Promise<{ orgSlug: string }>;
