@@ -117,7 +117,7 @@ export function CreatorsLanding() {
             </div>
             <div className="price" id="price">
               <span className="label">Com o Inboxy, a partir de</span>
-              <div className="new">R$ <span id="newPrice">{cheapest}</span><small>/mês</small></div>
+              <div className="new">R$ <span id="newPrice" data-target={cheapest}>{cheapest}</span><small>/mês</small></div>
               <p>{TRIAL_DAYS} dias grátis para testar. Cancele quando quiser.</p>
               <Link className="btn btn--yellow btn--lg" href={SIGNUP_STORE} data-track="lead" data-plan="creator_store">
                 Começar meu teste <span className="arr">→</span>

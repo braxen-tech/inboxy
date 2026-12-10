@@ -167,8 +167,8 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
 
   | Plano | Preço/mês | Respostas de IA | Usuários | O que inclui |
   |-------|-----------|-----------------|----------|--------------|
-  | Loja (`creator_store`) | R$ 97 | 300 | 1 | Página da loja, produtos digitais, mentorias, cupons, e-mail para a base |
-  | Loja + Cursos (`creator_courses`) | R$ 197 | 1.000 | 3 | Tudo da Loja, cursos com vídeo (Mux), aulas ao vivo, área do aluno |
+  | Loja (`creator_store`) | R$ 29 | 300 | 1 | Página da loja, produtos digitais, mentorias, cupons, e-mail para a base |
+  | Loja + Cursos (`creator_courses`) | R$ 79 | 1.000 | 3 | Tudo da Loja, cursos com vídeo (Mux), aulas ao vivo, área do aluno |
 
   Quem chega por `/login?mode=signup&plan=creator_*` ganha uma empresa só com o módulo `criador`. Preços na Stripe com
   lookup key `inboxy_creator_store_monthly`, `inboxy_creator_courses_annual` etc. Os planos Profissional, Negócio e

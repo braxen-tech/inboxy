@@ -155,7 +155,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
   creator_store: {
     audience: "creator",
     name: "Loja",
-    price: 97,
+    price: 29,
     messageQuota: 300,
     maxMembers: 1,
     aiIncluded: true,
@@ -172,7 +172,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
   creator_courses: {
     audience: "creator",
     name: "Loja + Cursos",
-    price: 197,
+    price: 79,
     messageQuota: 1000,
     maxMembers: 3,
     aiIncluded: true,

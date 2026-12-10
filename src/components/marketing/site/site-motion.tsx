@@ -216,7 +216,7 @@ export function useSiteMotion(rootRef: RefObject<HTMLDivElement | null>) {
       const npEl = $("#newPrice");
       if (npEl) {
         const np = { v: 930 };
-        gsap.to(np, { v: 97, ease: "none", onUpdate: () => { npEl.textContent = String(Math.round(np.v)); }, scrollTrigger: { trigger: "#price", start: "top 70%", end: "top 30%", scrub: true } });
+        gsap.to(np, { v: Number(npEl.dataset.target ?? npEl.textContent), ease: "none", onUpdate: () => { npEl.textContent = String(Math.round(np.v)); }, scrollTrigger: { trigger: "#price", start: "top 70%", end: "top 30%", scrub: true } });
       }
 
       /* ---------- Steps: stacking cards ---------- */
