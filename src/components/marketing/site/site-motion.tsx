@@ -219,11 +219,6 @@ export function useSiteMotion(rootRef: RefObject<HTMLDivElement | null>) {
       }
       if ($("#tools")) gsap.from("#tools > *", { y: 30, opacity: 0, stagger: 0.06, duration: 0.7, ease: "power3.out", scrollTrigger: { trigger: "#tools", start: "top 80%" } });
       if ($("#oldPrice")) gsap.to("#oldPrice", { "--strike": 1, ease: "none", scrollTrigger: { trigger: "#price", start: "top 75%", end: "top 35%", scrub: true } });
-      const npEl = $("#newPrice");
-      if (npEl) {
-        const np = { v: 930 };
-        gsap.to(np, { v: Number(npEl.dataset.target ?? npEl.textContent), ease: "none", onUpdate: () => { npEl.textContent = String(Math.round(np.v)); }, scrollTrigger: { trigger: "#price", start: "top 70%", end: "top 30%", scrub: true } });
-      }
 
       /* ---------- Steps: stacking cards ---------- */
       const steps = $$(".step");

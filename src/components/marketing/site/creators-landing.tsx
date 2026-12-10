@@ -96,6 +96,8 @@ export function CreatorsLanding() {
           <GiantWord text={t("allIn1")} />
           <h2 className="sr">{t("everythingInOnePlatform")}</h2>
           <div className="allin__grid">
+            <div>
+            <p className="tools__head">{t("toolsHead", { count: 8 })}</p>
             <div className="tools" id="tools">
               {[
                 [t("siteWithYourOwn"), t("linktreeSiteBuilder")],
@@ -107,15 +109,20 @@ export function CreatorsLanding() {
                 [t("eMailToYour"), t("eMailTool")],
                 [t("couponsAndSubscriptions"), t("separateCheckout")],
               ].map(([a, b]) => (
-                <div className="tool" key={a}><b>{a}</b><s>{b}</s></div>
+                <div className="tool" key={a}>
+                  <b>{a}</b>
+                  <span className="tool__was">{t("insteadOf")}: <s>{b}</s></span>
+                </div>
               ))}
+            </div>
             </div>
             <div className="price" id="price">
               <span className="label">{t("withInboxyFrom")}</span>
-              <div className="new">R$ <span id="newPrice" data-target={cheapest}>{cheapest}</span><small>{t("perMonth")}</small></div>
-              <p>{t("trialLine", { days: TRIAL_DAYS })}</p>
+              <div className="new">R$ {cheapest}<small>{t("perMonth")}</small></div>
+              <p className="price__fee">{t("feeLine", { fee })}</p>
+              <p>{t("noLockIn", { days: TRIAL_DAYS })}</p>
               <Link className="btn btn--yellow btn--lg" href={SIGNUP_STORE} data-track="lead" data-plan="creator_store">
-                {t("startMyTrial")} <span className="arr">→</span>
+                {t("tryFree", { days: TRIAL_DAYS })} <span className="arr">→</span>
               </Link>
             </div>
           </div>

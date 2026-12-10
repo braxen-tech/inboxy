@@ -203,9 +203,11 @@ html.lenis,html.lenis body{height:auto}
 .ibx-site .allin__word .ch{transform-origin:50% 100%}
 .ibx-site .allin__grid{display:grid;grid-template-columns:1.4fr 1fr;gap:var(--space-7);align-items:start}
 .ibx-site .tools{display:grid;grid-template-columns:repeat(2,1fr);gap:0;border-top:1.5px solid var(--ink)}
-.ibx-site .tool{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:18px 4px;border-bottom:1px solid var(--line)}
+.ibx-site .tools__head{margin:0 0 14px;font:600 13px/18px var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--blue-text)}
+.ibx-site .tool{display:flex;flex-direction:column;gap:4px;padding:18px 4px;border-bottom:1px solid var(--line)}
 .ibx-site .tool b{font:600 17px/24px var(--font-sans)}
-.ibx-site .tool s{font:500 13px var(--font-mono);color:var(--ink-muted);text-decoration-thickness:1.5px;text-decoration-color:var(--coral)}
+.ibx-site .tool__was{font:400 14px/20px var(--font-sans);color:var(--ink-muted)}
+.ibx-site .tool__was s{text-decoration-thickness:1px;text-decoration-color:var(--coral)}
 .ibx-site .tools .tool:nth-child(odd){padding-right:24px;border-right:1px solid var(--line)}
 .ibx-site .tools .tool:nth-child(even){padding-left:24px}
 .ibx-site .price{background:var(--ink);color:var(--paper);border-radius:var(--radius-xl);padding:var(--space-6);position:sticky;top:110px}
@@ -214,7 +216,8 @@ html.lenis,html.lenis body{height:auto}
 .ibx-site .price .old::after{content:"";position:absolute;left:-4px;right:-4px;top:52%;height:4px;background:var(--coral);transform:scaleX(var(--strike,0));transform-origin:left}
 .ibx-site .price .new{font:800 clamp(64px,7vw,112px)/.9 var(--font-display);letter-spacing:-.05em;color:var(--yellow);margin:8px 0 6px}
 .ibx-site .price .new small{font:500 18px var(--font-sans);letter-spacing:0;color:var(--paper)}
-.ibx-site .price p{color:#a3a09a;margin:0 0 24px}
+.ibx-site .price p{color:#c9c6c0;margin:0 0 24px}
+.ibx-site .price .price__fee{margin:4px 0 8px;color:var(--paper);font:500 16px/22px var(--font-sans)}
 .ibx-site .steps{padding:var(--space-9) var(--gutter) var(--space-8);background:var(--paper)}
 .ibx-site .steps__head{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:var(--space-7)}
 .ibx-site .steps__head h2{font:800 clamp(44px,6vw,100px)/.9 var(--font-display);letter-spacing:-.045em;text-transform:uppercase;margin:0;max-width:900px}

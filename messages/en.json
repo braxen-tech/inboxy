@@ -2402,8 +2402,8 @@
     "pricing2": "Pricing",
     "allIn1": "All in 1.",
     "everythingInOnePlatform": "Everything in one platform",
-    "siteWithYourOwn": "Site with your own link",
-    "linktreeSiteBuilder": "Linktree, site builder",
+    "siteWithYourOwn": "Your own site and link",
+    "linktreeSiteBuilder": "Site builder and link-in-bio page",
     "coursesAndStudentArea": "Courses and student area",
     "coursePlatform": "Course platform",
     "protectedVideo": "Protected video",
@@ -2412,7 +2412,7 @@
     "mentoringSales": "Mentoring sales",
     "standalonePaymentLink": "Standalone payment link",
     "liveStreamingTool": "Live streaming tool",
-    "eMailToYour": "E-mail to your audience",
+    "eMailToYour": "E-mail to your list",
     "eMailTool": "E-mail tool",
     "couponsAndSubscriptions": "Coupons and subscriptions",
     "separateCheckout": "Separate checkout",
@@ -2444,7 +2444,11 @@
     "heroEyebrow": "For content creators",
     "heroTrustCancel": "{days} days free, cancel anytime",
     "heroTrustDelivery": "Automatic delivery and student access",
-    "heroTrustPayment": "Secure checkout via Stripe"
+    "heroTrustPayment": "Secure checkout via Stripe",
+    "toolsHead": "{count} fewer tools to pay for and connect",
+    "insteadOf": "Instead of",
+    "feeLine": "+ {fee}% per approved sale",
+    "noLockIn": "{days} days free · no lock-in · cancel anytime"
   },
   "businessLanding": {
     "panelTitle": "Your customer service on autopilot. <em>Your team in control.</em>",

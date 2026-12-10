@@ -2403,7 +2403,7 @@
     "allIn1": "Tudo em 1.",
     "everythingInOnePlatform": "Tudo em uma plataforma",
     "siteWithYourOwn": "Site com link próprio",
-    "linktreeSiteBuilder": "Linktree, construtor de site",
+    "linktreeSiteBuilder": "Construtor de site e página de links",
     "coursesAndStudentArea": "Cursos e área do aluno",
     "coursePlatform": "Plataforma de cursos",
     "protectedVideo": "Vídeo protegido",
@@ -2444,7 +2444,11 @@
     "heroEyebrow": "Para criadores de conteúdo",
     "heroTrustCancel": "{days} dias grátis, cancele quando quiser",
     "heroTrustDelivery": "Entrega e acesso dos alunos automáticos",
-    "heroTrustPayment": "Pagamento seguro pela Stripe"
+    "heroTrustPayment": "Pagamento seguro pela Stripe",
+    "toolsHead": "{count} ferramentas a menos para pagar e conectar",
+    "insteadOf": "Em vez de",
+    "feeLine": "+ {fee}% por venda aprovada",
+    "noLockIn": "{days} dias grátis · sem fidelidade · cancele quando quiser"
   },
   "businessLanding": {
     "panelTitle": "Seu atendimento no automático. <em>Sua equipe no controle.</em>",
