@@ -556,7 +556,21 @@
     "cancelAnytime": "Cancele quando quiser",
     "linkError": "Erro ao gerar link.",
     "seeMore": "Ver mais",
-    "closeBanner": "Fechar banner"
+    "closeBanner": "Fechar banner",
+    "kind_course": "Curso",
+    "kind_digital": "Produto digital",
+    "kind_subscription": "Assinatura",
+    "kind_booking": "Mentoria",
+    "kind_product": "Produto",
+    "kind_link": "Link",
+    "ctaCourse": "Conhecer o curso",
+    "ctaDetails": "Ver detalhes",
+    "ctaBook": "Agendar",
+    "ctaOpen": "Abrir",
+    "ctaSubscribe": "Assinar",
+    "ctaBuy": "Comprar",
+    "perYear": "/ano",
+    "perMonth": "/mês"
   },
   "storeErrors": {
     "storeNotFound": "Loja não encontrada.",

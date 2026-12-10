@@ -556,7 +556,21 @@
     "cancelAnytime": "Cancel anytime",
     "linkError": "Couldn’t create the link.",
     "seeMore": "See more",
-    "closeBanner": "Close banner"
+    "closeBanner": "Close banner",
+    "kind_course": "Course",
+    "kind_digital": "Digital product",
+    "kind_subscription": "Subscription",
+    "kind_booking": "Mentoring",
+    "kind_product": "Product",
+    "kind_link": "Link",
+    "ctaCourse": "See the course",
+    "ctaDetails": "View details",
+    "ctaBook": "Book",
+    "ctaOpen": "Open",
+    "ctaSubscribe": "Subscribe",
+    "ctaBuy": "Buy",
+    "perYear": "/yr",
+    "perMonth": "/mo"
   },
   "storeErrors": {
     "storeNotFound": "Store not found.",

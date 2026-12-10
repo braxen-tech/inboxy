@@ -54,7 +54,7 @@ export function SalesPage({
       displayName={displayName}
       photoUrl={store.photoUrl}
       nav={nav}
-      cta={{ href: "#comprar", label: "Comprar" }}
+      cta={{ href: "#comprar", label: t("ctaBuy") }}
       socialLinks={store.socialLinks}
       chatWidgetKey={store.chatWidgetKey}
       assistant={store.assistant}

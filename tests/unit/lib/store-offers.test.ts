@@ -30,3 +30,12 @@ describe("store offers", () => {
     expect(formatDuration(600)).toBe("10 min");
   });
 });
+
+describe("translated labels", () => {
+  it("uses the given translator for default CTAs and price suffixes", () => {
+    const t = (key: string) => `[${key}]`;
+    expect(offerCta({ ...base, course_id: "c1", type: "course" }, { kind: "page", href: "" }, t)).toBe("[ctaCourse]");
+    expect(priceSuffix("recurring", "yearly", t)).toBe("[perYear]");
+    expect(priceSuffix("recurring", "monthly", t)).toBe("[perMonth]");
+  });
+});

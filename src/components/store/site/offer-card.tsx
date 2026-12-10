@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { StoreOffer } from "@/application/services/storefront";
-import { OFFER_KIND_LABEL, offerAction, offerCta, offerKind, priceSuffix } from "@/lib/store-offers";
+import { useTranslations } from "next-intl";
+import { offerAction, offerCta, offerKind, priceSuffix } from "@/lib/store-offers";
 import { BuyButton } from "./buy-button";
 
 /** One product, course, mentoring or link on the creator's site. Same markup in every template; CSS sets the look. */
@@ -19,7 +20,8 @@ export function OfferCard({
 }) {
   const kind = offerKind(offer);
   const action = offerAction(orgSlug, offer);
-  const cta = offerCta(offer, action);
+  const t = useTranslations("storeSite");
+  const cta = offerCta(offer, action, t);
   const number = String(index + 1).padStart(2, "0");
 
   return (
@@ -33,7 +35,7 @@ export function OfferCard({
             <span>{number}</span>
           </div>
         )}
-        <span className="cs-card__kind">{OFFER_KIND_LABEL[kind]}</span>
+        <span className="cs-card__kind">{t(`kind_${kind}`)}</span>
       </div>
       <div className="cs-card__body">
         <span className="cs-card__num" aria-hidden>
@@ -45,7 +47,7 @@ export function OfferCard({
           {offer.price_display && (
             <span className="cs-card__price">
               {offer.price_display}
-              <small>{priceSuffix(offer.payment_type, offer.billing_cycle)}</small>
+              <small>{priceSuffix(offer.payment_type, offer.billing_cycle, t)}</small>
             </span>
           )}
           {action.kind === "page" && (

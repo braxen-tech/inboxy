@@ -37,24 +37,27 @@ export function offerAction(orgSlug: string, o: StoreOffer): OfferAction {
 
 const GENERIC = new Set(["comprar agora", "comprar", "saiba mais", "assinar agora", "ver mais"]);
 
-export function offerCta(o: StoreOffer, action: OfferAction): string {
+/** `t` (storeSite messages) translates the default labels; without it they stay in Portuguese. */
+export function offerCta(o: StoreOffer, action: OfferAction, t?: (key: string) => string): string {
+  const tr = (key: string, pt: string) => (t ? t(key) : pt);
   const text = o.cta_text?.trim();
   if (text && !GENERIC.has(text.toLowerCase())) return text;
-  if (action.kind === "page") return o.course_id ? "Conhecer o curso" : "Ver detalhes";
+  if (action.kind === "page") return o.course_id ? tr("ctaCourse", "Conhecer o curso") : tr("ctaDetails", "Ver detalhes");
   switch (offerKind(o)) {
     case "booking":
-      return "Agendar";
+      return tr("ctaBook", "Agendar");
     case "link":
-      return "Abrir";
+      return tr("ctaOpen", "Abrir");
     case "subscription":
-      return "Assinar";
+      return tr("ctaSubscribe", "Assinar");
     default:
-      return "Comprar";
+      return tr("ctaBuy", "Comprar");
   }
 }
 
-export function priceSuffix(paymentType: string | null | undefined, billingCycle: string | null | undefined): string {
+export function priceSuffix(paymentType: string | null | undefined, billingCycle: string | null | undefined, t?: (key: string) => string): string {
   if (paymentType !== "recurring") return "";
+  if (t) return billingCycle === "yearly" ? t("perYear") : t("perMonth");
   return billingCycle === "yearly" ? "/ano" : "/mês";
 }
 

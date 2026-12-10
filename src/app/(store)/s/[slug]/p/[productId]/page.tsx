@@ -73,7 +73,7 @@ export default async function ProductSalesPage({ params }: Props) {
         description={product.description}
         imageUrl={product.imageUrl}
         priceBrl={product.priceBrl}
-        priceSuffix={priceSuffix(product.paymentType, product.billingCycle)}
+        priceSuffix={priceSuffix(product.paymentType, product.billingCycle, t)}
         target={{ kind: "product", id: product.id }}
         ctaLabel={recurring ? t("subscribeNow") : t("buyNow")}
         includes={[
