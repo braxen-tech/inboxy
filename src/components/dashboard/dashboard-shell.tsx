@@ -1,5 +1,6 @@
 "use client";
 
+import { saveUserLocale } from "@/app/locale-actions";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -429,6 +430,7 @@ function NavList({
 
 function FooterActions({ mini }: { mini: boolean }) {
   const tCommon = useTranslations("common");
+  const tShell = useTranslations("shell");
   const locale = useLocale();
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -448,7 +450,10 @@ function FooterActions({ mini }: { mini: boolean }) {
     const locales = routing.locales as readonly string[];
     const next = locales[(locales.indexOf(locale) + 1) % locales.length];
     document.cookie = `NEXT_LOCALE=${next}; path=/; max-age=31536000; SameSite=Lax`;
-    startTransition(() => router.refresh());
+    startTransition(async () => {
+      await saveUserLocale(next);
+      router.refresh();
+    });
   }
 
   return (
@@ -462,12 +467,12 @@ function FooterActions({ mini }: { mini: boolean }) {
         </MiniTooltip>
       </ListItem>
       <Box sx={{ display: "flex", flexDirection: mini ? "column" : "row", alignItems: "center", gap: 0.5, px: mini ? 0 : 1.5 }}>
-        <Tooltip title="Idioma" placement={mini ? "right" : "top"}>
+        <Tooltip title={tShell("language")} placement={mini ? "right" : "top"}>
           <IconButton size="small" onClick={cycleLocale} sx={{ fontSize: 12, fontWeight: 700, width: 34, height: 34 }}>
             {locale.toUpperCase()}
           </IconButton>
         </Tooltip>
-        <Tooltip title={isDark ? "Tema claro" : "Tema escuro"} placement={mini ? "right" : "top"}>
+        <Tooltip title={isDark ? tShell("lightTheme") : tShell("darkTheme")} placement={mini ? "right" : "top"}>
           <IconButton size="small" onClick={() => setTheme(isDark ? "light" : "dark")}>
             {isDark ? <Sun size={16} /> : <Moon size={16} />}
           </IconButton>
@@ -499,6 +504,7 @@ function DrawerContent({
   onToggleMini?: () => void;
 }) {
   const tNav = useTranslations("nav");
+  const tShell = useTranslations("shell");
 
   return (
     <Box sx={{ display: "flex", height: "100%", flexDirection: "column", overflowX: "hidden" }}>
@@ -534,8 +540,8 @@ function DrawerContent({
           </Box>
         )}
         {onToggleMini && (
-          <Tooltip title={mini ? "Expandir menu" : "Recolher menu"} placement="right">
-            <IconButton onClick={onToggleMini} aria-label={mini ? "Expandir menu" : "Recolher menu"}>
+          <Tooltip title={mini ? tShell("expand") : tShell("collapse")} placement="right">
+            <IconButton onClick={onToggleMini} aria-label={mini ? tShell("expand") : tShell("collapse")}>
               {mini ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
             </IconButton>
           </Tooltip>
@@ -596,6 +602,7 @@ export function DashboardShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const mini = useStored(MINI_KEY) === "1";
   const tNav = useTranslations("nav");
+  const tShell = useTranslations("shell");
   const tDash = useTranslations("dashboard");
   const nav: NavOptions = { role, isOwner, billingEnabled, modules, unassignedCount, setupPending };
   // The Inbox is a two-pane workspace: let it use the full width.
@@ -672,13 +679,11 @@ export function DashboardShell({
               sx={{ px: { xs: 2, sm: 3 }, py: 1, bgcolor: "primary.50", borderBottom: 1, borderColor: "divider", fontSize: 14, display: "flex", gap: 1.5, alignItems: "center", flexWrap: "wrap" }}
             >
               <span>
-                {trialDaysLeft <= 0
-                  ? "Seu teste grátis termina hoje."
-                  : `Seu teste grátis termina em ${trialDaysLeft} ${trialDaysLeft === 1 ? "dia" : "dias"}.`}
+                {trialDaysLeft <= 0 ? tShell("trialToday") : tShell("trialDays", { count: trialDaysLeft })}
               </span>
               {isOwner && (
                 <Link href={`/${orgSlug}/billing`} style={{ fontWeight: 600, textDecoration: "underline" }}>
-                  Ver assinatura
+                  {tShell("seeSubscription")}
                 </Link>
               )}
             </Box>

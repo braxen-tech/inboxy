@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import NextLink from "next/link";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -41,16 +42,16 @@ function brl(cents: number): string {
 }
 
 function int(n: number): string {
-  return n.toLocaleString("pt-BR");
+  return n.toLocaleString();
 }
 
 function Change({ comparison, days }: { comparison: Comparison; days: number }) {
+  const t = useTranslations("home");
   const pct = comparison.changePct;
-  const previous = `nos ${days} dias anteriores`;
   if (pct === null) {
     return (
       <Typography variant="caption" color="text.secondary">
-        {comparison.previous === 0 && comparison.value > 0 ? `Nada ${previous}` : `Sem comparação ${previous}`}
+        {comparison.previous === 0 && comparison.value > 0 ? t("nothingPrev", { days }) : t("noComparePrev", { days })}
       </Typography>
     );
   }
@@ -61,7 +62,7 @@ function Change({ comparison, days }: { comparison: Comparison; days: number }) 
       <Icon size={14} aria-hidden />
       <Typography variant="caption" sx={{ color: "inherit" }}>
         {pct > 0 ? "+" : ""}
-        {pct}% vs. {previous}
+        {t("vsPrev", { pct, days })}
       </Typography>
     </Stack>
   );
@@ -98,23 +99,24 @@ function StatCard(props: {
 }
 
 function DailyChart({ data }: { data: HomeDashboard["dailyConversations"] }) {
+  const t = useTranslations("home");
   const max = Math.max(1, ...data.map((d) => d.count));
   const total = data.reduce((a, d) => a + d.count, 0);
   return (
     <Paper variant="outlined" sx={{ p: 2.5, height: "100%" }}>
       <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-        Conversas novas por dia
+        {t("newPerDay")}
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        {total === 0 ? "Nenhuma conversa nova no período." : `${int(total)} no período`}
+        {total === 0 ? t("noNewInPeriod") : t("inPeriod", { count: int(total) })}
       </Typography>
       <Box
         role="img"
-        aria-label={`Gráfico de conversas novas por dia: ${data.map((d) => `${d.label}, ${d.count}`).join("; ")}`}
+        aria-label={t("chartLabel", { data: data.map((d) => `${d.label}, ${d.count}`).join("; ") })}
         sx={{ display: "flex", alignItems: "flex-end", gap: "3px", height: 140 }}
       >
         {data.map((d) => (
-          <Tooltip key={d.day} title={`${d.label}: ${int(d.count)} ${d.count === 1 ? "conversa" : "conversas"}`} arrow>
+          <Tooltip key={d.day} title={`${d.label}: ${t("convCount", { count: d.count })}`} arrow>
             <Box sx={{ flex: 1, height: "100%", display: "flex", alignItems: "flex-end" }}>
               <Box
                 sx={{
@@ -142,6 +144,7 @@ function DailyChart({ data }: { data: HomeDashboard["dailyConversations"] }) {
 }
 
 function Upcoming({ data, orgSlug }: { data: HomeDashboard; orgSlug: string }) {
+  const t = useTranslations("home");
   const fmt = new Intl.DateTimeFormat("pt-BR", {
     weekday: "short",
     day: "2-digit",
@@ -153,11 +156,11 @@ function Upcoming({ data, orgSlug }: { data: HomeDashboard; orgSlug: string }) {
   return (
     <Paper variant="outlined" sx={{ p: 2.5, height: "100%" }}>
       <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1.5 }}>
-        Próximos horários
+        {t("upcoming")}
       </Typography>
       {data.upcoming.length === 0 ? (
         <Typography variant="body2" color="text.secondary">
-          Nenhum horário marcado pela frente.
+          {t("noUpcoming")}
         </Typography>
       ) : (
         <Stack component="ul" spacing={1.5} sx={{ listStyle: "none", p: 0, m: 0 }}>
@@ -191,21 +194,22 @@ function Upcoming({ data, orgSlug }: { data: HomeDashboard; orgSlug: string }) {
 }
 
 function Funnel({ data, orgSlug }: { data: HomeDashboard; orgSlug: string }) {
+  const t = useTranslations("home");
   const max = Math.max(1, ...data.funnel.map((s) => s.count));
   return (
     <Paper variant="outlined" sx={{ p: 2.5 }}>
       <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "flex-start", mb: 2 }}>
         <Box>
           <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-            Funil de leads
+            {t("funnel")}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {int(data.newLeads.value)} {data.newLeads.value === 1 ? "lead novo" : "leads novos"} no período
+            {t("newLeads", { count: data.newLeads.value })}
           </Typography>
           <Change comparison={data.newLeads} days={data.days} />
         </Box>
         <Button component={NextLink} href={`/${orgSlug}/leads`} size="small" endIcon={<ArrowRight size={14} />}>
-          Ver leads
+          {t("seeLeads")}
         </Button>
       </Stack>
       <Stack spacing={1.25}>
@@ -226,6 +230,7 @@ function Funnel({ data, orgSlug }: { data: HomeDashboard; orgSlug: string }) {
 }
 
 export function HomeView({ orgSlug, orgName, data }: { orgSlug: string; orgName: string; data: HomeDashboard }) {
+  const t = useTranslations("home");
   const { days } = data;
   const empty =
     data.conversations.value === 0 && data.aiReplies.value === 0 && data.appointments.value === 0 && data.revenueCents.value === 0;
@@ -236,7 +241,7 @@ export function HomeView({ orgSlug, orgName, data }: { orgSlug: string; orgName:
         <Box>
           <Typography variant="h5">Início</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            O que a IA da {orgName} fez nos últimos {days} dias.
+            {t("subtitle", { org: orgName, days })}
           </Typography>
         </Box>
         <ButtonGroup size="small" aria-label="Período">
@@ -248,7 +253,7 @@ export function HomeView({ orgSlug, orgName, data }: { orgSlug: string; orgName:
               variant={p === days ? "contained" : "outlined"}
               aria-current={p === days ? "true" : undefined}
             >
-              {p} dias
+              {t("days", { days: p })}
             </Button>
           ))}
         </ButtonGroup>
@@ -261,13 +266,11 @@ export function HomeView({ orgSlug, orgName, data }: { orgSlug: string; orgName:
               severity="warning"
               action={
                 <Button component={NextLink} href={`/${orgSlug}/inbox`} color="inherit" size="small">
-                  Abrir Inbox
+                  {t("openInbox")}
                 </Button>
               }
             >
-              {data.waitingForTeam === 1
-                ? "1 conversa está esperando alguém da equipe."
-                : `${int(data.waitingForTeam)} conversas estão esperando alguém da equipe.`}
+              {t("waiting", { count: data.waitingForTeam })}
             </Alert>
           )}
           {data.channelProblems.map((c) => (
@@ -276,11 +279,11 @@ export function HomeView({ orgSlug, orgName, data }: { orgSlug: string; orgName:
               severity="error"
               action={
                 <Button component={NextLink} href={`/${orgSlug}/integrations`} color="inherit" size="small">
-                  Corrigir
+                  {t("fix")}
                 </Button>
               }
             >
-              {CHANNEL_LABEL[c.channel] ?? c.channel} está com erro e a IA não está recebendo mensagens por ele.
+              {t("channelError", { channel: c.channel === "web" ? t("webChat") : (CHANNEL_LABEL[c.channel] ?? c.channel) })}
             </Alert>
           ))}
         </Stack>
@@ -288,10 +291,9 @@ export function HomeView({ orgSlug, orgName, data }: { orgSlug: string; orgName:
 
       {empty && (
         <Alert severity="info">
-          Ainda não há atendimentos no período. Assim que os clientes começarem a conversar com a IA, os resultados
-          aparecem aqui.{" "}
+          {t("empty")}{" "}
           <Box component={NextLink} href={`/${orgSlug}/getting-started`} sx={{ color: "inherit", fontWeight: 600 }}>
-            Ver primeiros passos
+            {t("firstSteps")}
           </Box>
         </Alert>
       )}
@@ -299,34 +301,34 @@ export function HomeView({ orgSlug, orgName, data }: { orgSlug: string; orgName:
       <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", lg: "repeat(4, 1fr)" } }}>
         <StatCard
           icon={MessagesSquare}
-          label="Conversas novas"
+          label={t("newConversations")}
           value={int(data.conversations.value)}
           comparison={data.conversations}
           days={days}
         />
         <StatCard
           icon={Bot}
-          label="Respostas da IA"
+          label={t("aiReplies")}
           value={int(data.aiReplies.value)}
-          detail={data.aiShare === null ? undefined : `${data.aiShare}% de todas as respostas`}
+          detail={data.aiShare === null ? undefined : t("aiShare", { pct: data.aiShare })}
           comparison={data.aiReplies}
           days={days}
         />
         <StatCard
           icon={CalendarCheck}
-          label="Horários marcados"
+          label={t("appointments")}
           value={int(data.appointments.value)}
           comparison={data.appointments}
           days={days}
         />
         <StatCard
           icon={Wallet}
-          label="Recebido"
+          label={t("received")}
           value={brl(data.revenueCents.value)}
           detail={
             data.openCharges.count > 0
-              ? `${brl(data.openCharges.cents)} em ${int(data.openCharges.count)} ${data.openCharges.count === 1 ? "cobrança" : "cobranças"} sem pagamento`
-              : `${int(data.paidOrders)} ${data.paidOrders === 1 ? "pagamento" : "pagamentos"}`
+              ? t("openCharges", { amount: brl(data.openCharges.cents), count: data.openCharges.count })
+              : t("payments", { count: data.paidOrders })
           }
           comparison={data.revenueCents}
           days={days}
