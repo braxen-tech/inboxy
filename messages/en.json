@@ -2440,7 +2440,11 @@
     "haveABusiness": "Have a business?",
     "aiAgentOnWhatsapp": "AI agent on WhatsApp, Telegram and your website, with booking, chat payments and an inbox for your team.",
     "seeInboxyForBusiness": "See Inboxy for business",
-    "chatOnWhatsapp": "Chat on WhatsApp"
+    "chatOnWhatsapp": "Chat on WhatsApp",
+    "heroEyebrow": "For content creators",
+    "heroTrustCancel": "{days} days free, cancel anytime",
+    "heroTrustDelivery": "Automatic delivery and student access",
+    "heroTrustPayment": "Secure checkout via Stripe"
   },
   "businessLanding": {
     "panelTitle": "Your customer service on autopilot. <em>Your team in control.</em>",

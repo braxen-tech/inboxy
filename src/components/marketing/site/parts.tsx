@@ -93,6 +93,38 @@ export function Hero({
   );
 }
 
+/** Split hero: the message, the actions and the product are all visible on load; nothing depends on scrolling. */
+export function HeroSplit({
+  eyebrow, title, lead, actions, trust, visual,
+}: {
+  eyebrow: string;
+  title: ReactNode;
+  lead: string;
+  actions: ReactNode;
+  trust: string[];
+  visual: ReactNode;
+}) {
+  const t = useTranslations("siteParts");
+  return (
+    <section className="hs" aria-label={t("introduction")}>
+      <div className="hs__inner">
+        <div className="hs__copy">
+          <p className="hs__eyebrow label">{eyebrow}</p>
+          <h1 className="hs__title">{title}</h1>
+          <p className="hs__lead">{lead}</p>
+          <div className="hs__actions">{actions}</div>
+          <ul className="hs__trust">
+            {trust.map((item) => (
+              <li key={item}><IconCheck />{item}</li>
+            ))}
+          </ul>
+        </div>
+        <div className="hs__visual">{visual}</div>
+      </div>
+    </section>
+  );
+}
+
 export function Float({ speed, style, children }: { speed: number; style: CSSProperties; children: ReactNode }) {
   return <div className="float" data-speed={speed} style={style}>{children}</div>;
 }

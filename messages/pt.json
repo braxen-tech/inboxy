@@ -2440,7 +2440,11 @@
     "haveABusiness": "Tem uma empresa?",
     "aiAgentOnWhatsapp": "Agente de IA no WhatsApp, no Telegram e no site, com agenda, cobrança pelo chat e uma caixa de entrada para a sua equipe.",
     "seeInboxyForBusiness": "Ver Inboxy para empresas",
-    "chatOnWhatsapp": "Falar no WhatsApp"
+    "chatOnWhatsapp": "Falar no WhatsApp",
+    "heroEyebrow": "Para criadores de conteúdo",
+    "heroTrustCancel": "{days} dias grátis, cancele quando quiser",
+    "heroTrustDelivery": "Entrega e acesso dos alunos automáticos",
+    "heroTrustPayment": "Pagamento seguro pela Stripe"
   },
   "businessLanding": {
     "panelTitle": "Seu atendimento no automático. <em>Sua equipe no controle.</em>",

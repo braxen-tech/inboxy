@@ -6,7 +6,7 @@ import { dataText } from "@/i18n/data-text";
 import { SiteRoot } from "./site-root";
 import { CreatorTemplatesDemo } from "./creator-templates-demo";
 import {
-  Bridge, Chip, Faq, Float, Footer, GiantWord, Hero, HorizontalCards, IconCalendar, IconCheck,
+  Bridge, Chip, Faq, Footer, GiantWord, HeroSplit, HorizontalCards, IconCalendar, IconCheck,
   Loader, Nav, Pricing, Statement, Steps, StorePhone,
 } from "./parts";
 
@@ -39,41 +39,32 @@ export function CreatorsLanding() {
         cta={{ href: SIGNUP, label: t("createMyStore") }}
       />
       <main id="top">
-        <Hero
-          words={[t("sell"), t("deliver"), t("grow")]}
-          title={t("inboxyForCreatorsA")}
-          meta={t("yourAgencyGradeCreator")}
-          panelTitle={t.rich("panelTitle", { em: (c) => <em>{c}</em> })}
-          panelText={t("pickATemplateAdd")}
-          panelActions={
+        <HeroSplit
+          eyebrow={t("heroEyebrow")}
+          title={t.rich("panelTitle", { em: (c) => <em>{c}</em> })}
+          lead={t("pickATemplateAdd")}
+          actions={
             <>
               <Link className="btn btn--yellow btn--lg" href={SIGNUP} data-track="lead" data-plan="creator_courses">
                 {t("tryFree", { days: TRIAL_DAYS })} <span className="arr">→</span>
               </Link>
-              <a className="btn btn--ghost-light btn--lg" href="#templates">{t("seeTheTemplates")}</a>
+              <a className="btn btn--secondary btn--lg" href="#templates">{t("seeTheTemplates")}</a>
             </>
           }
-          rightBig={t("daysBig", { days: TRIAL_DAYS })}
-          rightSmall={t("freeToTryCancel")}
-          phone={
-            <StorePhone
-              initial="M" name="Mariana Costa" url="inboxy…/s/marianacosta" chips={[t("personalTrainer"), t("example")]} cta={t("viewFullStore")}
-              products={[
-                { t: "C", tone: "blue", name: t("courseHomeWorkout"), meta: t("n12LessonsInstantAccess"), price: "R$ 197" },
-                { t: "M", tone: "coral", name: t("n11Mentoring"), meta: t("n60MinBookingLink"), price: "R$ 149" },
-                { t: "E", tone: "yellow", name: t("eBookNutritionGuide"), meta: t("pdfDeliveredByE"), price: "R$ 39" },
-              ]}
-            />
-          }
-          floats={
-            <>
-              <Float speed={1.6} style={{ left: "7%", top: "62%" }}><Chip icon={<IconCheck />} tone="yellow" title={t("saleApproved")} sub={t("r19700Course")} /></Float>
-              <Float speed={1.2} style={{ right: "8%", top: "30%" }}><Chip icon={<IconCalendar />} tone="coral" title={t("mentoringSold")} sub={t("tomorrow200Pm")} /></Float>
-              <Float speed={2} style={{ right: "14%", top: "70%" }}><div className="bub bub--bot">{t("yourAccessIsIn")}<small>{t("inboxyAutomatic")}</small></div></Float>
-              <Float speed={0.8} style={{ left: "16%", top: "24%" }}><div className="bub bub--in">{t("anySpotsLeftFor")}<small>WhatsApp · 09:41</small></div></Float>
-              <Float speed={2.4} style={{ left: "40%", top: "16%" }}><div className="coin">R$</div></Float>
-              <Float speed={1.4} style={{ right: "30%", top: "80%" }}><div className="coin" style={{ width: 48, height: 48, fontSize: 16 }}>+1</div></Float>
-            </>
+          trust={[t("heroTrustCancel", { days: TRIAL_DAYS }), t("heroTrustDelivery"), t("heroTrustPayment")]}
+          visual={
+            <div className="hs__device">
+              <StorePhone
+                initial="M" name="Mariana Costa" url="inboxy…/s/marianacosta" chips={[t("personalTrainer"), t("example")]} cta={t("viewFullStore")}
+                products={[
+                  { t: "C", tone: "blue", name: t("courseHomeWorkout"), meta: t("n12LessonsInstantAccess"), price: "R$ 197" },
+                  { t: "M", tone: "coral", name: t("n11Mentoring"), meta: t("n60MinBookingLink"), price: "R$ 149" },
+                  { t: "E", tone: "yellow", name: t("eBookNutritionGuide"), meta: t("pdfDeliveredByE"), price: "R$ 39" },
+                ]}
+              />
+              <div className="hs__badge hs__badge--sale"><Chip icon={<IconCheck />} tone="yellow" title={t("saleApproved")} sub={t("r19700Course")} /></div>
+              <div className="hs__badge hs__badge--access"><Chip icon={<IconCalendar />} tone="coral" title={t("mentoringSold")} sub={t("tomorrow200Pm")} /></div>
+            </div>
           }
         />
 

@@ -83,9 +83,12 @@ export function useSiteMotion(rootRef: RefObject<HTMLDivElement | null>) {
       /* ---------- Preloader + intro ---------- */
       const heroChars = $$(".hero__words .ch");
       const peek = () => Math.min(window.innerHeight * 0.34, 300);
-      gsap.set(heroChars, { yPercent: 115 });
-      gsap.set("#heroPhone .phone", { y: 0, rotate: -14 });
-      gsap.set(".hero .float", { opacity: 0, scale: 0.6 });
+      const hasStageHero = Boolean($("#hero"));
+      if (hasStageHero) {
+        gsap.set(heroChars, { yPercent: 115 });
+        gsap.set("#heroPhone .phone", { y: 0, rotate: -14 });
+        gsap.set(".hero .float", { opacity: 0, scale: 0.6 });
+      }
       gsap.set(".nav", { yPercent: -160 });
 
       const counter = { v: 0 };
@@ -95,9 +98,12 @@ export function useSiteMotion(rootRef: RefObject<HTMLDivElement | null>) {
         .to(counter, { v: 100, duration: 1.2, ease: "power2.inOut", onUpdate: () => { if (countEl) countEl.textContent = String(Math.round(counter.v)); } })
         .to(".loader__name", { yPercent: -60, opacity: 0, duration: 0.45, ease: "power3.in" }, "-=.2")
         .to(".loader", { clipPath: "inset(0 0 100% 0)", duration: 0.9, ease: "expo.inOut" }, "-=.15")
-        .to(heroChars, { yPercent: 0, duration: 1.1, ease: "expo.out", stagger: 0.035 }, "-=.5")
-        .to("#heroPhone .phone", { y: () => -peek(), rotate: -10, duration: 1.4, ease: "expo.out" }, "-=.9")
-        .to(".hero .float", { opacity: 1, scale: 1, duration: 0.8, ease: "back.out(1.7)", stagger: 0.07 }, "-=1.1")
+        .add(() => {
+          if (!hasStageHero) return;
+          gsap.to(heroChars, { yPercent: 0, duration: 1.1, ease: "expo.out", stagger: 0.035 });
+          gsap.to("#heroPhone .phone", { y: () => -peek(), rotate: -10, duration: 1.4, ease: "expo.out", delay: 0.2 });
+          gsap.to(".hero .float", { opacity: 1, scale: 1, duration: 0.8, ease: "back.out(1.7)", stagger: 0.07, delay: 0.3 });
+        }, "-=.5")
         .to(".nav", { yPercent: 0, duration: 0.8, ease: "expo.out" }, "-=.9")
         .add(() => {
           $(".loader")?.remove();
