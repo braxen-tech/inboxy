@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useRef, useState } from "react";
 import { Loader2, RefreshCw, Sparkles, Trash2, Upload } from "lucide-react";
@@ -25,6 +26,7 @@ export function CutoutUpload({
   profilePhotoUrl: string | null;
   onChange: (url: string | null) => void;
 }) {
+  const t = useTranslations("cutoutUpload");
   const inputRef = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<CutoutProgress | "uploading" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +40,7 @@ export function CutoutUpload({
       setProgress("uploading");
       onChange(await uploadStoreImage(orgSlug, cutout));
     } catch (e) {
-      setError(e instanceof CutoutError || e instanceof Error ? e.message : "Não foi possível recortar a foto.");
+      setError(e instanceof CutoutError || e instanceof Error ? e.message : t("couldnTCutOut"));
     } finally {
       setProgress(null);
     }
@@ -51,19 +53,19 @@ export function CutoutUpload({
       if (!res.ok) throw new Error();
       await run(await res.blob());
     } catch {
-      setError("Não foi possível abrir a sua foto de perfil. Envie a foto de novo.");
+      setError(t("couldnTOpenYour"));
     }
   }
 
   const status =
     progress === "uploading"
-      ? "Salvando o recorte…"
+      ? t("savingTheCutout")
       : progress?.stage === "cutting"
-        ? "Removendo o fundo…"
+        ? t("removingTheBackground")
         : progress?.stage === "download"
           ? progress.percent > 0 && progress.percent < 100
-            ? `Preparando o recorte (só na primeira vez)… ${progress.percent}%`
-            : "Preparando o recorte…"
+            ? t("preparingFirst", { percent: progress.percent })
+            : t("preparingTheCutout")
           : null;
 
   return (
@@ -74,11 +76,11 @@ export function CutoutUpload({
       >
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={value} alt="Seu recorte" className="max-h-full max-w-full object-contain" />
+          <img src={value} alt={t("yourCutout")} className="max-h-full max-w-full object-contain" />
         ) : (
           <div className="m-auto flex flex-col items-center gap-2 px-6 text-center text-sm">
             <Sparkles className="size-5" />
-            Envie uma foto sua e o fundo é removido na hora.
+            {t("uploadAPhotoOf")}
           </div>
         )}
         {busy && (
@@ -91,11 +93,11 @@ export function CutoutUpload({
 
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" variant={value ? "outline" : "default"} disabled={busy} onClick={() => inputRef.current?.click()}>
-          {value ? <RefreshCw /> : <Upload />} {value ? "Trocar foto" : "Enviar foto"}
+          {value ? <RefreshCw /> : <Upload />} {value ? t("changePhoto") : t("uploadPhoto")}
         </Button>
         {!value && profilePhotoUrl && (
           <Button type="button" size="sm" variant="outline" disabled={busy} onClick={fromProfile}>
-            Usar minha foto de perfil
+            {t("useMyProfilePhoto")}
           </Button>
         )}
         {value && (
@@ -107,8 +109,7 @@ export function CutoutUpload({
 
       {error && <p className="text-xs text-destructive">{error}</p>}
       <p className="text-xs text-muted-foreground">
-        Funciona melhor com foto sua da cintura para cima, de frente, com fundo liso e boa luz. O recorte é feito no seu
-        navegador: a foto original não é enviada para nenhum serviço de IA.
+        {t("tips")}
       </p>
 
       <input

@@ -3,7 +3,7 @@ import { useTranslations } from "next-intl";
 import type { Storefront } from "@/application/services/storefront";
 import type { StoreOffer } from "@/lib/store-page-offers";
 import { TEMPLATE_TRAITS } from "@/lib/store-theme";
-import { SECTION_META, videoEmbedUrl, type SectionOf, type StorePageSection } from "@/lib/store-page";
+import { videoEmbedUrl, type SectionOf, type StorePageSection } from "@/lib/store-page";
 import { CreatorSiteShell } from "./creator-site-shell";
 import { EmailCaptureForm } from "./email-capture-form";
 import { Hero3D } from "./hero-3d";
@@ -123,11 +123,12 @@ function Hint({ ctx, children }: { ctx: Ctx; children: ReactNode }) {
 }
 
 function Section({ section, ctx }: { section: StorePageSection; ctx: Ctx }) {
+  const ts = useTranslations("sectionMeta");
   const body = renderSection(section, ctx);
   if (!body) return null;
   if (!ctx.edit) return body;
   return (
-    <div className="cs-edit-wrap" data-section-id={section.id} data-section-label={SECTION_META[section.type].label}>
+    <div className="cs-edit-wrap" data-section-id={section.id} data-section-label={ts(`label_${section.type}`)}>
       {body}
     </div>
   );

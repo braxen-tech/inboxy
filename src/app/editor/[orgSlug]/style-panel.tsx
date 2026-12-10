@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { AlertTriangle, Check } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { contrastRatio, STORE_PALETTES, STORE_TEMPLATES, type StorePalette, type StoreTheme } from "@/lib/store-theme";
@@ -16,10 +18,10 @@ const FONTS: { value: StoreTheme["fontFamily"]; label: string; css: string }[] =
 ];
 
 const RADIUS: { value: StoreTheme["borderRadius"]; label: string }[] = [
-  { value: "sm", label: "Retos" },
-  { value: "md", label: "Suaves" },
-  { value: "lg", label: "Redondos" },
-  { value: "full", label: "Bem redondos" },
+  { value: "sm", label: "square" },
+  { value: "md", label: "soft" },
+  { value: "lg", label: "round" },
+  { value: "full", label: "pill" },
 ];
 
 function samePalette(theme: StoreTheme, p: StorePalette) {
@@ -32,6 +34,7 @@ function samePalette(theme: StoreTheme, p: StorePalette) {
 
 /** Style tab: template, ready-made palettes, accent color (with contrast warning), font and corners. */
 export function StylePanel({ theme, dispatch }: { theme: StoreTheme; dispatch: (a: PageAction) => void }) {
+  const tr = useTranslations("stylePanel");
   const setTheme = (patch: Partial<StoreTheme>) => dispatch({ type: "setTheme", theme: { ...theme, ...patch } });
   const palettes = STORE_PALETTES[theme.template];
   const accentContrast = contrastRatio(theme.primaryColor, theme.backgroundColor);
@@ -42,7 +45,7 @@ export function StylePanel({ theme, dispatch }: { theme: StoreTheme; dispatch: (
     const t = STORE_TEMPLATES.find((x) => x.id === id);
     if (!t) return;
     const custom = !STORE_PALETTES[theme.template].some((p) => samePalette(theme, p));
-    if (custom && !window.confirm("Trocar de template aplica as cores dele. Suas cores personalizadas serão substituídas. Continuar?")) return;
+    if (custom && !window.confirm(tr("switchingTemplatesAppliesIts"))) return;
     // Keep the creator's accent color when it reads well on the new background.
     const keepAccent = contrastRatio(theme.primaryColor, t.theme.backgroundColor) >= 3;
     dispatch({
@@ -80,7 +83,7 @@ export function StylePanel({ theme, dispatch }: { theme: StoreTheme; dispatch: (
       </div>
 
       <div className="space-y-2">
-        <Label>Paleta</Label>
+        <Label>{tr("palette")}</Label>
         <div className="grid grid-cols-2 gap-2">
           {palettes.map((p) => {
             const active = samePalette(theme, p) && theme.primaryColor.toLowerCase() === p.primaryColor;
@@ -112,12 +115,12 @@ export function StylePanel({ theme, dispatch }: { theme: StoreTheme; dispatch: (
         </div>
       </div>
 
-      <Field label="Cor de destaque" hint="Botões, preços e detalhes.">
+      <Field label={tr("accentColor")} hint={tr("buttonsPricesAndDetails")}>
         <div className="flex items-center gap-2">
           <input
             type="color"
             value={theme.primaryColor}
-            aria-label="Cor de destaque"
+            aria-label={tr("accentColor")}
             onChange={(e) => setTheme({ primaryColor: e.target.value })}
             className="h-9 w-12 cursor-pointer rounded border bg-transparent p-0.5"
           />
@@ -126,19 +129,19 @@ export function StylePanel({ theme, dispatch }: { theme: StoreTheme; dispatch: (
         {accentContrast < 2.2 && (
           <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
             <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-            Essa cor quase some no fundo. Escolha uma mais forte ou uma paleta pronta.
+            {tr("thisColorNearlyDisappears")}
           </p>
         )}
         {textContrast < 4.5 && (
           <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
             <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-            O texto está com pouco contraste com o fundo. Use uma paleta pronta.
+            {tr("theTextHasLow")}
           </p>
         )}
       </Field>
 
       <div className="space-y-2">
-        <Label>Fonte dos títulos</Label>
+        <Label>{tr("headingFont")}</Label>
         <div className="grid grid-cols-2 gap-2">
           {FONTS.map((f) => (
             <button
@@ -156,7 +159,7 @@ export function StylePanel({ theme, dispatch }: { theme: StoreTheme; dispatch: (
       </div>
 
       <div className="space-y-2">
-        <Label>Cantos</Label>
+        <Label>{tr("corners")}</Label>
         <div className="grid grid-cols-4 gap-1.5">
           {RADIUS.map((r) => (
             <button
@@ -166,7 +169,7 @@ export function StylePanel({ theme, dispatch }: { theme: StoreTheme; dispatch: (
               aria-pressed={theme.borderRadius === r.value}
               className={`rounded-md border px-1 py-1.5 text-[11px] font-medium ${theme.borderRadius === r.value ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted"}`}
             >
-              {r.label}
+              {tr(`radius_${r.label}`)}
             </button>
           ))}
         </div>

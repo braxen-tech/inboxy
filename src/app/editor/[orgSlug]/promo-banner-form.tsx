@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useState, useTransition } from "react";
 import { Trash2, Megaphone, ChevronDown, ChevronUp } from "lucide-react";
@@ -50,6 +51,7 @@ export function PromoBannerForm({
   courses: CourseOption[];
   discounts: DiscountOption[];
 }) {
+  const t = useTranslations("promoBanner");
     const [open, setOpen] = useState(true);
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
@@ -90,7 +92,7 @@ export function PromoBannerForm({
         discountId: discountId || null,
       });
       if (r.error) showMessage("err", r.error);
-      else showMessage("ok", "Banner salvo!");
+      else showMessage("ok", t("bannerSaved"));
     });
   }
 
@@ -100,7 +102,7 @@ export function PromoBannerForm({
       setText(""); setLinkType("none"); setLinkUrl(""); setLinkProductId("");
       setLinkCourseId(""); setLinkLabel(""); setVisibleFrom(""); setVisibleUntil(""); setDiscountId("");
       setOpen(false);
-      showMessage("ok", "Banner removido.");
+      showMessage("ok", t("bannerRemoved"));
     });
   }
 
@@ -123,7 +125,7 @@ export function PromoBannerForm({
 
       {open && (
         <div className="mt-4 space-y-3 border-t pt-4">
-          <p className="text-xs text-muted-foreground">Faixa no topo da loja com texto e link opcional. Clicável e dispensável pelo visitante.</p>
+          <p className="text-xs text-muted-foreground">{t("barAtTheTop")}</p>
 
           {message && (
             <p className={`text-xs ${message.type === "ok" ? "text-green-600" : "text-destructive"}`}>{message.text}</p>
@@ -141,11 +143,11 @@ export function PromoBannerForm({
           </div>
 
           <div className="space-y-2">
-            <Label>Texto do banner</Label>
+            <Label>{t("bannerText")}</Label>
             <Input
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="🔥 50% off no curso de Growth — só até domingo!"
+              placeholder={t("n50OffTheGrowth")}
               maxLength={300}
             />
           </div>
@@ -160,7 +162,7 @@ export function PromoBannerForm({
                   onClick={() => setLinkType(lt)}
                   className={`rounded-md border px-3 py-1 text-xs font-medium transition-colors ${linkType === lt ? "border-primary bg-primary text-primary-foreground" : "border-input hover:bg-accent"}`}
                 >
-                  {lt === "none" ? "Nenhum" : lt === "url" ? "URL externa" : lt === "product" ? "Produto" : "Curso"}
+                  {lt === "none" ? t("none") : lt === "url" ? t("externalUrl") : lt === "product" ? t("product") : t("course")}
                 </button>
               ))}
             </div>
@@ -169,13 +171,13 @@ export function PromoBannerForm({
             )}
             {linkType === "product" && (
               <select value={linkProductId} onChange={(e) => setLinkProductId(e.target.value)} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm">
-                <option value="">Selecione um produto</option>
+                <option value="">{t("chooseAProduct")}</option>
                 {digitalProducts.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
               </select>
             )}
             {linkType === "course" && (
               <select value={linkCourseId} onChange={(e) => setLinkCourseId(e.target.value)} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm">
-                <option value="">Selecione um curso</option>
+                <option value="">{t("chooseACourse")}</option>
                 {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
               </select>
             )}
@@ -183,44 +185,44 @@ export function PromoBannerForm({
 
           {linkType !== "none" && (
             <div className="space-y-2">
-              <Label>Texto do botão <span className="text-muted-foreground font-normal">(opcional)</span></Label>
-              <Input value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} placeholder="Aproveitar agora" maxLength={80} />
+              <Label>{t("buttonText")} <span className="text-muted-foreground font-normal">(opcional)</span></Label>
+              <Input value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} placeholder={t("grabItNow")} maxLength={80} />
             </div>
           )}
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label>Exibir de <span className="text-muted-foreground font-normal">(opcional)</span></Label>
+              <Label>{t("showFrom")} <span className="text-muted-foreground font-normal">(opcional)</span></Label>
               <Input type="datetime-local" value={visibleFrom} onChange={(e) => setVisibleFrom(e.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label>Exibir até <span className="text-muted-foreground font-normal">(opcional)</span></Label>
+              <Label>{t("showUntil")} <span className="text-muted-foreground font-normal">(opcional)</span></Label>
               <Input type="datetime-local" value={visibleUntil} onChange={(e) => setVisibleUntil(e.target.value)} />
             </div>
           </div>
 
           {discounts.length > 0 && (
             <div className="space-y-2">
-              <Label>Desconto vinculado <span className="text-muted-foreground font-normal">(opcional)</span></Label>
+              <Label>{t("linkedDiscount")} <span className="text-muted-foreground font-normal">(opcional)</span></Label>
               <select value={discountId} onChange={(e) => setDiscountId(e.target.value)} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm">
-                <option value="">Nenhum</option>
+                <option value="">{t("none")}</option>
                 {discounts.map((d) => (
                   <option key={d.id} value={d.id}>
-                    {d.code} — {d.percent_off ? `${d.percent_off}% off` : `R$ ${Number(d.amount_off_brl).toFixed(2).replace(".", ",")} off`}
+                    {d.code} — {d.percent_off ? t("percentOff", { pct: d.percent_off }) : t("amountOff", { amount: Number(d.amount_off_brl).toFixed(2) })}
                   </option>
                 ))}
               </select>
-              <p className="text-xs text-muted-foreground">Ao clicar no link do banner, o desconto será aplicado automaticamente.</p>
+              <p className="text-xs text-muted-foreground">{t("whenTheBannerLink")}</p>
             </div>
           )}
 
           <div className="flex items-center gap-2">
             <Button onClick={handleSave} disabled={pending || !text.trim()} size="sm">
-              {pending ? "Salvando…" : "Salvar faixa"}
+              {pending ? "Salvando…" : t("saveBar")}
             </Button>
             {initialBanner && (
               <Button variant="ghost" size="sm" onClick={handleDelete} disabled={pending} className="text-destructive hover:text-destructive">
-                <Trash2 className="size-4 mr-1" /> Remover banner
+                <Trash2 className="size-4 mr-1" /> {t("removeBanner")}
               </Button>
             )}
           </div>

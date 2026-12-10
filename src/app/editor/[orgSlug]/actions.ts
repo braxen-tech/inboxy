@@ -1,5 +1,7 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -8,6 +10,12 @@ import { hasFeature } from "@/lib/plans";
 import { storePageSchema, type StorePage } from "@/lib/store-page";
 import { logger } from "@/lib/logger";
 import { ensureStoreChatConnection } from "@/application/services/store-assistant";
+
+/** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
+async function e(key: string, values?: Record<string, string | number>): Promise<string> {
+  const t = await getTranslations("editorErrors");
+  return t.has(key) ? t(key, values) : key;
+}
 
 /** Server side of the page editor: autosave the draft, publish it, discard it. */
 
@@ -20,16 +28,16 @@ async function editorOrg(orgSlug: string) {
     .select("id, slug, subscription_plan, subscription_status, feature_overrides, modules, store_page_draft_updated_at")
     .eq("id", auth.org.id)
     .maybeSingle();
-  if (!org) return { error: "Empresa não encontrada." } as const;
+  if (!org) return { error: await e("companyNotFound") } as const;
   if (!hasFeature(org as Parameters<typeof hasFeature>[0], "creator_store")) {
-    return { error: "Seu plano não inclui a loja." } as const;
+    return { error: await e("yourPlanDoesnT") } as const;
   }
   return { org, db } as const;
 }
 
-function firstIssue(error: z.ZodError): string {
+async function firstIssue(error: z.ZodError): Promise<string> {
   const issue = error.issues[0];
-  return issue ? `${issue.message}` : "Confira os campos da página.";
+  return issue ? `${issue.message}` : await e("checkThePageFields");
 }
 
 const saveSchema = z.object({
@@ -46,17 +54,17 @@ export type SaveDraftResult =
 /** Autosave. Refuses (conflict) when another tab saved after this one last loaded or saved. */
 export async function saveStorePageDraft(raw: z.infer<typeof saveSchema>): Promise<SaveDraftResult> {
   const input = saveSchema.safeParse(raw);
-  if (!input.success) return { ok: false, error: "Dados inválidos." };
+  if (!input.success) return { ok: false, error: await e("invalidData") };
   const page = storePageSchema.safeParse(input.data.page);
-  if (!page.success) return { ok: false, error: firstIssue(page.error) };
+  if (!page.success) return { ok: false, error: await firstIssue(page.error) };
 
   const res = await editorOrg(input.data.orgSlug);
-  if ("error" in res) return { ok: false, error: res.error ?? "Sem acesso." };
+  if ("error" in res) return { ok: false, error: res.error ?? await e("noAccess") };
   const { org, db } = res;
 
   const current = org.store_page_draft_updated_at as string | null;
   if (current && input.data.baseUpdatedAt && new Date(current).getTime() > new Date(input.data.baseUpdatedAt).getTime()) {
-    return { ok: false, conflict: true, error: "A página foi alterada em outra aba. Recarregue para ver a versão mais nova." };
+    return { ok: false, conflict: true, error: await e("thePageWasChanged") };
   }
 
   const updatedAt = new Date().toISOString();
@@ -66,7 +74,7 @@ export async function saveStorePageDraft(raw: z.infer<typeof saveSchema>): Promi
     .eq("id", org.id);
   if (error) {
     logger.error("Store page draft save failed", { orgId: org.id, error: error.message });
-    return { ok: false, error: "Não foi possível salvar o rascunho. Tente de novo." };
+    return { ok: false, error: await e("couldnTSaveThe") };
   }
   return { ok: true, updatedAt };
 }
@@ -77,12 +85,12 @@ export async function saveStorePageDraft(raw: z.infer<typeof saveSchema>): Promi
  */
 export async function publishStorePage(raw: { orgSlug: string; page: unknown }): Promise<{ ok: true; publishedAt: string } | { ok: false; error: string }> {
   const slug = z.string().trim().min(1).max(100).safeParse(raw?.orgSlug);
-  if (!slug.success) return { ok: false, error: "Dados inválidos." };
+  if (!slug.success) return { ok: false, error: await e("invalidData") };
   const parsed = storePageSchema.safeParse(raw.page);
-  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+  if (!parsed.success) return { ok: false, error: await firstIssue(parsed.error) };
 
   const res = await editorOrg(slug.data);
-  if ("error" in res) return { ok: false, error: res.error ?? "Sem acesso." };
+  if ("error" in res) return { ok: false, error: res.error ?? await e("noAccess") };
   const { org, db } = res;
   const page = parsed.data as StorePage;
   const now = new Date().toISOString();
@@ -103,7 +111,7 @@ export async function publishStorePage(raw: { orgSlug: string; page: unknown }):
     .eq("id", org.id);
   if (error) {
     logger.error("Store page publish failed", { orgId: org.id, error: error.message });
-    return { ok: false, error: "Não foi possível publicar agora. Tente de novo." };
+    return { ok: false, error: await e("couldnTPublishRight") };
   }
 
   await db.from("store_social_links").delete().eq("organization_id", org.id);
@@ -127,11 +135,11 @@ export async function publishStorePage(raw: { orgSlug: string; page: unknown }):
 /** Throws the draft away: the editor reloads from the published page. */
 export async function discardStorePageDraft(orgSlug: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const res = await editorOrg(orgSlug);
-  if ("error" in res) return { ok: false, error: res.error ?? "Sem acesso." };
+  if ("error" in res) return { ok: false, error: res.error ?? await e("noAccess") };
   const { error } = await res.db
     .from("organizations")
     .update({ store_page_draft: null, store_page_draft_updated_at: new Date().toISOString() })
     .eq("id", res.org.id);
-  if (error) return { ok: false, error: "Não foi possível descartar agora." };
+  if (error) return { ok: false, error: await e("couldnTDiscardRight") };
   return { ok: true };
 }

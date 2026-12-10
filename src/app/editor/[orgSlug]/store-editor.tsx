@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useTransition } from "react";
 import Link from "next/link";
@@ -67,6 +68,8 @@ interface Props {
 }
 
 export function StoreEditor(props: Props) {
+  const tr = useTranslations("storeEditor");
+  const tsm = useTranslations("sectionMeta");
   const { orgSlug } = props;
   const [history, dispatchHistory] = useReducer(historyReducer, { past: [], present: props.initialPage, future: [] });
   const page = history.present;
@@ -125,7 +128,7 @@ export function StoreEditor(props: Props) {
       } catch {
         setFailedJson(snapshotJson);
         setSaveState("error");
-        setSaveError("Sem conexão. Vamos tentar de novo na próxima alteração.");
+        setSaveError(tr("noConnectionWeLl"));
       } finally {
         saving.current = false;
         setSaveTick((n) => n + 1); // re-check: the page may have changed while saving
@@ -217,7 +220,7 @@ export function StoreEditor(props: Props) {
         setTab("sections");
         setSelected(page.sections[idx].id);
       }
-      setToast({ tone: "error", text: `Confira antes de publicar: ${issue?.message ?? "há um campo inválido."}` });
+      setToast({ tone: "error", text: tr("checkBeforePublish", { message: issue?.message ?? tr("invalidField") }) });
       return;
     }
     startPublish(async () => {
@@ -233,14 +236,14 @@ export function StoreEditor(props: Props) {
       setSaveState("idle");
       setToast({
         tone: "ok",
-        text: props.storeEnabled ? "Página publicada." : "Página publicada. Ligue a loja na visão geral para ela ficar no ar.",
+        text: props.storeEnabled ? tr("pagePublished") : tr("pagePublishedTurnThe"),
         href: props.storeEnabled ? `/s/${orgSlug}` : `/${orgSlug}/store`,
       });
     });
   }
 
   async function discard() {
-    if (!window.confirm("Descartar todas as alterações não publicadas? A página volta para a versão publicada.")) return;
+    if (!window.confirm(tr("discardAllUnpublishedChanges"))) return;
     const r = await discardStorePageDraft(orgSlug);
     if (!r.ok) {
       setToast({ tone: "error", text: r.error });
@@ -259,28 +262,28 @@ export function StoreEditor(props: Props) {
   const formCtx: FormCtx = { orgSlug, page, dispatch, products: props.products, courses: props.courses, legacyBlocks: props.legacyBlocks };
   const selectedSection = page.sections.find((s) => s.id === selectedSectionId);
 
-  // Problems first: a pending change must not hide an error or a conflict behind "Salvando…".
+  // Problems first: a pending change must not hide an error or a conflict behind tr("saving2").
   const status =
     saveState === "conflict"
-      ? { icon: <X className="size-3.5 text-destructive" />, text: "Alterada em outra aba. Recarregue a página." }
+      ? { icon: <X className="size-3.5 text-destructive" />, text: tr("changedInAnotherTab") }
       : saveState === "error" && pageJson === failedJson
-        ? { icon: <X className="size-3.5 text-destructive" />, text: saveError ?? "Erro ao salvar" }
+        ? { icon: <X className="size-3.5 text-destructive" />, text: saveError ?? tr("saveError") }
         : saveState === "saving" || dirty
-          ? { icon: <Loader2 className="size-3.5 animate-spin" />, text: "Salvando…" }
+          ? { icon: <Loader2 className="size-3.5 animate-spin" />, text: tr("saving2") }
           : unpublished
-            ? { icon: <span className="size-2 rounded-full bg-amber-500" />, text: "Alterações não publicadas" }
-            : { icon: <Check className="size-3.5 text-green-600" />, text: publishedAt ? "Tudo publicado" : "Rascunho" };
+            ? { icon: <span className="size-2 rounded-full bg-amber-500" />, text: tr("unpublishedChanges") }
+            : { icon: <Check className="size-3.5 text-green-600" />, text: publishedAt ? tr("allPublished") : "Rascunho" };
 
   return (
     <div className="flex h-dvh flex-col bg-muted/40 text-foreground">
       {/* ---------- top bar ---------- */}
       <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background px-3">
         <Link href={`/${orgSlug}/store`} className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium hover:bg-muted">
-          <ArrowLeft className="size-4" /> <span className="hidden sm:inline">Painel</span>
+          <ArrowLeft className="size-4" /> <span className="hidden sm:inline">{tr("dashboard")}</span>
         </Link>
         <div className="mx-1 h-6 w-px bg-border" />
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold leading-tight">Editar página</p>
+          <p className="truncate text-sm font-semibold leading-tight">{tr("editPage")}</p>
           <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground" role="status" aria-live="polite">
             {status.icon} {status.text}
             {saveState === "conflict" && (
@@ -292,18 +295,18 @@ export function StoreEditor(props: Props) {
         </div>
 
         <div className="ml-auto flex items-center gap-1">
-          <Button variant="ghost" size="icon" aria-label="Desfazer" title="Desfazer (⌘Z)" disabled={!history.past.length} onClick={() => dispatchHistory({ type: "undo" })}>
+          <Button variant="ghost" size="icon" aria-label={tr("undo")} title={tr("undoZ")} disabled={!history.past.length} onClick={() => dispatchHistory({ type: "undo" })}>
             <Undo2 />
           </Button>
-          <Button variant="ghost" size="icon" aria-label="Refazer" title="Refazer (⇧⌘Z)" disabled={!history.future.length} onClick={() => dispatchHistory({ type: "redo" })}>
+          <Button variant="ghost" size="icon" aria-label={tr("redo")} title={tr("redoZ")} disabled={!history.future.length} onClick={() => dispatchHistory({ type: "redo" })}>
             <Redo2 />
           </Button>
           <div className="mx-1 hidden h-6 w-px bg-border md:block" />
-          <div className="hidden rounded-full border p-0.5 md:flex" role="radiogroup" aria-label="Tamanho da prévia">
+          <div className="hidden rounded-full border p-0.5 md:flex" role="radiogroup" aria-label={tr("previewSize")}>
             {(
               [
-                ["desktop", Monitor, "Computador"],
-                ["mobile", Smartphone, "Celular"],
+                ["desktop", Monitor, tr("desktop")],
+                ["mobile", Smartphone, tr("mobile")],
               ] as const
             ).map(([v, Icon, label]) => (
               <button
@@ -321,11 +324,11 @@ export function StoreEditor(props: Props) {
             ))}
           </div>
           <Button variant="ghost" size="sm" className="md:hidden" onClick={() => setMobileView((v) => (v === "panel" ? "preview" : "panel"))}>
-            {mobileView === "panel" ? "Ver prévia" : "Editar"}
+            {mobileView === "panel" ? tr("viewPreview") : "Editar"}
           </Button>
           {publishedAt && props.storeEnabled && (
             <a href={`/s/${orgSlug}`} target="_blank" rel="noreferrer" className="hidden items-center gap-1 rounded-md px-2 py-1.5 text-sm hover:bg-muted lg:flex">
-              Ver loja <ExternalLink className="size-3.5" />
+              {tr("viewStore")} <ExternalLink className="size-3.5" />
             </a>
           )}
           {saveState === "conflict" && (
@@ -335,12 +338,12 @@ export function StoreEditor(props: Props) {
           )}
           {unpublished && (
             <Button variant="ghost" size="sm" className="hidden lg:inline-flex" onClick={discard}>
-              Descartar
+              {tr("discard")}
             </Button>
           )}
           <Button onClick={publish} disabled={publishing || saveState === "conflict" || (!unpublished && !dirty && !!publishedAt)}>
             {publishing ? <Loader2 className="animate-spin" /> : null}
-            Publicar
+            {tr("publish")}
           </Button>
         </div>
       </header>
@@ -349,16 +352,16 @@ export function StoreEditor(props: Props) {
         {/* ---------- panel ---------- */}
         <aside
           className={`${mobileView === "panel" ? "flex" : "hidden"} w-full shrink-0 flex-col border-r bg-background md:flex md:w-[360px]`}
-          aria-label="Painel de edição"
+          aria-label={tr("editingPanel")}
         >
           {selected ? (
             <div className="flex min-h-0 flex-1 flex-col">
               <div className="flex items-center gap-2 border-b px-3 py-2.5">
-                <Button variant="ghost" size="icon-sm" aria-label="Voltar para as seções" onClick={() => setSelected(null)}>
+                <Button variant="ghost" size="icon-sm" aria-label={tr("backToSections")} onClick={() => setSelected(null)}>
                   <ChevronLeft />
                 </Button>
                 <p className="text-sm font-semibold">
-                  {selected === "banner" ? "Faixa promocional" : selected === "sales" ? "Páginas de venda" : selectedSection ? SECTION_META[selectedSection.type].label : ""}
+                  {selected === "banner" ? tr("promoBar") : selected === "sales" ? tr("salesPages") : selectedSection ? tsm(`label_${selectedSection.type}`) : ""}
                 </p>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-4">
@@ -375,7 +378,7 @@ export function StoreEditor(props: Props) {
                 ) : selectedSection ? (
                   <SectionForm key={selectedSection.id} section={selectedSection} ctx={formCtx} />
                 ) : (
-                  <p className="text-sm text-muted-foreground">Esta seção foi removida.</p>
+                  <p className="text-sm text-muted-foreground">{tr("thisSectionWasRemoved")}</p>
                 )}
               </div>
             </div>
@@ -384,9 +387,9 @@ export function StoreEditor(props: Props) {
               <div className="flex gap-1 border-b p-2" role="tablist">
                 {(
                   [
-                    ["sections", "Seções"],
-                    ["style", "Estilo"],
-                    ["ai", "IA"],
+                    ["sections", tr("sections")],
+                    ["style", tr("style")],
+                    ["ai", tr("ai")],
                   ] as const
                 ).map(([v, l]) => (
                   <button
@@ -436,7 +439,7 @@ export function StoreEditor(props: Props) {
                 <Loader2 className="size-5 animate-spin" />
               </div>
             )}
-            <iframe ref={frame} src={`/s/${orgSlug}/preview`} title="Prévia da página" className="size-full border-0" />
+            <iframe ref={frame} src={`/s/${orgSlug}/preview`} title={tr("pagePreview")} className="size-full border-0" />
           </div>
         </main>
       </div>
@@ -451,10 +454,10 @@ export function StoreEditor(props: Props) {
           {toast.text}
           {toast.href && (
             <a href={toast.href} target={toast.href.startsWith("/s/") ? "_blank" : undefined} rel="noreferrer" className="font-semibold underline">
-              {toast.href.startsWith("/s/") ? "Ver loja" : "Visão geral"}
+              {toast.href.startsWith("/s/") ? tr("viewStore") : tr("overview")}
             </a>
           )}
-          <button type="button" aria-label="Fechar aviso" onClick={() => setToast(null)}>
+          <button type="button" aria-label={tr("closeNotice")} onClick={() => setToast(null)}>
             <X className="size-4" />
           </button>
         </div>
@@ -465,26 +468,26 @@ export function StoreEditor(props: Props) {
 
 /* =================== sections list =================== */
 
-function sectionSummary(s: StorePageSection): string {
+function sectionSummary(s: StorePageSection, t: (key: string, values?: Record<string, string | number>) => string): string {
   switch (s.type) {
     case "hero":
-      return s.props.headline || "Sem frase principal";
+      return s.props.headline || t("noHeadline");
     case "offers":
-      return s.props.items.length ? `${s.props.items.length} ${s.props.items.length === 1 ? "item" : "itens"}` : "Nenhum item";
+      return s.props.items.length ? t("items", { count: s.props.items.length }) : t("noItems");
     case "about":
-      return s.props.text ? s.props.text.slice(0, 60) : "Sem texto";
+      return s.props.text ? s.props.text.slice(0, 60) : t("noText");
     case "testimonials":
-      return `${s.props.items.length} depoimento${s.props.items.length === 1 ? "" : "s"}`;
+      return t("testimonials", { count: s.props.items.length });
     case "faq":
-      return `${s.props.items.length} pergunta${s.props.items.length === 1 ? "" : "s"}`;
+      return t("questions", { count: s.props.items.length });
     case "video":
-      return s.props.url ? s.props.title || "Vídeo" : "Sem link";
+      return s.props.url ? s.props.title || t("video") : t("noLink");
     case "links":
-      return `${s.props.items.length} link${s.props.items.length === 1 ? "" : "s"}`;
+      return t("links", { count: s.props.items.length });
     case "cta":
-      return s.props.title || "Chamada final";
+      return s.props.title || t("cta");
     case "email_capture":
-      return s.props.title || "Captura de e-mail";
+      return s.props.title || t("capture");
   }
 }
 
@@ -503,6 +506,7 @@ function SectionsList({
   adding: number | null;
   setAdding: (i: number | null) => void;
 }) {
+  const t = useTranslations("storeEditor");
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -516,22 +520,22 @@ function SectionsList({
 
   return (
     <div className="space-y-3">
-      <FixedRow icon={<Megaphone className="size-4" />} label="Faixa promocional" hint={bannerActive ? "Ativa" : "Desligada"} onClick={() => onSelect("banner")} />
+      <FixedRow icon={<Megaphone className="size-4" />} label={t("promoBar")} hint={bannerActive ? t("on") : t("off")} onClick={() => onSelect("banner")} />
 
       <div>
-        <p className="mb-1.5 px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Página</p>
+        <p className="mb-1.5 px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("page")}</p>
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={page.sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
             <ul className="space-y-1">
               {page.sections.map((s, i) => (
-                <SortableRow key={s.id} section={s} summary={sectionSummary(s)} onSelect={() => onSelect(s.id)} dispatch={dispatch} onAddBelow={() => setAdding(i + 1)} />
+                <SortableRow key={s.id} section={s} summary={sectionSummary(s, t)} onSelect={() => onSelect(s.id)} dispatch={dispatch} onAddBelow={() => setAdding(i + 1)} />
               ))}
             </ul>
           </SortableContext>
         </DndContext>
         {adding === null ? (
           <Button variant="outline" size="sm" className="mt-2 w-full" onClick={() => setAdding(page.sections.length)} disabled={page.sections.length >= 30}>
-            <Plus /> Adicionar seção
+            <Plus /> {t("addSection")}
           </Button>
         ) : (
           <SectionGallery
@@ -547,7 +551,7 @@ function SectionsList({
         )}
       </div>
 
-      <FixedRow icon={<ShoppingBag className="size-4" />} label="Páginas de venda" hint="Garantia" onClick={() => onSelect("sales")} />
+      <FixedRow icon={<ShoppingBag className="size-4" />} label={t("salesPages")} hint={t("guarantee")} onClick={() => onSelect("sales")} />
     </div>
   );
 }
@@ -575,9 +579,12 @@ function SortableRow({
   dispatch: (a: PageAction) => void;
   onAddBelow: () => void;
 }) {
+  const t = useTranslations("storeEditor");
   const { attributes, listeners, setNodeRef, transform, transition, isDragging, index } = useSortable({ id: section.id });
   const [menu, setMenu] = useState(false);
   const meta = SECTION_META[section.type];
+  const ts = useTranslations("sectionMeta");
+  const label = ts(`label_${section.type}`);
   return (
     <li
       ref={setNodeRef}
@@ -585,29 +592,29 @@ function SortableRow({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={`group relative flex items-center gap-1 rounded-lg border bg-card pr-1 ${isDragging ? "z-10 shadow-lg" : ""} ${section.hidden ? "opacity-55" : ""}`}
     >
-      <button type="button" className="cursor-grab touch-none px-1.5 py-3 text-muted-foreground hover:text-foreground" aria-label={`Arrastar ${meta.label}`} {...attributes} {...listeners}>
+      <button type="button" className="cursor-grab touch-none px-1.5 py-3 text-muted-foreground hover:text-foreground" aria-label={t("drag", { label })} {...attributes} {...listeners}>
         <GripVertical className="size-4" />
       </button>
       <button type="button" data-open onClick={onSelect} className="min-w-0 flex-1 py-2 text-left">
-        <span className="block text-sm font-medium">{meta.label}</span>
+        <span className="block text-sm font-medium">{label}</span>
         <span className="block truncate text-xs text-muted-foreground">{section.hidden ? "Escondida" : summary}</span>
       </button>
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label={section.hidden ? `Mostrar ${meta.label}` : `Esconder ${meta.label}`}
+        aria-label={section.hidden ? t("show", { label }) : t("hide", { label })}
         title={section.hidden ? "Mostrar" : "Esconder"}
         onClick={() => dispatch({ type: "toggleHidden", id: section.id })}
       >
         {section.hidden ? <EyeOff /> : <Eye />}
       </Button>
       <div className="relative">
-        <Button variant="ghost" size="icon-sm" aria-label={`Mais ações de ${meta.label}`} aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+        <Button variant="ghost" size="icon-sm" aria-label={t("moreActions", { label })} aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
           <MoreHorizontal />
         </Button>
         {menu && (
           <>
-            <button type="button" className="fixed inset-0 z-10 cursor-default" aria-label="Fechar menu" onClick={() => setMenu(false)} />
+            <button type="button" className="fixed inset-0 z-10 cursor-default" aria-label={t("closeMenu")} onClick={() => setMenu(false)} />
             <div role="menu" className="absolute right-0 top-8 z-20 w-44 rounded-lg border bg-popover p-1 text-sm shadow-lg">
               <MenuItem
                 onClick={() => {
@@ -615,7 +622,7 @@ function SortableRow({
                   onAddBelow();
                 }}
                 icon={<Plus className="size-4" />}
-                label="Adicionar abaixo"
+                label={t("addBelow")}
               />
               {!meta.single && (
                 <MenuItem
@@ -624,7 +631,7 @@ function SortableRow({
                     dispatch({ type: "duplicate", id: section.id });
                   }}
                   icon={<Copy className="size-4" />}
-                  label="Duplicar"
+                  label={t("duplicate")}
                 />
               )}
               <MenuItem
@@ -633,7 +640,7 @@ function SortableRow({
                   dispatch({ type: "remove", id: section.id });
                 }}
                 icon={<Trash2 className="size-4" />}
-                label="Remover"
+                label={t("remove")}
                 danger
               />
             </div>
@@ -654,31 +661,33 @@ function MenuItem({ onClick, icon, label, danger }: { onClick: () => void; icon:
 }
 
 function SectionGallery({ page, onPick, onClose }: { page: StorePage; onPick: (t: SectionType) => void; onClose: () => void }) {
+  const t = useTranslations("storeEditor");
+  const ts = useTranslations("sectionMeta");
   return (
     <div className="mt-2 rounded-lg border bg-card p-2">
       <div className="mb-1 flex items-center justify-between px-1">
-        <p className="text-sm font-semibold">Adicionar seção</p>
-        <Button variant="ghost" size="icon-sm" aria-label="Fechar" onClick={onClose}>
+        <p className="text-sm font-semibold">{t("addSection")}</p>
+        <Button variant="ghost" size="icon-sm" aria-label={t("close")} onClick={onClose}>
           <X />
         </Button>
       </div>
       <ul className="space-y-0.5">
-        {SECTION_ORDER.map((t) => {
-          const meta = SECTION_META[t];
-          const taken = meta.single && page.sections.some((s) => s.type === t);
+        {SECTION_ORDER.map((type) => {
+          const meta = SECTION_META[type];
+          const taken = meta.single && page.sections.some((s) => s.type === type);
           return (
-            <li key={t}>
+            <li key={type}>
               <button
                 type="button"
                 disabled={taken}
-                onClick={() => onPick(t)}
+                onClick={() => onPick(type)}
                 className="w-full rounded-md px-2 py-1.5 text-left hover:bg-muted disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <span className="block text-sm font-medium">
-                  {meta.label}
+                  {ts(`label_${type}`)}
                   {taken && <span className="ml-1 text-xs font-normal text-muted-foreground">(já está na página)</span>}
                 </span>
-                <span className="block text-xs text-muted-foreground">{meta.description}</span>
+                <span className="block text-xs text-muted-foreground">{ts(`description_${type}`)}</span>
               </button>
             </li>
           );

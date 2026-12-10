@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -7,7 +8,10 @@ import { parseStorePage } from "@/lib/store-page";
 import { loadOfferCatalog, loadStorePage } from "@/application/services/storefront";
 import { StoreEditor } from "./store-editor";
 
-export const metadata: Metadata = { title: "Editar página · Inboxy", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("storeEditor");
+  return { title: `${t("editPage")} · Inboxy`, robots: { index: false } };
+}
 
 interface Props {
   params: Promise<{ orgSlug: string }>;
