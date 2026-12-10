@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
@@ -46,11 +47,11 @@ interface Props {
   initialModules: Module[];
 }
 
-function statusBadge(status: string | null, playbackId: string | null) {
-  if (playbackId && status === "ready") return <span className="text-xs text-green-600 dark:text-green-400">● Pronto</span>;
-  if (status === "errored") return <span className="text-xs text-destructive">● Erro no upload</span>;
-  if (status === "waiting" || status === "asset_created") return <span className="text-xs text-amber-600 dark:text-amber-400">● Processando…</span>;
-  return <span className="text-xs text-muted-foreground">Sem vídeo</span>;
+function statusBadge(status: string | null, playbackId: string | null, t: (key: string) => string) {
+  if (playbackId && status === "ready") return <span className="text-xs text-green-600 dark:text-green-400">● {t("ready")}</span>;
+  if (status === "errored") return <span className="text-xs text-destructive">● {t("uploadError")}</span>;
+  if (status === "waiting" || status === "asset_created") return <span className="text-xs text-amber-600 dark:text-amber-400">● {t("processing")}</span>;
+  return <span className="text-xs text-muted-foreground">{t("noVideo")}</span>;
 }
 
 function formatDuration(seconds: number | null) {
@@ -61,6 +62,7 @@ function formatDuration(seconds: number | null) {
 }
 
 export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
+  const t = useTranslations("courseBuilder");
   const router = useRouter();
   const [modules, setModules] = useState<Module[]>(initialModules);
   const [pending, startTransition] = useTransition();
@@ -141,7 +143,7 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
   }
 
   function handleDeleteModule(moduleId: string) {
-    if (!confirm("Excluir módulo e todas as suas aulas?")) return;
+    if (!confirm(t("deleteTheModuleAnd"))) return;
     startTransition(async () => {
       await deleteModule(orgSlug, course.id, moduleId);
       setModules((prev) => prev.filter((m) => m.id !== moduleId));
@@ -149,7 +151,7 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
   }
 
   function handleDeleteLesson(moduleId: string, lessonId: string) {
-    if (!confirm("Excluir esta aula?")) return;
+    if (!confirm(t("deleteThisLesson"))) return;
     startTransition(async () => {
       await deleteLesson(orgSlug, course.id, lessonId);
       setModules((prev) => prev.map((m) => m.id === moduleId ? { ...m, course_lessons: m.course_lessons.filter((l) => l.id !== lessonId) } : m));
@@ -175,11 +177,11 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
       {/* Module/Lesson tree */}
       <div className="lg:col-span-2 space-y-4">
-        <h2 className="font-semibold">Conteúdo do curso</h2>
+        <h2 className="font-semibold">{t("courseContent")}</h2>
 
         {modules.length === 0 && (
           <div className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm">
-            Nenhum módulo ainda. Adicione o primeiro módulo abaixo.
+            {t("noModulesYetAdd")}
           </div>
         )}
 
@@ -197,10 +199,10 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
                 disabled={pending}
                 className={`text-xs px-2 py-0.5 rounded-full border ${mod.published ? "border-green-500 text-green-600 dark:text-green-400" : "border-muted-foreground text-muted-foreground"}`}
               >
-                {mod.published ? "Publicado" : "Rascunho"}
+                {mod.published ? t("published") : t("draft")}
               </button>
               <button type="button" onClick={() => handleDeleteModule(mod.id)} disabled={pending} className="text-xs text-muted-foreground hover:text-destructive">
-                Excluir
+                {t("delete")}
               </button>
             </div>
 
@@ -232,7 +234,7 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
                         {lesson.lesson_type === "live" && lesson.live_stream_status === "active" && (
                           <span className="inline-flex items-center gap-1 text-xs bg-red-100 text-red-700 dark:bg-red-950/30 dark:text-red-400 px-1.5 py-0.5 rounded">
                             <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-                            Ao vivo
+                            {t("live")}
                           </span>
                         )}
                         {lesson.lesson_type === "live" && lesson.live_stream_status !== "active" && (
@@ -255,11 +257,11 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
                               Agendada: {new Date(lesson.scheduled_at).toLocaleDateString("pt-BR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                             </span>
                           ) : (
-                            <span className="text-xs text-muted-foreground">Sem agendamento</span>
+                            <span className="text-xs text-muted-foreground">{t("notScheduled")}</span>
                           )
                         ) : (
                           <>
-                            {statusBadge(lesson.mux_upload_status, lesson.mux_playback_id)}
+                            {statusBadge(lesson.mux_upload_status, lesson.mux_playback_id, t)}
                             <span className="text-xs text-muted-foreground">{formatDuration(lesson.duration_seconds)}</span>
                           </>
                         )}
@@ -267,7 +269,7 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <Link href={`/${orgSlug}/courses/${course.id}/lessons/${lesson.id}`}>
-                        <Button size="sm" variant="ghost" className="h-7 text-xs">Editar</Button>
+                        <Button size="sm" variant="ghost" className="h-7 text-xs">{t("edit")}</Button>
                       </Link>
                       <button type="button" onClick={() => handleDeleteLesson(mod.id, lesson.id)} disabled={pending} className="text-xs text-muted-foreground hover:text-destructive">
                         ×
@@ -283,14 +285,14 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
                     onChange={(e) => setNewLessonTypes((prev) => ({ ...prev, [mod.id]: e.target.value as "video" | "live" | "mentoring" }))}
                     className="h-8 text-sm rounded-md border bg-background px-2"
                   >
-                    <option value="video">Vídeo</option>
+                    <option value="video">{t("video")}</option>
                     <option value="live">Live</option>
                     <option value="mentoring">Mentoria</option>
                   </select>
                   <Input
                     value={newLessonTitles[mod.id] ?? ""}
                     onChange={(e) => setNewLessonTitles((prev) => ({ ...prev, [mod.id]: e.target.value }))}
-                    placeholder="Título da aula..."
+                    placeholder={t("lessonTitle")}
                     className="h-8 text-sm"
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAddLesson(mod.id); } }}
                   />
@@ -308,7 +310,7 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
           <Input
             value={newModuleTitle}
             onChange={(e) => setNewModuleTitle(e.target.value)}
-            placeholder="Título do novo módulo..."
+            placeholder={t("newModuleTitle")}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAddModule(); } }}
           />
           <Button variant="outline" disabled={pending || !newModuleTitle.trim()} onClick={handleAddModule} className="shrink-0">
@@ -320,7 +322,7 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
       {/* Course metadata panel */}
       <div className="space-y-4">
         <div className="rounded-lg border p-5 space-y-4">
-          <h2 className="font-semibold text-sm">Configurações</h2>
+          <h2 className="font-semibold text-sm">{t("settings")}</h2>
 
           {/* Thumbnail */}
           <div>
@@ -329,7 +331,7 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
               <img src={thumbnailUrl} alt={editTitle} className="w-full aspect-video object-cover rounded-md mb-2" />
             )}
             <label className="block">
-              <span className="text-xs text-muted-foreground">Imagem de capa</span>
+              <span className="text-xs text-muted-foreground">{t("coverImage")}</span>
               <input
                 type="file"
                 accept="image/*"
@@ -351,7 +353,7 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
 
           {/* Title */}
           <div>
-            <label className="text-xs text-muted-foreground">Título</label>
+            <label className="text-xs text-muted-foreground">{t("title")}</label>
             <Input
               value={editTitle}
               onChange={(e) => { setEditTitle(e.target.value); setMetaDirty(true); }}
@@ -361,7 +363,7 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
 
           {/* Description */}
           <div>
-            <label className="text-xs text-muted-foreground">Descrição</label>
+            <label className="text-xs text-muted-foreground">{t("description")}</label>
             <Textarea
               value={editDescription}
               onChange={(e) => { setEditDescription(e.target.value); setMetaDirty(true); }}
@@ -372,7 +374,7 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
 
           {/* Price */}
           <div>
-            <label className="text-xs text-muted-foreground">Tipo de cobrança</label>
+            <label className="text-xs text-muted-foreground">{t("billingType")}</label>
             <div className="mt-1 flex gap-2">
               {(["one_time", "recurring"] as const).map((type) => (
                 <button
@@ -381,7 +383,7 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
                   onClick={() => { setEditPaymentType(type); setMetaDirty(true); }}
                   className={`flex-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${editPaymentType === type ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}
                 >
-                  {type === "one_time" ? "Pagamento único" : "Mensal"}
+                  {type === "one_time" ? t("oneTime") : t("monthly")}
                 </button>
               ))}
             </div>
@@ -389,7 +391,7 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
 
           <div>
             <label className="text-xs text-muted-foreground">
-              {editPaymentType === "recurring" ? "Preço mensal (R$)" : "Preço (R$)"}
+              {editPaymentType === "recurring" ? t("monthlyPrice") : t("price")}
             </label>
             <Input
               type="number"
@@ -419,7 +421,7 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
                 });
               }}
             >
-              Salvar alterações
+              {t("saveChanges")}
             </Button>
           )}
 
@@ -431,13 +433,13 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
             disabled={pending}
             onClick={handleTogglePublish}
           >
-            {course.active ? "Despublicar" : "Publicar"}
+            {course.active ? t("unpublish") : t("publish")}
           </Button>
 
           <p className="text-xs text-muted-foreground">
             {course.active
-              ? "Visível na sua loja. Alunos podem comprar."
-              : "Rascunho. Não visível na loja."}
+              ? t("visibleInYourStore")
+              : t("draftNotVisibleIn")}
           </p>
         </div>
       </div>

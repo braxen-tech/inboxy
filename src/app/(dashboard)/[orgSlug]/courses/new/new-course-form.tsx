@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useTransition, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export function NewCourseForm({ orgSlug }: Props) {
+  const t = useTranslations("newCourse");
   const formRef = useRef<HTMLFormElement>(null);
   const [pending, startTransition] = useTransition();
   const [paymentType, setPaymentType] = useState<"one_time" | "recurring">("one_time");
@@ -27,23 +29,23 @@ export function NewCourseForm({ orgSlug }: Props) {
   return (
     <form ref={formRef} onSubmit={submit} className="space-y-6">
       <div className="space-y-2">
-        <Label htmlFor="title">Título do curso</Label>
-        <Input id="title" name="title" required placeholder="Ex: Marketing Digital do Zero" maxLength={200} />
+        <Label htmlFor="title">{t("courseTitle")}</Label>
+        <Input id="title" name="title" required placeholder={t("eGDigitalMarketing")} maxLength={200} />
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="description">Descrição (opcional)</Label>
-        <Textarea id="description" name="description" placeholder="O que o aluno vai aprender..." rows={4} maxLength={2000} />
+        <Label htmlFor="description">{t("descriptionOptional")}</Label>
+        <Textarea id="description" name="description" placeholder={t("whatTheStudentWill")} rows={4} maxLength={2000} />
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="thumbnail">Capa do curso (opcional)</Label>
+        <Label htmlFor="thumbnail">{t("courseCoverOptional")}</Label>
         <Input id="thumbnail" name="thumbnail" type="file" accept="image/jpeg,image/png,image/webp" />
-        <p className="text-xs text-muted-foreground">JPG, PNG ou WebP · máx. 5 MB · proporção 16:9 recomendada</p>
+        <p className="text-xs text-muted-foreground">{t("jpgPngOrWebp")}</p>
       </div>
 
       <div className="space-y-2">
-        <Label>Tipo de cobrança</Label>
+        <Label>{t("billingType")}</Label>
         <div className="flex gap-3">
           <label className={`flex flex-1 cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors ${paymentType === "one_time" ? "border-primary bg-primary/5" : "border-border"}`}>
             <input
@@ -55,8 +57,8 @@ export function NewCourseForm({ orgSlug }: Props) {
               className="sr-only"
             />
             <div>
-              <p className="text-sm font-medium">Pagamento único</p>
-              <p className="text-xs text-muted-foreground">Acesso vitalício após compra</p>
+              <p className="text-sm font-medium">{t("oneTimePayment")}</p>
+              <p className="text-xs text-muted-foreground">{t("lifetimeAccessAfterPurchase")}</p>
             </div>
           </label>
           <label className={`flex flex-1 cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors ${paymentType === "recurring" ? "border-primary bg-primary/5" : "border-border"}`}>
@@ -69,25 +71,23 @@ export function NewCourseForm({ orgSlug }: Props) {
               className="sr-only"
             />
             <div>
-              <p className="text-sm font-medium">Assinatura mensal</p>
-              <p className="text-xs text-muted-foreground">Acesso enquanto ativo</p>
+              <p className="text-sm font-medium">{t("monthlySubscription")}</p>
+              <p className="text-xs text-muted-foreground">{t("accessWhileActive")}</p>
             </div>
           </label>
         </div>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="priceBrl">{paymentType === "recurring" ? "Preço mensal (R$)" : "Preço (R$)"}</Label>
+        <Label htmlFor="priceBrl">{paymentType === "recurring" ? t("monthlyPrice") : t("price")}</Label>
         <MaskedInput mask="brl" id="priceBrl" name="priceBrl" required placeholder={paymentType === "recurring" ? "47,00" : "197,00"} />
         <p className="text-xs text-muted-foreground">
-          {paymentType === "recurring"
-            ? "Cobrado mensalmente. Aluno perde acesso ao cancelar."
-            : "Use 0 para disponibilizar gratuitamente."}
+          {paymentType === "recurring" ? t("recurringHint") : t("freeHint")}
         </p>
       </div>
 
       <Button type="submit" disabled={pending} className="w-full">
-        {pending ? "Criando..." : "Criar curso e adicionar aulas →"}
+        {pending ? t("creating") : t("createCourseAndAdd")}
       </Button>
     </form>
   );

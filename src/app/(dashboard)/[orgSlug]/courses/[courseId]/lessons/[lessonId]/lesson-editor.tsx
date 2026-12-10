@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -41,6 +42,7 @@ function formatDuration(seconds: number | null) {
 }
 
 export function LessonEditor({ orgSlug, courseId, lesson }: Props) {
+  const t = useTranslations("lessonEditor");
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [title, setTitle] = useState(lesson.title);
@@ -69,22 +71,22 @@ export function LessonEditor({ orgSlug, courseId, lesson }: Props) {
     <div className="space-y-8">
       {/* Metadata */}
       <div className="rounded-lg border p-6 space-y-5">
-        <h2 className="font-semibold">Informações da aula</h2>
+        <h2 className="font-semibold">{t("lessonDetails")}</h2>
 
         <div className="space-y-2">
-          <Label htmlFor="title">Título</Label>
+          <Label htmlFor="title">{t("title")}</Label>
           <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="description">Descrição (opcional)</Label>
-          <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} rows={4} maxLength={2000} placeholder="O que o aluno vai aprender nesta aula..." />
+          <Label htmlFor="description">{t("descriptionOptional")}</Label>
+          <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} rows={4} maxLength={2000} placeholder={t("whatTheStudentWill")} />
         </div>
 
         <div className="flex items-center gap-6">
           <label className="flex items-center gap-2 cursor-pointer">
             <input type="checkbox" checked={isPreview} onChange={(e) => setIsPreview(e.target.checked)} className="rounded" />
-            <span className="text-sm">Preview gratuito</span>
+            <span className="text-sm">{t("freePreview")}</span>
           </label>
           <label className="flex items-center gap-2 cursor-pointer">
             <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} className="rounded" />
@@ -94,24 +96,23 @@ export function LessonEditor({ orgSlug, courseId, lesson }: Props) {
 
         <div className="flex items-center gap-3">
           <Button onClick={save} disabled={pending || !title.trim()}>
-            {pending ? "Salvando..." : "Salvar"}
+            {pending ? t("saving") : t("save")}
           </Button>
-          {saved && <span className="text-sm text-green-600 dark:text-green-400">Salvo!</span>}
+          {saved && <span className="text-sm text-green-600 dark:text-green-400">{t("saved")}</span>}
         </div>
       </div>
 
       {/* Content: Video, Live, or Mentoring */}
       {lesson.lesson_type === "mentoring" ? (
         <div className="rounded-lg border p-6 space-y-5">
-          <h2 className="font-semibold">Configuração da mentoria</h2>
+          <h2 className="font-semibold">{t("mentoringSetup")}</h2>
           <p className="text-sm text-muted-foreground">
-            Os horários vêm do Google Agenda conectado em Integrações.
-            O aluno só poderá agendar após efetuar o pagamento.
+            {t("timesComeFromThe")}
           </p>
 
 
           <div className="space-y-2">
-            <Label htmlFor="bookingQuota">Sessões por compra</Label>
+            <Label htmlFor="bookingQuota">{t("sessionsPerPurchase")}</Label>
             <Input
               id="bookingQuota"
               type="number"
@@ -121,14 +122,14 @@ export function LessonEditor({ orgSlug, courseId, lesson }: Props) {
               onChange={(e) => setBookingQuota(Number(e.target.value) || 1)}
             />
             <p className="text-xs text-muted-foreground">
-              Quantas sessões o aluno pode agendar por matrícula
+              {t("howManySessionsThe")}
             </p>
           </div>
         </div>
       ) : lesson.lesson_type === "live" ? (
         <div className="rounded-lg border p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Transmissão ao vivo</h2>
+            <h2 className="font-semibold">{t("liveStream")}</h2>
             <LiveStatusBadge status={lesson.live_stream_status} />
           </div>
 
@@ -153,7 +154,7 @@ export function LessonEditor({ orgSlug, courseId, lesson }: Props) {
       ) : (
         <div className="rounded-lg border p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Vídeo da aula</h2>
+            <h2 className="font-semibold">{t("lessonVideo")}</h2>
             {lesson.duration_seconds && (
               <span className="text-sm text-muted-foreground">{formatDuration(lesson.duration_seconds)}</span>
             )}
@@ -162,19 +163,19 @@ export function LessonEditor({ orgSlug, courseId, lesson }: Props) {
           {lesson.mux_playback_id && lesson.mux_upload_status === "ready" ? (
             <div className="space-y-3">
               <div className="rounded-md bg-muted/60 flex items-center justify-center aspect-video text-sm text-muted-foreground">
-                Vídeo pronto · Playback ID: <code className="ml-1 text-xs">{lesson.mux_playback_id.slice(0, 12)}…</code>
+                {t("videoReadyPlaybackId")} <code className="ml-1 text-xs">{lesson.mux_playback_id.slice(0, 12)}…</code>
               </div>
-              <p className="text-xs text-muted-foreground">Para substituir o vídeo, faça um novo upload abaixo.</p>
+              <p className="text-xs text-muted-foreground">{t("toReplaceTheVideo")}</p>
               <VideoUploader lessonId={lesson.id} onUploaded={() => router.refresh()} />
             </div>
           ) : lesson.mux_upload_status === "waiting" || lesson.mux_upload_status === "asset_created" ? (
             <div className="rounded-md bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 p-4 text-sm text-amber-700 dark:text-amber-400">
-              Processando vídeo… isso pode levar alguns minutos. Recarregue a página para atualizar.
+              {t("processingVideoThisCan")}
             </div>
           ) : lesson.mux_upload_status === "errored" ? (
             <div className="space-y-3">
               <div className="rounded-md bg-destructive/10 border border-destructive/20 p-4 text-sm text-destructive">
-                Erro no processamento do vídeo. Tente fazer o upload novamente.
+                {t("videoProcessingFailedTry")}
               </div>
               <VideoUploader lessonId={lesson.id} onUploaded={() => router.refresh()} />
             </div>
@@ -188,11 +189,12 @@ export function LessonEditor({ orgSlug, courseId, lesson }: Props) {
 }
 
 function LiveStatusBadge({ status }: { status: string | null }) {
+  const t = useTranslations("lessonEditor");
   if (status === "active") {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-0.5 rounded bg-red-100 dark:bg-red-950/30 text-red-700 dark:text-red-400">
         <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-        Ao vivo
+        {t("live")}
       </span>
     );
   }
@@ -211,6 +213,7 @@ function LiveStatusBadge({ status }: { status: string | null }) {
 }
 
 function ScheduleLiveForm({ orgSlug, courseId, lessonId }: { orgSlug: string; courseId: string; lessonId: string }) {
+  const t = useTranslations("lessonEditor");
   const [date, setDate] = useState("");
   const [scheduling, startScheduling] = useTransition();
   const router = useRouter();
@@ -225,8 +228,8 @@ function ScheduleLiveForm({ orgSlug, courseId, lessonId }: { orgSlug: string; co
 
   return (
     <div className="rounded-md border p-4 space-y-3">
-      <p className="text-sm font-medium">Agendar transmissão</p>
-      <p className="text-xs text-muted-foreground">Os alunos matriculados serão notificados por email.</p>
+      <p className="text-sm font-medium">{t("scheduleStream")}</p>
+      <p className="text-xs text-muted-foreground">{t("enrolledStudentsWillBe")}</p>
       <div className="flex items-center gap-2">
         <Input
           type="datetime-local"

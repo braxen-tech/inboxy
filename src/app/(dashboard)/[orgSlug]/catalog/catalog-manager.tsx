@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -33,14 +34,6 @@ import { saveCatalogProduct, setCatalogProductActive } from "./actions";
 
 type RecurringOption = Exclude<BillingOption, "one_time">;
 
-const PERIOD_LABEL: Record<RecurringOption, string> = {
-  weekly: "Semanal",
-  monthly: "Mensal",
-  quarterly: "Trimestral",
-  semiannual: "Semestral",
-  yearly: "Anual",
-};
-
 const PERIOD_SUFFIX: Record<RecurringOption, string> = {
   weekly: "/ semana",
   monthly: "/ mês",
@@ -51,12 +44,13 @@ const PERIOD_SUFFIX: Record<RecurringOption, string> = {
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
-export function formatPrice(amountCents: number | null, billing: CatalogItem["billing"]): string {
-  if (amountCents == null) return "Sem preço";
+/** `t` (catalog messages) translates the labels; without it they stay in Portuguese. */
+export function formatPrice(amountCents: number | null, billing: CatalogItem["billing"], t?: (key: string) => string): string {
+  if (amountCents == null) return t ? t("noPrice") : "Sem preço";
   const base = brl.format(amountCents / 100);
   if (billing === "one_time") return base;
-  if (billing === "custom") return `${base} (recorrente)`;
-  return `${base} ${PERIOD_SUFFIX[billing]}`;
+  if (billing === "custom") return `${base} (${t ? t("recurring") : "recorrente"})`;
+  return `${base} ${t ? t(`suffix_${billing}`) : PERIOD_SUFFIX[billing]}`;
 }
 
 /** Accepts "129,90", "129.90", "1.299,90" and "R$ 129,90". */
@@ -109,6 +103,7 @@ function ProductDialog({
   initial: FormState;
   onClose: (saved: boolean) => void;
 }) {
+  const t = useTranslations("catalog");
   const [form, setForm] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -119,7 +114,7 @@ function ProductDialog({
   const submit = () => {
     setError(null);
     if (amount == null) {
-      setError("Informe um preço válido, por exemplo 129,90.");
+      setError(t("enterAValidPrice"));
       return;
     }
     start(async () => {
@@ -132,34 +127,34 @@ function ProductDialog({
         amountBrl: amount,
         billing,
       });
-      if ("error" in res) setError(res.error ?? "Erro ao salvar.");
+      if ("error" in res) setError(res.error ?? t("couldnTSave"));
       else onClose(true);
     });
   };
 
   return (
     <Dialog open onClose={() => !pending && onClose(false)} fullWidth maxWidth="sm">
-      <DialogTitle>{editing ? "Editar produto" : "Novo produto"}</DialogTitle>
+      <DialogTitle>{editing ? t("editProduct") : t("newProduct")}</DialogTitle>
       <DialogContent>
         <Stack spacing={2.5} sx={{ pt: 1 }}>
           <TextField
-            label="Nome"
+            label={t("name")}
             required
             autoFocus
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
           />
           <TextField
-            label="Descrição"
+            label={t("description")}
             multiline
             minRows={2}
-            helperText="A IA usa este texto para explicar o produto ao cliente."
+            helperText={t("theAiUsesThis")}
             value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
           />
 
           <Stack spacing={1}>
-            <Typography variant="subtitle2">Como o cliente paga?</Typography>
+            <Typography variant="subtitle2">{t("howDoesTheCustomer")}</Typography>
             <ToggleButtonGroup
               exclusive
               fullWidth
@@ -167,15 +162,15 @@ function ProductDialog({
               value={form.kind}
               onChange={(_, v) => v && setForm({ ...form, kind: v })}
             >
-              <ToggleButton value="one_time">Pagamento único</ToggleButton>
-              <ToggleButton value="recurring">Assinatura recorrente</ToggleButton>
+              <ToggleButton value="one_time">{t("oneTimePayment")}</ToggleButton>
+              <ToggleButton value="recurring">{t("recurringSubscription")}</ToggleButton>
             </ToggleButtonGroup>
           </Stack>
 
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             <MaskedTextField
               mask="brl"
-              label="Preço"
+              label={t("price")}
               required
               fullWidth
               placeholder="129,90"
@@ -186,14 +181,14 @@ function ProductDialog({
             {form.kind === "recurring" && (
               <TextField
                 select
-                label="Cobrar a cada"
+                label={t("chargeEvery")}
                 fullWidth
                 value={form.period}
                 onChange={(e) => setForm({ ...form, period: e.target.value as RecurringOption })}
               >
-                {(Object.keys(PERIOD_LABEL) as RecurringOption[]).map((k) => (
+                {(Object.keys(PERIOD_SUFFIX) as RecurringOption[]).map((k) => (
                   <MenuItem key={k} value={k}>
-                    {PERIOD_LABEL[k]}
+                    {t(`period_${k}`)}
                   </MenuItem>
                 ))}
               </TextField>
@@ -201,7 +196,7 @@ function ProductDialog({
           </Stack>
 
           <TextField
-            label="URL da imagem"
+            label={t("imageUrl")}
             placeholder="https://…"
             helperText="Opcional."
             value={form.imageUrl}
@@ -209,8 +204,8 @@ function ProductDialog({
           />
 
           <Alert severity="info" icon={false}>
-            O cliente verá: <b>{amount != null ? formatPrice(Math.round(amount * 100), billing) : "—"}</b>
-            {editing && " · Mudar preço ou forma de cobrança vale para novas compras; assinaturas atuais não mudam."}
+            {t("customerSees")} <b>{amount != null ? formatPrice(Math.round(amount * 100), billing, t) : "—"}</b>
+            {editing && ` · ${t("priceChangeNote")}`}
           </Alert>
 
           {error && <Alert severity="error">{error}</Alert>}
@@ -218,10 +213,10 @@ function ProductDialog({
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={() => onClose(false)} disabled={pending}>
-          Cancelar
+          {t("cancel")}
         </Button>
         <Button variant="contained" onClick={submit} disabled={pending || form.name.trim().length < 2}>
-          {pending ? "Salvando…" : editing ? "Salvar" : "Criar produto"}
+          {pending ? "Salvando…" : editing ? t("save") : t("createProduct")}
         </Button>
       </DialogActions>
     </Dialog>
@@ -229,6 +224,7 @@ function ProductDialog({
 }
 
 export function CatalogManager({ orgSlug, items }: { orgSlug: string; items: CatalogItem[] }) {
+  const t = useTranslations("catalog");
   const router = useRouter();
   const [tab, setTab] = useState<"active" | "archived">("active");
   const [editing, setEditing] = useState<FormState | null>(null);
@@ -253,11 +249,11 @@ export function CatalogManager({ orgSlug, items }: { orgSlug: string; items: Cat
     <Stack spacing={2}>
       <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}>
         <Tabs value={tab} onChange={(_, v) => setTab(v)}>
-          <Tab value="active" label={`Ativos (${items.length - archivedCount})`} />
-          <Tab value="archived" label={`Arquivados (${archivedCount})`} />
+          <Tab value="active" label={t("activeCount", { count: items.length - archivedCount })} />
+          <Tab value="archived" label={t("archivedCount", { count: archivedCount })} />
         </Tabs>
         <Button variant="contained" startIcon={<Plus size={18} />} onClick={() => setEditing(EMPTY)}>
-          Novo produto
+          {t("newProduct")}
         </Button>
       </Stack>
 
@@ -268,8 +264,8 @@ export function CatalogManager({ orgSlug, items }: { orgSlug: string; items: Cat
           <Box sx={{ p: 4, textAlign: "center" }}>
             <Typography color="text.secondary">
               {tab === "active"
-                ? "Nenhum produto ainda. Crie o primeiro para a IA começar a vender."
-                : "Nenhum produto arquivado."}
+                ? t("noProductsYetCreate")
+                : t("noArchivedProducts")}
             </Typography>
           </Box>
         ) : (
@@ -295,17 +291,17 @@ export function CatalogManager({ orgSlug, items }: { orgSlug: string; items: Cat
                       )}
                     </Stack>
                   }
-                  secondary={formatPrice(item.amountCents, item.billing)}
+                  secondary={formatPrice(item.amountCents, item.billing, t)}
                   sx={{ minWidth: 0 }}
                 />
                 <Stack direction="row" spacing={1} sx={{ ml: "auto" }}>
                   {item.active && (
                     <Button size="small" onClick={() => setEditing(formFromItem(item))}>
-                      Editar
+                      {t("edit")}
                     </Button>
                   )}
                   <Button size="small" color={item.active ? "inherit" : "primary"} disabled={pending} onClick={() => toggleActive(item)}>
-                    {item.active ? "Arquivar" : "Reativar"}
+                    {item.active ? t("archive") : t("reactivate")}
                   </Button>
                 </Stack>
               </ListItem>
