@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export function BroadcastForm({ orgSlug, recipientCount }: Props) {
+  const t = useTranslations("broadcastForm");
   const router = useRouter();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,15 +49,15 @@ export function BroadcastForm({ orgSlug, recipientCount }: Props) {
           <div className="flex size-12 items-center justify-center rounded-xl bg-green-500/15 mb-4">
             <Send className="size-6 text-green-600" />
           </div>
-          <p className="font-semibold text-lg">Email enviado!</p>
+          <p className="font-semibold text-lg">{t("eMailSent")}</p>
           <p className="text-sm text-muted-foreground mt-1">
-            {success.sent} email{success.sent === 1 ? "" : "s"} enviado{success.sent === 1 ? "" : "s"} com sucesso
-            {success.failed > 0 && `, ${success.failed} falha${success.failed === 1 ? "" : "s"}`}
+            {t("sentCount", { count: success.sent })}
+            {success.failed > 0 && `, ${t("failedCount", { count: success.failed })}`}
           </p>
           <Link href={`/${orgSlug}/broadcasts`} className="mt-6">
             <Button variant="outline" className="gap-2">
               <ArrowLeft className="size-4" />
-              Voltar para emails
+              {t("backToEMails")}
             </Button>
           </Link>
         </CardContent>
@@ -67,12 +69,12 @@ export function BroadcastForm({ orgSlug, recipientCount }: Props) {
     <form onSubmit={handleSubmit} className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Compor email</CardTitle>
+          <CardTitle>{t("composeEMail")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <label htmlFor="subject" className="text-sm font-medium">
-              Assunto
+              {t("subject")}
             </label>
             <input
               id="subject"
@@ -80,25 +82,25 @@ export function BroadcastForm({ orgSlug, recipientCount }: Props) {
               type="text"
               required
               maxLength={200}
-              placeholder="Ex: Novidade para vocês!"
+              placeholder={t("eGNewsFor")}
               className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             />
           </div>
 
           <div className="space-y-2">
             <label htmlFor="bodyHtml" className="text-sm font-medium">
-              Conteúdo do email
+              {t("eMailContent")}
             </label>
             <textarea
               id="bodyHtml"
               name="bodyHtml"
               required
               rows={12}
-              placeholder="Escreva o conteúdo do email aqui..."
+              placeholder={t("writeTheEMail")}
               className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 resize-y min-h-[200px]"
             />
             <p className="text-xs text-muted-foreground">
-              Você pode usar HTML para formatação. O conteúdo será enviado como está.
+              {t("youCanUseHtml")}
             </p>
           </div>
         </CardContent>
@@ -117,7 +119,7 @@ export function BroadcastForm({ orgSlug, recipientCount }: Props) {
         </Link>
         <Button type="submit" disabled={sending || recipientCount === 0} className="gap-2">
           <Send className="size-4" />
-          {sending ? "Enviando..." : `Enviar para ${recipientCount} destinatário${recipientCount === 1 ? "" : "s"}`}
+          {sending ? t("sending") : t("sendTo", { count: recipientCount })}
         </Button>
       </div>
     </form>

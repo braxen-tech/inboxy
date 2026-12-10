@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { ATTRIBUTION_COOKIE } from "@/lib/attribution";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
@@ -22,7 +23,10 @@ import { planAudienceFor } from "@/lib/authz";
 import { SIGNUP_PLAN_COOKIE } from "@/lib/auth-routes";
 import { CompanyForm } from "./company-form";
 
-export const metadata = { title: "Comece no Inboxy" };
+export async function generateMetadata() {
+  const t = await getTranslations("onboarding");
+  return { title: t("pageTitle") };
+}
 
 interface Props {
   searchParams: Promise<{ org?: string; step?: string; canceled?: string }>;
@@ -33,6 +37,7 @@ interface Props {
  * 14-day trial). Owners without a plan are sent here from every dashboard page (middleware).
  */
 export default async function OnboardingPage({ searchParams }: Props) {
+  const t = await getTranslations("onboarding");
   const { org: orgParam, step, canceled } = await searchParams;
   const supabase = await getServerClientFromCookies();
   const {
@@ -95,7 +100,7 @@ export default async function OnboardingPage({ searchParams }: Props) {
         <MarketingHeader right={<SignOutButton variant="ghost" />} />
         <Box sx={{ maxWidth: planStep ? 1200 : 560, mx: "auto", px: 2, py: { xs: 3, md: 5 } }}>
           <Stepper activeStep={planStep ? 2 : 1} alternativeLabel sx={{ mb: 4 }}>
-            {["Criar conta", audience === "creator" ? "Sua loja" : "Sua empresa", "Escolha o plano"].map((label) => (
+            {[t("stepAccount"), audience === "creator" ? t("stepStore") : t("stepCompany"), t("stepPlan")].map((label) => (
               <Step key={label}>
                 <StepLabel>{label}</StepLabel>
               </Step>
@@ -105,15 +110,13 @@ export default async function OnboardingPage({ searchParams }: Props) {
           {planStep ? (
             <Stack spacing={3}>
               <Box>
-                <Typography variant="h4">Escolha o plano da {org.name}</Typography>
+                <Typography variant="h4">{t("choosePlanFor", { name: org.name })}</Typography>
                 <Typography color="text.secondary" sx={{ mt: 1 }}>
-                  {org.trial_started_at
-                    ? "Escolha o plano para voltar a usar o Inboxy."
-                    : `Teste grátis por ${TRIAL_DAYS} dias. Você pode trocar de plano ou cancelar quando quiser.`}
+                  {org.trial_started_at ? t("chooseToReturn") : t("trialInfo", { days: TRIAL_DAYS })}
                 </Typography>
               </Box>
               {canceled && (
-                <Alert severity="info">O pagamento não foi concluído. Escolha um plano para continuar.</Alert>
+                <Alert severity="info">{t("paymentNotCompleted")}</Alert>
               )}
               <PlanCards
                 orgSlug={org.slug}
@@ -126,11 +129,9 @@ export default async function OnboardingPage({ searchParams }: Props) {
             </Stack>
           ) : (
             <Paper variant="outlined" sx={{ p: { xs: 3, sm: 4 } }}>
-              <Typography variant="h5">{audience === "creator" ? "Como você quer aparecer" : "Conte sobre a sua empresa"}</Typography>
+              <Typography variant="h5">{audience === "creator" ? t("creatorTitle") : t("companyTitle")}</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 3 }}>
-                {audience === "creator"
-                  ? "Esse nome vira o endereço da sua loja. Depois é só escolher o plano."
-                  : "Leva menos de um minuto. Depois é só escolher o plano."}
+                {audience === "creator" ? t("creatorHelp") : t("companyHelp")}
               </Typography>
               <CompanyForm orgSlug={org.slug} defaultName={companyDone ? org.name : ""} audience={audience} />
             </Paper>

@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export function NewMentoringForm({ orgSlug }: Props) {
+  const t = useTranslations("newMentoring");
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -38,34 +40,34 @@ export function NewMentoringForm({ orgSlug }: Props) {
       )}
 
       <div className="space-y-2">
-        <Label htmlFor="title">Título</Label>
-        <Input id="title" name="title" required placeholder="Ex: Mentoria de 1 hora" maxLength={200} />
+        <Label htmlFor="title">{t("title")}</Label>
+        <Input id="title" name="title" required placeholder={t("eG1Hour")} maxLength={200} />
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="description">Descrição (opcional)</Label>
-        <Textarea id="description" name="description" placeholder="O que o aluno vai aprender na mentoria..." rows={4} maxLength={2000} />
+        <Label htmlFor="description">{t("descriptionOptional")}</Label>
+        <Textarea id="description" name="description" placeholder={t("whatTheStudentWill")} rows={4} maxLength={2000} />
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="thumbnail">Imagem (opcional)</Label>
+        <Label htmlFor="thumbnail">{t("imageOptional")}</Label>
         <Input id="thumbnail" name="thumbnail" type="file" accept="image/jpeg,image/png,image/webp" />
-        <p className="text-xs text-muted-foreground">JPG, PNG ou WebP · máx. 5 MB</p>
+        <p className="text-xs text-muted-foreground">{t("jpgPngOrWebp")}</p>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="priceBrl">Preço (R$)</Label>
+        <Label htmlFor="priceBrl">{t("priceR")}</Label>
         <MaskedInput mask="brl" id="priceBrl" name="priceBrl" required placeholder="297,00" />
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="bookingQuota">Sessões incluídas</Label>
+        <Label htmlFor="bookingQuota">{t("sessionsIncluded")}</Label>
         <Input id="bookingQuota" name="bookingQuota" type="number" min="1" max="100" defaultValue="1" />
-        <p className="text-xs text-muted-foreground">Quantas sessões o aluno pode agendar após o pagamento.</p>
+        <p className="text-xs text-muted-foreground">{t("howManySessionsThe")}</p>
       </div>
 
       <Button type="submit" disabled={pending} className="w-full">
-        {pending ? "Criando..." : "Criar mentoria →"}
+        {pending ? t("creating") : t("createMentoring")}
       </Button>
     </form>
   );

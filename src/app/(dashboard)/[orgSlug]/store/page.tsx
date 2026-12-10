@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,7 +14,10 @@ import { siteUrl } from "@/lib/site-url";
 import { CopyStoreLink, StoreStats } from "./overview-client";
 import { StoreToggleButton } from "./store-toggle-button";
 
-export const metadata: Metadata = { title: "Minha Loja · Inboxy" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("storeOverview");
+  return { title: `${t("pageTitle")} · Inboxy` };
+}
 
 interface Props {
   params: Promise<{ orgSlug: string }>;
@@ -21,6 +25,7 @@ interface Props {
 
 /** Store overview: is it online, what changed, what is missing, how it is doing, who subscribed. */
 export default async function StoreOverviewPage({ params }: Props) {
+  const t = await getTranslations("storeOverview");
   const { orgSlug } = await params;
   const auth = await requireOrgAdminWithModule(orgSlug, "criador");
   if (!auth.ok) notFound();
@@ -50,7 +55,7 @@ export default async function StoreOverviewPage({ params }: Props) {
   const unpublished = !!draft && JSON.stringify(draft) !== JSON.stringify(parseStorePage(org.store_page));
   const checklist = [
     ...pageChecklist(page, offersCount),
-    { id: "stripe", label: "Conecte a Stripe para receber pagamentos", done: org.stripe_account_status === "active", href: `/${orgSlug}/integrations` },
+    { id: "stripe", label: "", done: org.stripe_account_status === "active", href: `/${orgSlug}/integrations` },
   ];
   const pending = checklist.filter((c) => !c.done);
   const url = `${siteUrl()}/s/${org.slug}`;
@@ -62,22 +67,20 @@ export default async function StoreOverviewPage({ params }: Props) {
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className={`size-2.5 rounded-full ${org.store_enabled ? "bg-green-500" : "bg-muted-foreground/40"}`} aria-hidden />
-              <p className="font-semibold">{org.store_enabled ? "Sua loja está no ar" : "Sua loja está fora do ar"}</p>
+              <p className="font-semibold">{org.store_enabled ? t("live") : t("offline")}</p>
             </div>
             <p className="text-sm text-muted-foreground">
-              {org.store_enabled
-                ? "Qualquer pessoa com o link vê a versão publicada."
-                : "Só você vê a página no editor. Ligue a loja quando estiver pronta."}
+              {org.store_enabled ? t("liveHelp") : t("offlineHelp")}
             </p>
             {unpublished && (
-              <p className="text-sm text-amber-700 dark:text-amber-400">Você tem alterações não publicadas no editor.</p>
+              <p className="text-sm text-amber-700 dark:text-amber-400">{t("youHaveUnpublishedChanges")}</p>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <StoreToggleButton orgSlug={orgSlug} initialEnabled={!!org.store_enabled} />
             <Link href={`/editor/${orgSlug}`}>
               <Button>
-                <Pencil /> Editar página
+                <Pencil /> {t("editPage")}
               </Button>
             </Link>
           </div>
@@ -95,19 +98,19 @@ export default async function StoreOverviewPage({ params }: Props) {
 
       {pending.length > 0 && (
         <Card className="p-5">
-          <p className="font-semibold">Deixe a página pronta para vender</p>
+          <p className="font-semibold">{t("getThePageReady")}</p>
           <p className="text-sm text-muted-foreground">
-            {checklist.length - pending.length} de {checklist.length} feitos
+            {t("doneCount", { done: checklist.length - pending.length, total: checklist.length })}
           </p>
           <ul className="mt-3 space-y-2">
             {checklist.map((c) => (
               <li key={c.id} className="flex items-center gap-2 text-sm">
                 {c.done ? <CheckCircle2 className="size-4 text-green-600" /> : <Circle className="size-4 text-muted-foreground" />}
                 {c.done ? (
-                  <span className="text-muted-foreground line-through">{c.label}</span>
+                  <span className="text-muted-foreground line-through">{t(`check_${c.id}`)}</span>
                 ) : (
                   <Link className="hover:underline" href={"href" in c && c.href ? c.href : `/editor/${orgSlug}?section=${c.id === "photo" || c.id === "headline" ? "hero" : c.id}`}>
-                    {c.label}
+                    {t(`check_${c.id}`)}
                   </Link>
                 )}
               </li>
@@ -121,23 +124,21 @@ export default async function StoreOverviewPage({ params }: Props) {
       <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="font-semibold">Inscritos pela página</p>
+            <p className="font-semibold">{t("pageSubscribers")}</p>
             <p className="text-sm text-muted-foreground">
-              {subscriberCount
-                ? `${subscriberCount} ${subscriberCount === 1 ? "pessoa deixou" : "pessoas deixaram"} o e-mail.`
-                : "Adicione a seção “Captura de e-mail” para receber o e-mail de quem visita."}
+              {subscriberCount ? t("subscribers", { count: subscriberCount }) : t("noSubscribers")}
             </p>
           </div>
           {subscriberCount ? (
             <a href={`/api/store/subscribers?orgSlug=${encodeURIComponent(orgSlug)}`}>
               <Button variant="outline" size="sm">
-                <Download /> Baixar CSV
+                <Download /> {t("downloadCsv")}
               </Button>
             </a>
           ) : (
             <Link href={`/editor/${orgSlug}`}>
               <Button variant="outline" size="sm">
-                Adicionar seção
+                {t("addSection")}
               </Button>
             </Link>
           )}

@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 import { useState } from "react";
 import {
@@ -20,11 +21,11 @@ interface StripeOnboardingProps {
   payoutsEnabled: boolean;
 }
 
-function statusBadge(status: string, chargesEnabled: boolean) {
-  if (chargesEnabled) return <Badge className="bg-green-500/15 text-green-700 dark:text-green-400">Ativo</Badge>;
-  if (status === "onboarding") return <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400">Onboarding pendente</Badge>;
-  if (status === "disabled") return <Badge variant="destructive">Desabilitado</Badge>;
-  return <Badge variant="secondary">Não conectado</Badge>;
+function statusBadge(status: string, chargesEnabled: boolean, t: (key: string) => string) {
+  if (chargesEnabled) return <Badge className="bg-green-500/15 text-green-700 dark:text-green-400">{t("active")}</Badge>;
+  if (status === "onboarding") return <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400">{t("onboardingPending")}</Badge>;
+  if (status === "disabled") return <Badge variant="destructive">{t("disabled")}</Badge>;
+  return <Badge variant="secondary">{t("notConnected")}</Badge>;
 }
 
 export function StripeOnboarding({
@@ -34,6 +35,7 @@ export function StripeOnboarding({
   chargesEnabled: initialCharges,
   payoutsEnabled: initialPayouts,
 }: StripeOnboardingProps) {
+  const t = useTranslations("stripeOnboarding");
   const [accountId, setAccountId] = useState(initialAccountId);
   const [status, setStatus] = useState(initialStatus);
   const [chargesEnabled, setChargesEnabled] = useState(initialCharges);
@@ -94,7 +96,7 @@ export function StripeOnboarding({
   }
 
   async function handleDisconnect() {
-    if (!confirm("Tem certeza que deseja desconectar o Stripe? Os pagamentos da loja serão desativados.")) return;
+    if (!confirm(t("areYouSureYou"))) return;
     setLoading(true);
     const result = await disconnectStripeAction(orgSlug);
     if ("error" in result) {
@@ -113,10 +115,10 @@ export function StripeOnboarding({
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle>Stripe (Pagamentos)</CardTitle>
-            <CardDescription>Receba pagamentos na sua loja via Stripe.</CardDescription>
+            <CardTitle>{t("stripePayments")}</CardTitle>
+            <CardDescription>{t("getPaidInYour")}</CardDescription>
           </div>
-          {statusBadge(status, chargesEnabled)}
+          {statusBadge(status, chargesEnabled, t)}
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -130,12 +132,11 @@ export function StripeOnboarding({
         {!accountId && (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              Conecte sua conta Stripe para aceitar pagamentos de cartão de crédito em sua loja.
-              O onboarding é feito diretamente aqui, sem precisar criar uma conta separada.
+              {t("connectYourStripeAccount")}
             </p>
             <Button onClick={handleActivate} disabled={loading}>
               {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
-              Conectar com Stripe
+              {t("connectWithStripe")}
             </Button>
           </div>
         )}
@@ -143,16 +144,15 @@ export function StripeOnboarding({
         {accountId && !chargesEnabled && !showOnboarding && (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              Sua conta foi criada mas o onboarding ainda não foi concluído.
-              Complete-o para ativar os pagamentos.
+              {t("yourAccountWasCreated")}
             </p>
             <div className="flex gap-2">
               <Button onClick={() => setShowOnboarding(true)} disabled={loading}>
-                Continuar onboarding
+                {t("continueOnboarding")}
               </Button>
               <Button variant="outline" onClick={handleRefresh} disabled={loading}>
                 {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
-                Verificar status
+                {t("checkStatus")}
               </Button>
             </div>
           </div>
@@ -161,7 +161,7 @@ export function StripeOnboarding({
         {accountId && chargesEnabled && (
           <div className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
             <CheckCircle className="size-4" />
-            Sua conta está ativa e pronta para receber pagamentos.
+            {t("yourAccountIsActive")}
           </div>
         )}
 
@@ -185,7 +185,7 @@ export function StripeOnboarding({
               onClick={handleDisconnect}
               disabled={loading}
             >
-              Desconectar Stripe
+              {t("disconnectStripe")}
             </Button>
           </div>
         )}
