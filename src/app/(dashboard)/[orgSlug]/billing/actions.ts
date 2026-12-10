@@ -1,5 +1,7 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
+
 import { z } from "zod/v4";
 import { getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -9,6 +11,12 @@ import { ALL_PLAN_IDS, type PlanId } from "@/lib/plans";
 import { needsBillingSetup } from "@/lib/billing-setup";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 import { logger } from "@/lib/logger";
+
+/** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
+async function e(key: string, values?: Record<string, string | number>): Promise<string> {
+  const t = await getTranslations("billingErrors");
+  return t.has(key) ? t(key, values) : key;
+}
 
 const planSchema = z.enum(ALL_PLAN_IDS as [PlanId, ...PlanId[]]);
 const intervalSchema = z.enum(["monthly", "annual"]);
@@ -30,7 +38,7 @@ export async function createCheckoutSessionAction(orgSlug: string, plan: string,
   const parsed = planSchema.safeParse(plan);
   const parsedInterval = intervalSchema.safeParse(interval);
   if (!parsed.success || !parsedInterval.success) {
-    return { error: "Plano inválido." };
+    return { error: await e("invalidPlan") };
   }
 
   const supabase = await getServerClientFromCookies();
@@ -38,12 +46,12 @@ export async function createCheckoutSessionAction(orgSlug: string, plan: string,
     data: { user },
   } = await supabase.auth.getUser();
   if (!user?.email) {
-    return { error: "Não autenticado." };
+    return { error: await e("notSignedIn") };
   }
 
   const org = await getOwnedOrg(orgSlug, user.id);
   if (!org) {
-    return { error: "Organização não encontrada ou sem permissão." };
+    return { error: await e("organizationNotFoundOr") };
   }
 
   const adapter = new StripeBillingAdapter(getAdminClient());
@@ -72,7 +80,7 @@ export async function createCheckoutSessionAction(orgSlug: string, plan: string,
   } catch (err) {
     // A throw here (e.g. Stripe not configured) must not reach the page's catch-all, which reloads as if the app was updated.
     logger.error("Checkout session failed", { orgId: org.id, plan: parsed.data, error: String(err) });
-    return { error: "Não foi possível abrir o pagamento agora. Tente de novo em instantes ou fale com o time da Inboxy." };
+    return { error: await e("couldnTOpenThe") };
   }
 
   if (!result.ok) {
@@ -89,10 +97,10 @@ export async function createPortalSessionAction(orgSlug: string) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { error: "Não autenticado." };
+  if (!user) return { error: await e("notSignedIn") };
 
   const org = await getOwnedOrg(orgSlug, user.id);
-  if (!org) return { error: "Só o dono da empresa pode gerenciar a assinatura." };
+  if (!org) return { error: await e("onlyTheCompanyOwner") };
 
   const result = await new StripeBillingAdapter(getAdminClient()).createPortalSession(toOrgId(org.id));
   if (!result.ok) return { error: result.error.message };
@@ -106,10 +114,10 @@ export async function endTrialNowAction(orgSlug: string) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { error: "Não autenticado." };
+  if (!user) return { error: await e("notSignedIn") };
 
   const org = await getOwnedOrg(orgSlug, user.id);
-  if (!org) return { error: "Só o dono da empresa pode assinar." };
+  if (!org) return { error: await e("onlyTheCompanyOwner2") };
 
   const result = await new StripeBillingAdapter(getAdminClient()).endTrialNow(toOrgId(org.id));
   if (!result.ok) return { error: result.error.message };
@@ -124,12 +132,12 @@ export async function syncBillingStatusAction(orgSlug: string) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    return { error: "Não autenticado." };
+    return { error: await e("notSignedIn") };
   }
 
   const org = await getOwnedOrg(orgSlug, user.id);
   if (!org) {
-    return { error: "Organização não encontrada ou sem permissão." };
+    return { error: await e("organizationNotFoundOr") };
   }
 
   const db = getAdminClient();
@@ -140,7 +148,7 @@ export async function syncBillingStatusAction(orgSlug: string) {
     .single();
 
   if (!fullOrg) {
-    return { error: "Organização não encontrada." };
+    return { error: await e("organizationNotFound") };
   }
 
   return { ok: !needsBillingSetup(fullOrg) };

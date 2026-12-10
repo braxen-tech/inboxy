@@ -1,5 +1,7 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod/v4";
@@ -12,6 +14,12 @@ import { courseBelongsToOrg, lessonCourseInOrg, moduleCourseInOrg } from "@/appl
 import { escapeHtml, safeExtension } from "@/lib/escape-html";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 import { createMuxLiveStream } from "@/infrastructure/adapters/mux";
+
+/** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
+async function e(key: string, values?: Record<string, string | number>): Promise<string> {
+  const t = await getTranslations("courseErrors");
+  return t.has(key) ? t(key, values) : key;
+}
 
 const BUCKET = "course-thumbnails";
 
@@ -27,18 +35,18 @@ const createCourseSchema = z.object({
 async function getAuthenticatedOrg(orgSlug: string) {
   const auth = await requireOrgAdminWithModule(orgSlug, "criador");
   if (!auth.ok) return { error: auth.error } as const;
-  if (!hasFeature(auth.org, "courses")) return { error: "Cursos fazem parte do plano Loja + Cursos." } as const;
+  if (!hasFeature(auth.org, "courses")) return { error: await e("coursesArePartOf") } as const;
   return { user: auth.user, org: auth.org, db: getAdminClient() } as const;
 }
 
-const NOT_FOUND = { error: "Conteúdo não encontrado." } as const;
+const NOT_FOUND = { error: await e("contentNotFound") } as const;
 
 export async function createCourse(formData: FormData) {
   scheduleTelemetryFlush();
 
   const raw = Object.fromEntries(formData.entries());
   const parsed = createCourseSchema.safeParse(raw);
-  if (!parsed.success) return { error: "Dados inválidos." };
+  if (!parsed.success) return { error: await e("invalidData") };
 
   const { orgSlug, title, description, priceBrl, paymentType } = parsed.data;
 
@@ -49,7 +57,7 @@ export async function createCourse(formData: FormData) {
   let thumbnailUrl: string | null = null;
   const thumbnailFile = formData.get("thumbnail") as File | null;
   if (thumbnailFile && thumbnailFile.size > 0) {
-    if (thumbnailFile.size > 5 * 1024 * 1024) return { error: "Thumbnail deve ter no máximo 5 MB." };
+    if (thumbnailFile.size > 5 * 1024 * 1024) return { error: await e("theThumbnailMustBe") };
     const ext = safeExtension(thumbnailFile.name, "jpg");
     const storagePath = `${org.id}/${randomUUID()}.${ext}`;
     const buffer = Buffer.from(await thumbnailFile.arrayBuffer());
@@ -105,8 +113,8 @@ export async function updateCourseThumbnail(orgSlug: string, courseId: string, f
   const { org, db } = result;
 
   const thumbnailFile = formData.get("thumbnail") as File | null;
-  if (!thumbnailFile || thumbnailFile.size === 0) return { error: "Nenhuma imagem enviada." };
-  if (thumbnailFile.size > 5 * 1024 * 1024) return { error: "Imagem deve ter no máximo 5 MB." };
+  if (!thumbnailFile || thumbnailFile.size === 0) return { error: await e("noImageUploaded") };
+  if (thumbnailFile.size > 5 * 1024 * 1024) return { error: await e("theImageMustBe") };
 
   const ext = safeExtension(thumbnailFile.name, "jpg");
   const storagePath = `${org.id}/${randomUUID()}.${ext}`;
@@ -167,7 +175,7 @@ export async function createModule(orgSlug: string, courseId: string, title: str
     .select("id")
     .single();
 
-  if (error || !mod) return { error: error?.message ?? "Erro ao criar módulo." };
+  if (error || !mod) return { error: error?.message ?? await e("couldnTCreateThe") };
 
   revalidatePath(`/${orgSlug}/courses/${courseId}`);
   return { success: true as const, id: mod.id };
@@ -243,7 +251,7 @@ export async function createLesson(
     .select("id")
     .single();
 
-  if (error || !lesson) return { error: error?.message ?? "Erro ao criar aula." };
+  if (error || !lesson) return { error: error?.message ?? await e("couldnTCreateThe2") };
 
   revalidatePath(`/${orgSlug}/courses/${courseId}`);
   return { success: true as const, id: lesson.id };
@@ -299,7 +307,7 @@ export async function scheduleLiveLesson(orgSlug: string, _courseId: string, les
 
   const date = new Date(scheduledAt);
   if (isNaN(date.getTime()) || date <= new Date()) {
-    return { error: "Data de agendamento inválida." };
+    return { error: await e("invalidScheduleDate") };
   }
 
   await db

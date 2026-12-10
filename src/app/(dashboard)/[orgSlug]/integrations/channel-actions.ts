@@ -1,5 +1,7 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
 import { getAdminClient, getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
@@ -15,6 +17,12 @@ import { getOwnedOrg } from "@/lib/get-owned-org";
 import { integrationsLockError } from "@/application/services/onboarding";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
+/** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
+async function e(key: string, values?: Record<string, string | number>): Promise<string> {
+  const t = await getTranslations("channelErrors");
+  return t.has(key) ? t(key, values) : key;
+}
+
 type ActionError = { error: string };
 
 async function authorize(
@@ -23,10 +31,10 @@ async function authorize(
 ): Promise<{ orgId: string; secretStore: AesSecretStore } | ActionError> {
   const supabase = await getServerClientFromCookies();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: "Não autenticado." };
+  if (!user) return { error: await e("notSignedIn") };
 
   const org = await getOwnedOrg(orgSlug, user.id);
-  if (!org) return { error: "Organização não encontrada ou sem permissão." };
+  if (!org) return { error: await e("organizationNotFoundOr") };
   if (opts.connecting) {
     const locked = await integrationsLockError(getAdminClient(), org.id);
     if (locked) return { error: locked };
@@ -40,7 +48,7 @@ async function authorize(
 
 const whatsappSchema = z.object({
   orgSlug: z.string().min(1),
-  phoneNumberId: z.string().trim().regex(/^\d{5,30}$/, "Phone number ID deve conter só números."),
+  phoneNumberId: z.string().trim().regex(/^\d{5,30}$/, "phoneNumberIdMust"),
   wabaId: z.string().trim().regex(/^\d{0,30}$/).optional(),
   accessToken: z.string().trim().min(20).max(4000),
   appSecret: z.string().trim().min(16).max(256),
@@ -49,7 +57,7 @@ const whatsappSchema = z.object({
 export async function connectWhatsAppAction(raw: z.infer<typeof whatsappSchema>) {
   scheduleTelemetryFlush();
   const parsed = whatsappSchema.safeParse(raw);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return { error: await e(parsed.error.issues[0]?.message ?? "invalidData") };
 
   const auth = await authorize(parsed.data.orgSlug, { connecting: true });
   if ("error" in auth) return auth;
@@ -69,13 +77,13 @@ export async function connectWhatsAppAction(raw: z.infer<typeof whatsappSchema>)
 
 const telegramSchema = z.object({
   orgSlug: z.string().min(1),
-  botToken: z.string().trim().regex(/^\d+:[\w-]{30,}$/, "Token inválido. Copie o token completo do BotFather."),
+  botToken: z.string().trim().regex(/^\d+:[\w-]{30,}$/, "invalidTokenCopyThe"),
 });
 
 export async function connectTelegramAction(raw: z.infer<typeof telegramSchema>) {
   scheduleTelemetryFlush();
   const parsed = telegramSchema.safeParse(raw);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return { error: await e(parsed.error.issues[0]?.message ?? "invalidData") };
 
   const auth = await authorize(parsed.data.orgSlug, { connecting: true });
   if ("error" in auth) return auth;
@@ -93,14 +101,14 @@ export async function connectTelegramAction(raw: z.infer<typeof telegramSchema>)
 const metaMessagingSchema = z.object({
   orgSlug: z.string().min(1),
   channel: z.enum(["instagram", "messenger"]),
-  accessToken: z.string().trim().min(20, "Cole o token de acesso completo.").max(4000),
-  appSecret: z.string().trim().min(16, "Cole a chave secreta do app completa.").max(256),
+  accessToken: z.string().trim().min(20, "pasteTheFullAccess").max(4000),
+  appSecret: z.string().trim().min(16, "pasteTheFullApp").max(256),
 });
 
 export async function connectMetaMessagingAction(raw: z.infer<typeof metaMessagingSchema>) {
   scheduleTelemetryFlush();
   const parsed = metaMessagingSchema.safeParse(raw);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return { error: await e(parsed.error.issues[0]?.message ?? "invalidData") };
 
   const auth = await authorize(parsed.data.orgSlug, { connecting: true });
   if ("error" in auth) return auth;
@@ -122,7 +130,7 @@ export type DisconnectableChannel = (typeof DISCONNECTABLE)[number];
 
 export async function disconnectChannelAction(orgSlug: string, channel: DisconnectableChannel) {
   scheduleTelemetryFlush();
-  if (!(DISCONNECTABLE as readonly string[]).includes(channel)) return { error: "Canal inválido." };
+  if (!(DISCONNECTABLE as readonly string[]).includes(channel)) return { error: await e("invalidChannel") };
 
   const auth = await authorize(orgSlug);
   if ("error" in auth) return auth;

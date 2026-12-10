@@ -1,5 +1,7 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -21,6 +23,12 @@ import { hasFeature } from "@/lib/plans";
 import { requireOrgAdminWithModule, requireOrgMemberWithModule } from "@/lib/authz-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
+/** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
+async function e(key: string, values?: Record<string, string | number>): Promise<string> {
+  const t = await getTranslations("paymentErrors");
+  return t.has(key) ? t(key, values) : key;
+}
+
 function secretStore() {
   const key = process.env.ENCRYPTION_KEY?.trim() ?? "";
   if (!isValidEncryptionKeyHex(key)) throw new Error("ENCRYPTION_KEY inválida");
@@ -35,16 +43,16 @@ const connectSchema = z.object({
   apiKey: z
     .string()
     .trim()
-    .min(20, "Cole a chave de API inteira.")
-    .max(400, "Chave muito longa.")
-    .refine((v) => !/\s/.test(v), "A chave não pode ter espaços."),
+    .min(20, await e("pasteTheWholeApi"))
+    .max(400, await e("keyIsTooLong"))
+    .refine((v) => !/\s/.test(v), await e("theKeyCanT")),
 });
 
 /** The business pastes its own key; we check it, store it encrypted and register the payment webhook. */
 export async function connectPaymentAction(raw: z.input<typeof connectSchema>) {
   scheduleTelemetryFlush();
   const parsed = connectSchema.safeParse(raw);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return { error: await e(parsed.error.issues[0]?.message ?? "invalidData") };
   const { orgSlug, provider, apiKey } = parsed.data;
   const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
   if (!auth.ok) return { error: auth.error };
@@ -56,7 +64,7 @@ export async function connectPaymentAction(raw: z.input<typeof connectSchema>) {
     .eq("id", auth.org.id)
     .maybeSingle();
   if (!hasFeature(org ?? {}, "chat_payments")) {
-    return { error: "A cobrança pelo chat não faz parte do seu plano. Troque de plano em Assinatura para liberar." };
+    return { error: await e("chargingInTheChat") };
   }
 
   const r = await connectPaymentProvider(db, secretStore(), createPaymentProvider(provider), {
@@ -71,7 +79,7 @@ export async function connectPaymentAction(raw: z.input<typeof connectSchema>) {
 }
 
 export async function setDefaultPaymentAction(orgSlug: string, connectionId: string) {
-  if (!z.uuid().safeParse(connectionId).success) return { error: "Conexão inválida." };
+  if (!z.uuid().safeParse(connectionId).success) return { error: "invalidConnection" };
   const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
   if (!auth.ok) return { error: auth.error };
   const r = await setDefaultPaymentConnection(getAdminClient(), auth.org.id, connectionId);
@@ -81,7 +89,7 @@ export async function setDefaultPaymentAction(orgSlug: string, connectionId: str
 }
 
 export async function disconnectPaymentsAction(orgSlug: string, connectionId: string) {
-  if (!z.uuid().safeParse(connectionId).success) return { error: "Conexão inválida." };
+  if (!z.uuid().safeParse(connectionId).success) return { error: "invalidConnection" };
   const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
   if (!auth.ok) return { error: auth.error };
   const r = await disconnectPayments(getAdminClient(), secretStore(), createPaymentProvider, auth.org.id, connectionId);
@@ -95,7 +103,7 @@ export async function disconnectPaymentsAction(orgSlug: string, connectionId: st
 async function requireConversation(orgSlug: string, conversationId: string) {
   const auth = await requireOrgMemberWithModule(orgSlug, "atendimento");
   if (!auth.ok) return { error: auth.error } as const;
-  if (!z.uuid().safeParse(conversationId).success) return { error: "Conversa inválida." } as const;
+  if (!z.uuid().safeParse(conversationId).success) return { error: "invalidConversation" } as const;
   const db = getAdminClient();
   const { data: conv } = await db
     .from("conversations")
@@ -104,7 +112,7 @@ async function requireConversation(orgSlug: string, conversationId: string) {
     .eq("organization_id", auth.org.id)
     .maybeSingle();
   if (!conv || !canActOnConversation(conv, auth.role, auth.user.id)) {
-    return { error: "Você não tem acesso a esta conversa." } as const;
+    return { error: await e("youDonTHave") } as const;
   }
   return { auth, db } as const;
 }
@@ -128,7 +136,7 @@ const chargeSchema = z.object({
 export async function createChargeAction(raw: z.input<typeof chargeSchema>) {
   scheduleTelemetryFlush();
   const parsed = chargeSchema.safeParse(raw);
-  if (!parsed.success) return { error: "Escolha ao menos um serviço." };
+  if (!parsed.success) return { error: await e("chooseAtLeastOne") };
   const r = await requireConversation(parsed.data.orgSlug, parsed.data.conversationId);
   if ("error" in r) return { error: r.error };
   const result = await createChatCharge(

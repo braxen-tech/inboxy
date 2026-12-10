@@ -1,5 +1,7 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod/v4";
@@ -9,6 +11,12 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requireOrgAdminWithModule } from "@/lib/authz-server";
 import { safeExtension } from "@/lib/escape-html";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
+
+/** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
+async function e(key: string, values?: Record<string, string | number>): Promise<string> {
+  const t = await getTranslations("mentoringErrors");
+  return t.has(key) ? t(key, values) : key;
+}
 
 const BUCKET = "course-thumbnails";
 
@@ -25,7 +33,7 @@ export async function createMentoring(formData: FormData) {
 
   const raw = Object.fromEntries(formData.entries());
   const parsed = createMentoringSchema.safeParse(raw);
-  if (!parsed.success) return { error: "Dados inválidos." };
+  if (!parsed.success) return { error: await e("invalidData") };
 
   const { orgSlug, title, description, priceBrl, bookingQuota } = parsed.data;
 
@@ -39,7 +47,7 @@ export async function createMentoring(formData: FormData) {
   let thumbnailUrl: string | null = null;
   const thumbnailFile = formData.get("thumbnail") as File | null;
   if (thumbnailFile && thumbnailFile.size > 0) {
-    if (thumbnailFile.size > 5 * 1024 * 1024) return { error: "Thumbnail deve ter no máximo 5 MB." };
+    if (thumbnailFile.size > 5 * 1024 * 1024) return { error: await e("theThumbnailMustBe") };
     const ext = safeExtension(thumbnailFile.name, "jpg");
     const storagePath = `${org.id}/${randomUUID()}.${ext}`;
     const buffer = Buffer.from(await thumbnailFile.arrayBuffer());
@@ -80,7 +88,7 @@ export async function createMentoring(formData: FormData) {
     .select("id")
     .single();
 
-  if (modErr || !mod) return { error: `Erro ao criar módulo: ${modErr?.message}` };
+  if (modErr || !mod) return { error: await e("moduleFailed", { message: modErr?.message ?? "" }) };
 
   // Mentoring sessions are booked on the company's Google Agenda.
   const { error: lessonErr } = await db

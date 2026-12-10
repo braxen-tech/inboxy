@@ -1,5 +1,7 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -14,9 +16,15 @@ import { requireOrgAdmin, requireOrgAdminWithModule } from "@/lib/authz-server";
 import { isValidTimeZone } from "@/lib/timezone";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
+/** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
+async function e(key: string, values?: Record<string, string | number>): Promise<string> {
+  const t = await getTranslations("calendarErrors");
+  return t.has(key) ? t(key, values) : key;
+}
+
 // --- Google Agenda (agendamento: IA e mentorias) ---
 
-const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use o formato HH:mm.");
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "useTheHhMm");
 const calendarRulesSchema = z.object({
   orgSlug: z.string().min(1),
   timezone: z.string().trim().min(1).max(64),
@@ -24,22 +32,22 @@ const calendarRulesSchema = z.object({
     z.string().regex(/^[0-6]$/),
     z.array(z.object({ start: hhmm, end: hhmm })).max(4),
   ),
-  durationMinutes: z.number().int().min(5, "Duração mínima: 5 minutos.").max(720),
+  durationMinutes: z.number().int().min(5, "minimumLength5Minutes").max(720),
   bufferMinutes: z.number().int().min(0).max(240),
-  capacity: z.number().int().min(1, "Pelo menos 1 vaga por horário.").max(100),
+  capacity: z.number().int().min(1, "atLeast1Spot").max(100),
   minNoticeMinutes: z.number().int().min(0).max(43_200),
 });
 
 export async function saveCalendarRulesAction(raw: z.input<typeof calendarRulesSchema>) {
   scheduleTelemetryFlush();
   const parsed = calendarRulesSchema.safeParse(raw);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos. Verifique os campos." };
+  if (!parsed.success) return { error: await e(parsed.error.issues[0]?.message ?? "invalidDataCheckThe") };
   const { orgSlug, timezone, workingHours, durationMinutes, bufferMinutes, capacity, minNoticeMinutes } = parsed.data;
   if (!isValidTimeZone(timezone)) {
-    return { error: `Fuso horário inválido: "${timezone}". Use o formato IANA, ex.: America/Sao_Paulo.` };
+    return { error: await e("invalidTimezone", { timezone }) };
   }
   for (const windows of Object.values(workingHours)) {
-    if (windows.some((w) => w.start >= w.end)) return { error: "Em cada dia, o horário de início deve ser antes do fim." };
+    if (windows.some((w) => w.start >= w.end)) return { error: await e("onEachDayThe") };
   }
 
   const auth = await requireOrgAdmin(orgSlug);
@@ -58,8 +66,8 @@ export async function saveCalendarRulesAction(raw: z.input<typeof calendarRulesS
     .eq("organization_id", auth.org.id)
     .select("id")
     .maybeSingle();
-  if (error) return { error: "Não foi possível salvar as regras da agenda." };
-  if (!data) return { error: "Conecte o Google Agenda antes de salvar as regras." };
+  if (error) return { error: await e("couldnTSaveThe") };
+  if (!data) return { error: await e("connectGoogleCalendarBefore") };
 
   revalidatePath(`/${orgSlug}/integrations`);
   return { success: true as const };
@@ -85,7 +93,7 @@ export async function disconnectGoogleCalendarAction(orgSlug: string) {
     }
   }
   const { error } = await db.from("calendar_connections").delete().eq("organization_id", auth.org.id);
-  if (error) return { error: "Não foi possível desconectar o Google Agenda." };
+  if (error) return { error: await e("couldnTDisconnectGoogle") };
 
   revalidatePath(`/${orgSlug}/integrations`);
   return { success: true as const };
@@ -97,7 +105,7 @@ export async function activateStripe(orgSlug: string) {
   scheduleTelemetryFlush();
   const auth = await requireOrgAdminWithModule(orgSlug, "criador");
   if (!auth.ok) return { error: auth.error };
-  if (!auth.user.email) return { error: "Sua conta não tem e-mail." };
+  if (!auth.user.email) return { error: await e("yourAccountHasNo") };
 
   const result = await provisionStripeConnectedAccount(getAdminClient(), auth.org.id, auth.user.email);
   if (!result.ok) return { error: result.error.message };

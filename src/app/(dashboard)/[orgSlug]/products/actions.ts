@@ -1,5 +1,7 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
 import { zBrl } from "@/lib/validation";
@@ -8,6 +10,12 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requireOrgAdminWithModule } from "@/lib/authz-server";
 import { safeFileName } from "@/lib/escape-html";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
+
+/** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
+async function e(key: string, values?: Record<string, string | number>): Promise<string> {
+  const t = await getTranslations("productErrors");
+  return t.has(key) ? t(key, values) : key;
+}
 
 const BUCKET = "digital-products";
 
@@ -28,15 +36,15 @@ const MAX_FILE_BYTES = 100 * 1024 * 1024;
  */
 export async function prepareDigitalProductUpload(orgSlug: string, fileName: string, sizeBytes: number) {
   scheduleTelemetryFlush();
-  if (!fileName || !Number.isFinite(sizeBytes) || sizeBytes <= 0) return { error: "Selecione um arquivo." };
-  if (sizeBytes > MAX_FILE_BYTES) return { error: "Arquivo deve ter no máximo 100 MB." };
+  if (!fileName || !Number.isFinite(sizeBytes) || sizeBytes <= 0) return { error: await e("chooseAFile") };
+  if (sizeBytes > MAX_FILE_BYTES) return { error: await e("theFileMustBe") };
 
   const auth = await requireOrgAdminWithModule(orgSlug, "criador");
   if (!auth.ok) return { error: auth.error };
 
   const path = `${auth.org.id}/${randomUUID()}/${safeFileName(fileName)}`;
   const { data, error } = await getAdminClient().storage.from(BUCKET).createSignedUploadUrl(path);
-  if (error || !data) return { error: "Não foi possível preparar o envio do arquivo." };
+  if (error || !data) return { error: await e("couldnTPrepareThe") };
   return { path: data.path, token: data.token };
 }
 
@@ -46,7 +54,7 @@ export async function createDigitalProduct(formData: FormData) {
 
   const raw = Object.fromEntries(formData.entries());
   const parsed = createProductSchema.safeParse(raw);
-  if (!parsed.success) return { error: "Dados inválidos. Verifique os campos." };
+  if (!parsed.success) return { error: await e("invalidDataCheckThe") };
 
   const { orgSlug, title, description, priceBrl, paymentType, billingCycle } = parsed.data;
   const storagePath = String(raw.filePath ?? "");
@@ -57,14 +65,14 @@ export async function createDigitalProduct(formData: FormData) {
   const org = auth.org;
 
   // The path must be one we issued for this company (step 1), never someone else's file.
-  if (!storagePath.startsWith(`${org.id}/`) || storagePath.includes("..")) return { error: "Arquivo inválido." };
+  if (!storagePath.startsWith(`${org.id}/`) || storagePath.includes("..")) return { error: await e("invalidFile") };
 
   const db = getAdminClient();
   const folder = storagePath.slice(0, storagePath.lastIndexOf("/"));
   const fileName = storagePath.slice(storagePath.lastIndexOf("/") + 1);
   const { data: listed } = await db.storage.from(BUCKET).list(folder, { search: fileName });
   const stored = listed?.find((f) => f.name === fileName);
-  if (!stored) return { error: "O arquivo não terminou de enviar. Tente de novo." };
+  if (!stored) return { error: await e("theFileDidnT") };
   const sizeBytes = Number((stored.metadata as { size?: number } | null)?.size ?? 0) || null;
 
   const { error: insertError } = await db.from("digital_products").insert({
@@ -95,7 +103,7 @@ export async function updateDigitalProductPaymentType(
   paymentType: "one_time" | "recurring",
 ) {
   scheduleTelemetryFlush();
-  if (paymentType !== "one_time" && paymentType !== "recurring") return { error: "Dados inválidos." };
+  if (paymentType !== "one_time" && paymentType !== "recurring") return { error: await e("invalidData") };
   const auth = await requireOrgAdminWithModule(orgSlug, "criador");
   if (!auth.ok) return { error: auth.error };
   const org = auth.org;
@@ -126,7 +134,7 @@ export async function deleteDigitalProduct(orgSlug: string, productId: string) {
     .eq("organization_id", org.id)
     .maybeSingle();
 
-  if (!product) return { error: "Produto não encontrado." };
+  if (!product) return { error: await e("productNotFound") };
 
   // Sold products are archived, never deleted: buyers keep the file they paid for.
   const { count: sold } = await db
