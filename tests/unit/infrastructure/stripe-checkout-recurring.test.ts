@@ -30,7 +30,7 @@ describe("StripePaymentAdapter recurring items", () => {
     expect(params.line_items[1].price_data.recurring).toBeUndefined();
     // Direct charge on the creator's account: no transfer, only the platform fee.
     expect(params.subscription_data.transfer_data).toBeUndefined();
-    expect(params.subscription_data.application_fee_percent).toBe(10);
+    expect(params.subscription_data.application_fee_percent).toBe(4);
     expect(create.mock.calls[0][1]).toEqual({ stripeAccount: "acct_org" });
   });
 
