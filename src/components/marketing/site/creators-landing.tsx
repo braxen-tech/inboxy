@@ -17,7 +17,7 @@ const SIGNUP_STORE = "/login?plan=creator_store";
  */
 export function CreatorsLanding() {
   const whatsapp = buildBraxenWhatsAppUrl();
-  const fee = Number(process.env.STRIPE_PLATFORM_FEE_PERCENT ?? "10");
+  const fee = Number(process.env.STRIPE_PLATFORM_FEE_PERCENT ?? "4");
   const creatorPlans = plansFor("creator");
   const cheapest = Math.min(...creatorPlans.map((id) => PLANS[id].price));
 

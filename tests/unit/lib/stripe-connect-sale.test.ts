@@ -14,8 +14,8 @@ describe("saleBelongsToOrg", () => {
 describe("platform fee", () => {
   it("uses the configured percent and falls back to 10 on invalid values", () => {
     expect(platformFeePercent("5")).toBe(5);
-    expect(platformFeePercent("abc")).toBe(10);
-    expect(platformFeePercent("150")).toBe(10);
+    expect(platformFeePercent("abc")).toBe(4);
+    expect(platformFeePercent("150")).toBe(4);
     expect(platformFeeAmount(19700, 10)).toBe(1970);
     expect(platformFeeAmount(999, 0)).toBe(0);
   });

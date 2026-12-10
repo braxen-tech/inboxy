@@ -5,8 +5,8 @@ import { getStripe } from "./client";
 import { logger } from "@/lib/logger";
 
 export function platformFeePercent(raw = process.env.STRIPE_PLATFORM_FEE_PERCENT): number {
-  const pct = Number(raw ?? "10");
-  return Number.isFinite(pct) && pct >= 0 && pct < 100 ? pct : 10;
+  const pct = Number(raw ?? "4");
+  return Number.isFinite(pct) && pct >= 0 && pct < 100 ? pct : 4;
 }
 
 /** Platform fee in cents. Stripe's own fee is charged separately to the creator's account (fees_collector "stripe"). */
