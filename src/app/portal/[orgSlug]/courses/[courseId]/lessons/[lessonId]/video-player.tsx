@@ -131,9 +131,11 @@ export function VideoPlayer({
 
   // Regular video lesson
   if (!playbackId || !playbackToken) {
+    const processing = !playbackId && uploadStatus !== "errored";
     return (
-      <div className="rounded-lg bg-muted flex items-center justify-center aspect-video text-sm text-muted-foreground">
-        {t("videoUnavailable")}
+      <div className="rounded-lg bg-muted flex flex-col items-center justify-center aspect-video text-center px-4">
+        <p className="text-sm text-muted-foreground font-medium">{t(processing ? "videoProcessing" : "videoUnavailable")}</p>
+        {processing && <p className="text-xs text-muted-foreground mt-1">{t("videoProcessingHint")}</p>}
       </div>
     );
   }

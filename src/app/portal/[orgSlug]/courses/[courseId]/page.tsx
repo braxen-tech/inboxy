@@ -50,10 +50,12 @@ export default async function PortalCourseOverviewPage({ params }: Props) {
 
   const completedSet = new Set((progress ?? []).filter((p) => p.completed_at).map((p) => p.lesson_id));
 
-  const sortedModules = (modules ?? []).map((m) => ({
-    ...m,
-    course_lessons: [...(m.course_lessons ?? [])].filter((l) => l.published).sort((a, b) => a.position - b.position),
-  }));
+  const sortedModules = (modules ?? [])
+    .map((m) => ({
+      ...m,
+      course_lessons: [...(m.course_lessons ?? [])].filter((l) => l.published).sort((a, b) => a.position - b.position),
+    }))
+    .filter((m) => m.course_lessons.length > 0);
 
   const totalLessons = sortedModules.reduce((acc, m) => acc + m.course_lessons.length, 0);
   const completedLessons = sortedModules.reduce((acc, m) => acc + m.course_lessons.filter((l) => completedSet.has(l.id)).length, 0);
@@ -78,7 +80,14 @@ export default async function PortalCourseOverviewPage({ params }: Props) {
     return `${m}:${String(s).padStart(2, "0")}`;
   }
 
-  function getLessonBadge(lesson: { lesson_type: string; live_stream_status: string | null; mux_upload_status: string | null; scheduled_at: string | null }) {
+  function getLessonBadge(lesson: { lesson_type: string; live_stream_status: string | null; mux_upload_status: string | null; mux_playback_id: string | null; scheduled_at: string | null }) {
+    if (lesson.lesson_type === "video") {
+      if (lesson.mux_playback_id && lesson.mux_upload_status !== "errored") return null;
+      if (lesson.mux_upload_status === "errored") {
+        return <span className="text-xs bg-muted text-muted-foreground px-1.5 py-0.5 rounded">{t("videoUnavailableShort")}</span>;
+      }
+      return <span className="text-xs bg-amber-100 text-amber-800 dark:bg-amber-950/30 dark:text-amber-400 px-1.5 py-0.5 rounded">{t("videoProcessing")}</span>;
+    }
     if (lesson.lesson_type !== "live") return null;
     if (lesson.live_stream_status === "active") {
       return (
@@ -159,6 +168,12 @@ export default async function PortalCourseOverviewPage({ params }: Props) {
         )}
 
         {/* Modules */}
+        {sortedModules.length === 0 && (
+          <div className="rounded-lg border border-dashed px-6 py-10 text-center space-y-1">
+            <p className="text-sm font-medium">{t("courseEmptyTitle")}</p>
+            <p className="text-sm text-muted-foreground">{t("courseEmptyBody")}</p>
+          </div>
+        )}
         <div className="space-y-4">
           {sortedModules.map((mod) => (
             <div key={mod.id} className="rounded-lg border overflow-hidden">
