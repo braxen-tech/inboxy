@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod/v4";
 import { zBrl } from "@/lib/validation";
+import { courseDetailsSchema } from "@/lib/form-schemas";
 import { randomUUID } from "node:crypto";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requireOrgAdminWithModule } from "@/lib/authz-server";
@@ -39,7 +40,10 @@ async function getAuthenticatedOrg(orgSlug: string) {
   return { user: auth.user, org: auth.org, db: getAdminClient() } as const;
 }
 
-const NOT_FOUND = { error: await e("contentNotFound") } as const;
+/** Built per call: a module-level `await` would translate once, outside any request, in the default language. */
+async function notFound() {
+  return { error: await e("contentNotFound") } as const;
+}
 
 export async function createCourse(formData: FormData) {
   scheduleTelemetryFlush();
@@ -88,21 +92,38 @@ export async function createCourse(formData: FormData) {
   redirect(`/${orgSlug}/courses/${course.id}`);
 }
 
-export async function updateCourse(orgSlug: string, courseId: string, data: { title?: string; description?: string; priceBrl?: number; active?: boolean; paymentType?: "one_time" | "recurring" }) {
+export async function updateCourse(
+  orgSlug: string,
+  courseId: string,
+  data: { title?: string; description?: string; priceBrl?: number | string; active?: boolean; paymentType?: "one_time" | "recurring" },
+) {
   scheduleTelemetryFlush();
+  const details = courseDetailsSchema.partial().safeParse({
+    title: data.title,
+    description: data.description,
+    priceBrl: data.priceBrl,
+    paymentType: data.paymentType,
+  });
+  if (!details.success) return { error: await e(details.error.issues[0]?.message ?? "invalidData") };
+  if (data.active !== undefined && typeof data.active !== "boolean") return { error: await e("invalidData") };
+
   const result = await getAuthenticatedOrg(orgSlug);
   if ("error" in result) return result;
   const { org, db } = result;
 
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  if (data.title !== undefined) update.title = data.title;
-  if (data.description !== undefined) update.description = data.description || null;
-  if (data.priceBrl !== undefined) update.price_brl = data.priceBrl;
+  const d = details.data;
+  if (data.title !== undefined) update.title = d.title;
+  if (data.description !== undefined) update.description = d.description || null;
+  if (data.priceBrl !== undefined) update.price_brl = d.priceBrl;
   if (data.active !== undefined) update.active = data.active;
-  if (data.paymentType !== undefined) update.payment_type = data.paymentType;
+  if (data.paymentType !== undefined) update.payment_type = d.paymentType;
 
-  await db.from("courses").update(update).eq("id", courseId).eq("organization_id", org.id);
+  const { error } = await db.from("courses").update(update).eq("id", courseId).eq("organization_id", org.id);
+  if (error) return { error: await e("saveFailed", { message: error.message }) };
   revalidatePath(`/${orgSlug}/courses/${courseId}`);
+  revalidatePath(`/${orgSlug}/courses`);
+  revalidatePath(`/${orgSlug}/mentoring`);
   return { success: true as const };
 }
 
@@ -159,7 +180,7 @@ export async function createModule(orgSlug: string, courseId: string, title: str
   const result = await getAuthenticatedOrg(orgSlug);
   if ("error" in result) return result;
   const { org, db } = result;
-  if (!(await courseBelongsToOrg(db, org.id, courseId))) return NOT_FOUND;
+  if (!(await courseBelongsToOrg(db, org.id, courseId))) return notFound();
 
   const { data: last } = await db
     .from("course_modules")
@@ -186,7 +207,7 @@ export async function updateModule(orgSlug: string, moduleId: string, data: { ti
   const result = await getAuthenticatedOrg(orgSlug);
   if ("error" in result) return result;
   const { org, db } = result;
-  if (!(await moduleCourseInOrg(db, org.id, moduleId))) return NOT_FOUND;
+  if (!(await moduleCourseInOrg(db, org.id, moduleId))) return notFound();
 
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (data.title !== undefined) update.title = data.title;
@@ -202,7 +223,7 @@ export async function deleteModule(orgSlug: string, courseId: string, moduleId: 
   const result = await getAuthenticatedOrg(orgSlug);
   if ("error" in result) return result;
   const { org, db } = result;
-  if (!(await moduleCourseInOrg(db, org.id, moduleId))) return NOT_FOUND;
+  if (!(await moduleCourseInOrg(db, org.id, moduleId))) return notFound();
 
   await db.from("course_modules").delete().eq("id", moduleId);
   revalidatePath(`/${orgSlug}/courses/${courseId}`);
@@ -220,7 +241,7 @@ export async function createLesson(
   const result = await getAuthenticatedOrg(orgSlug);
   if ("error" in result) return result;
   const { org, db } = result;
-  if (!(await moduleCourseInOrg(db, org.id, moduleId))) return NOT_FOUND;
+  if (!(await moduleCourseInOrg(db, org.id, moduleId))) return notFound();
 
   const { data: last } = await db
     .from("course_lessons")
@@ -267,7 +288,7 @@ export async function updateLesson(
   const result = await getAuthenticatedOrg(orgSlug);
   if ("error" in result) return result;
   const { org, db } = result;
-  if (!(await lessonCourseInOrg(db, org.id, lessonId))) return NOT_FOUND;
+  if (!(await lessonCourseInOrg(db, org.id, lessonId))) return notFound();
 
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (data.title !== undefined) update.title = data.title;
@@ -289,7 +310,7 @@ export async function deleteLesson(orgSlug: string, courseId: string, lessonId: 
   const result = await getAuthenticatedOrg(orgSlug);
   if ("error" in result) return result;
   const { org, db } = result;
-  if (!(await lessonCourseInOrg(db, org.id, lessonId))) return NOT_FOUND;
+  if (!(await lessonCourseInOrg(db, org.id, lessonId))) return notFound();
 
   await db.from("course_lessons").delete().eq("id", lessonId);
   revalidatePath(`/${orgSlug}/courses/${courseId}`);
@@ -303,7 +324,7 @@ export async function scheduleLiveLesson(orgSlug: string, _courseId: string, les
   const { org, db } = result;
   // The course comes from the lesson itself, never from the client: e-mails go only to this course's students.
   const courseId = await lessonCourseInOrg(db, org.id, lessonId);
-  if (!courseId) return NOT_FOUND;
+  if (!courseId) return notFound();
 
   const date = new Date(scheduledAt);
   if (isNaN(date.getTime()) || date <= new Date()) {
@@ -385,7 +406,7 @@ export async function resetLiveStream(orgSlug: string, courseId: string, lessonI
   const result = await getAuthenticatedOrg(orgSlug);
   if ("error" in result) return result;
   const { org, db } = result;
-  if (!(await lessonCourseInOrg(db, org.id, lessonId))) return NOT_FOUND;
+  if (!(await lessonCourseInOrg(db, org.id, lessonId))) return notFound();
 
   const liveStream = await createMuxLiveStream();
 

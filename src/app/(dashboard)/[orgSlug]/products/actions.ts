@@ -8,7 +8,9 @@ import { zBrl } from "@/lib/validation";
 import { randomUUID } from "node:crypto";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requireOrgAdminWithModule } from "@/lib/authz-server";
-import { safeFileName } from "@/lib/escape-html";
+import { safeExtension, safeFileName } from "@/lib/escape-html";
+import { digitalProductDetailsSchema } from "@/lib/form-schemas";
+import { isOrgStoragePath, splitStoragePath } from "@/lib/creator-storage";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
 /** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
@@ -18,6 +20,8 @@ async function e(key: string, values?: Record<string, string | number>): Promise
 }
 
 const BUCKET = "digital-products";
+const COVER_BUCKET = "course-thumbnails";
+const MAX_COVER_BYTES = 5 * 1024 * 1024;
 
 const createProductSchema = z.object({
   orgSlug: z.string().min(1),
@@ -48,6 +52,15 @@ export async function prepareDigitalProductUpload(orgSlug: string, fileName: str
   return { path: data.path, token: data.token };
 }
 
+/** Size of a file the browser uploaded with a signed URL; undefined when it never arrived. */
+async function uploadedSize(storagePath: string): Promise<number | null | undefined> {
+  const { folder, name } = splitStoragePath(storagePath);
+  const { data: listed } = await getAdminClient().storage.from(BUCKET).list(folder, { search: name });
+  const stored = listed?.find((f) => f.name === name);
+  if (!stored) return undefined;
+  return Number((stored.metadata as { size?: number } | null)?.size ?? 0) || null;
+}
+
 /** Step 2: the file is already in Storage under the company's folder; save the product. */
 export async function createDigitalProduct(formData: FormData) {
   scheduleTelemetryFlush();
@@ -65,15 +78,12 @@ export async function createDigitalProduct(formData: FormData) {
   const org = auth.org;
 
   // The path must be one we issued for this company (step 1), never someone else's file.
-  if (!storagePath.startsWith(`${org.id}/`) || storagePath.includes("..")) return { error: await e("invalidFile") };
+  if (!isOrgStoragePath(storagePath, org.id)) return { error: await e("invalidFile") };
 
   const db = getAdminClient();
-  const folder = storagePath.slice(0, storagePath.lastIndexOf("/"));
-  const fileName = storagePath.slice(storagePath.lastIndexOf("/") + 1);
-  const { data: listed } = await db.storage.from(BUCKET).list(folder, { search: fileName });
-  const stored = listed?.find((f) => f.name === fileName);
-  if (!stored) return { error: await e("theFileDidnT") };
-  const sizeBytes = Number((stored.metadata as { size?: number } | null)?.size ?? 0) || null;
+  const fileName = splitStoragePath(storagePath).name;
+  const sizeBytes = await uploadedSize(storagePath);
+  if (sizeBytes === undefined) return { error: await e("theFileDidnT") };
 
   const { error: insertError } = await db.from("digital_products").insert({
     organization_id: org.id,
@@ -90,8 +100,87 @@ export async function createDigitalProduct(formData: FormData) {
 
   if (insertError) {
     await db.storage.from(BUCKET).remove([storagePath]);
-    return { error: `Erro ao salvar produto: ${insertError.message}` };
+    return { error: await e("saveFailed", { message: insertError.message }) };
   }
+
+  revalidatePath(`/${orgSlug}/products`);
+  return { success: true as const };
+}
+
+/**
+ * Edit a product: title, description, price, billing, active, and optionally a new file (uploaded first with
+ * `prepareDigitalProductUpload`) and a new cover image. Buyers download the current file, so a replaced file reaches
+ * them too; the old one is removed.
+ */
+export async function updateDigitalProduct(formData: FormData) {
+  scheduleTelemetryFlush();
+  const orgSlug = String(formData.get("orgSlug") ?? "");
+  const productId = String(formData.get("productId") ?? "");
+  if (!orgSlug || !productId) return { error: await e("invalidData") };
+
+  const parsed = digitalProductDetailsSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) return { error: await e(parsed.error.issues[0]?.message ?? "invalidDataCheckThe") };
+
+  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  if (!auth.ok) return { error: auth.error };
+  const org = auth.org;
+  const db = getAdminClient();
+
+  const { data: product } = await db
+    .from("digital_products")
+    .select("id, file_path, billing_cycle")
+    .eq("id", productId)
+    .eq("organization_id", org.id)
+    .is("archived_at", null)
+    .maybeSingle();
+  if (!product) return { error: await e("productNotFound") };
+
+  const { title, description, priceBrl, paymentType, active } = parsed.data;
+  const update: Record<string, unknown> = {
+    title,
+    description: description || null,
+    price_brl: priceBrl,
+    payment_type: paymentType,
+    billing_cycle: paymentType === "recurring" ? (product.billing_cycle ?? "monthly") : null,
+    active,
+    updated_at: new Date().toISOString(),
+  };
+
+  const newPath = String(formData.get("filePath") ?? "");
+  if (newPath) {
+    if (!isOrgStoragePath(newPath, org.id)) return { error: await e("invalidFile") };
+    const sizeBytes = await uploadedSize(newPath);
+    if (sizeBytes === undefined) return { error: await e("theFileDidnT") };
+    update.file_path = newPath;
+    update.file_name = splitStoragePath(newPath).name;
+    update.file_size_bytes = sizeBytes;
+    update.content_type = String(formData.get("contentType") ?? "") || null;
+  }
+
+  const cover = formData.get("cover");
+  if (cover instanceof File && cover.size > 0) {
+    if (cover.size > MAX_COVER_BYTES) return { error: await e("theCoverMustBe") };
+    if (!cover.type.startsWith("image/")) return { error: await e("theCoverMustBeImage") };
+    const coverPath = `${org.id}/${randomUUID()}.${safeExtension(cover.name, "jpg")}`;
+    const { error: upErr } = await db.storage
+      .from(COVER_BUCKET)
+      .upload(coverPath, Buffer.from(await cover.arrayBuffer()), { contentType: cover.type, upsert: false });
+    if (upErr) return { error: await e("coverFailed", { message: upErr.message ?? "" }) };
+    update.thumbnail_url = db.storage.from(COVER_BUCKET).getPublicUrl(coverPath).data.publicUrl;
+  } else if (formData.get("removeCover") === "on") {
+    update.thumbnail_url = null;
+  }
+
+  const { error: updateError } = await db
+    .from("digital_products")
+    .update(update)
+    .eq("id", productId)
+    .eq("organization_id", org.id);
+  if (updateError) {
+    if (newPath) await db.storage.from(BUCKET).remove([newPath]);
+    return { error: await e("saveFailed", { message: updateError.message }) };
+  }
+  if (newPath && product.file_path !== newPath) await db.storage.from(BUCKET).remove([product.file_path]);
 
   revalidatePath(`/${orgSlug}/products`);
   return { success: true as const };
@@ -111,7 +200,7 @@ export async function updateDigitalProductPaymentType(
 
   await db
     .from("digital_products")
-    .update({ payment_type: paymentType })
+    .update({ payment_type: paymentType, billing_cycle: paymentType === "recurring" ? "monthly" : null })
     .eq("id", productId)
     .eq("organization_id", org.id);
 

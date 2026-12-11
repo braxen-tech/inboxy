@@ -4,7 +4,7 @@
  */
 import { z } from "zod/v4";
 import { isBusinessSegment } from "@/lib/business-segments";
-import { zEmail, zPhoneBR } from "@/lib/validation";
+import { zBrl, zEmail, zPhoneBR } from "@/lib/validation";
 
 export const companyFormSchema = z.object({
   name: z.string().trim().min(2, "Informe o nome da empresa.").max(80),
@@ -34,3 +34,25 @@ export const signupSchema = z.object({
 export function firstError(result: { success: boolean; error?: { issues: { message: string }[] } }): string | null {
   return result.success ? null : (result.error?.issues[0]?.message ?? "Dados inválidos.");
 }
+
+const zCheckbox = z.preprocess((v) => v === true || v === "on" || v === "true", z.boolean());
+
+/**
+ * Digital product details (Criador → Produtos digitais), shared by the edit panel and `updateDigitalProduct`.
+ * Messages are keys of `productErrors`.
+ */
+export const digitalProductDetailsSchema = z.object({
+  title: z.string().trim().min(1, "titleRequired").max(200, "titleTooLong"),
+  description: z.string().trim().max(2000, "descriptionTooLong").optional().default(""),
+  priceBrl: zBrl({ max: 999_999, message: "enterAValidPrice" }),
+  paymentType: z.enum(["one_time", "recurring"]),
+  active: zCheckbox.optional().default(false),
+});
+
+/** Course or mentoring details in the course builder, shared by the screen and `updateCourse`. Keys of `courseErrors`. */
+export const courseDetailsSchema = z.object({
+  title: z.string().trim().min(1, "titleRequired").max(200, "titleTooLong"),
+  description: z.string().trim().max(2000, "descriptionTooLong").optional().default(""),
+  priceBrl: zBrl({ max: 999_999, message: "enterAValidPrice" }),
+  paymentType: z.enum(["one_time", "recurring"]),
+});

@@ -5,6 +5,7 @@ import { getOrgBySlug } from "@/lib/get-org";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { ProductForm } from "./product-form";
 import { DeleteProductButton } from "./delete-product-button";
+import { EditProductButton } from "./edit-product-button";
 import { PaymentTypeToggle } from "./payment-type-toggle";
 import { CheckoutExtrasButton } from "../checkout-extras/checkout-extras-button";
 
@@ -41,7 +42,7 @@ export default async function ProductsPage({ params }: Props) {
   const db = getAdminClient();
   const { data: products } = await db
     .from("digital_products")
-    .select("id, title, description, file_name, file_size_bytes, price_brl, payment_type, active, created_at")
+    .select("id, title, description, thumbnail_url, file_name, file_size_bytes, price_brl, payment_type, active, created_at")
     .eq("organization_id", org.id)
     .is("archived_at", null)
     .order("created_at", { ascending: false });
@@ -83,7 +84,22 @@ export default async function ProductsPage({ params }: Props) {
                   )}
                 </div>
               </div>
-              <DeleteProductButton orgSlug={orgSlug} productId={p.id} />
+              <div className="flex items-center gap-1 shrink-0">
+                <EditProductButton
+                  orgSlug={orgSlug}
+                  product={{
+                    id: p.id,
+                    title: p.title,
+                    description: p.description,
+                    priceBrl: p.price_brl == null ? null : Number(p.price_brl),
+                    paymentType: p.payment_type as "one_time" | "recurring",
+                    active: p.active,
+                    fileName: p.file_name,
+                    thumbnailUrl: p.thumbnail_url,
+                  }}
+                />
+                <DeleteProductButton orgSlug={orgSlug} productId={p.id} />
+              </div>
             </div>
           ))}
         </div>

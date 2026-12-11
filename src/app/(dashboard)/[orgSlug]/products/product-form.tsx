@@ -51,7 +51,7 @@ export function ProductForm({ orgSlug, onSuccess }: Props) {
         .from("digital-products")
         .uploadToSignedUrl(prep.path, prep.token, file, { contentType: file.type || "application/octet-stream" });
       if (up.error) {
-        setMessage({ type: "err", text: t("couldnTUploadThe2") });
+        setMessage({ type: "err", text: t("couldnTUploadThe") });
         return;
       }
       formData.set("filePath", prep.path);

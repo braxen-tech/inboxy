@@ -223,7 +223,20 @@
     "chooseAFile": "Choose a file.",
     "shortProductDescription": "Short product description...",
     "digitalMarketingEBook": "Digital Marketing e-book",
-    "couldnTUploadThe": "Couldn’t upload the file."
+    "couldnTUploadThe": "Couldn’t upload the file.",
+    "edit": "Edit product",
+    "editTitle": "Edit product",
+    "editDescription": "Change what you need and save. If you replace the file, past buyers download the new one.",
+    "saved": "Product saved.",
+    "save": "Save changes",
+    "saving": "Saving...",
+    "recurringMonthly": "Recurring (monthly)",
+    "activeHint": "Active (shown in the store and can be bought)",
+    "currentFile": "Current file: {name}",
+    "replaceFileHint": "Choose a file only to replace the current one · max 100 MB",
+    "cover": "Cover (optional)",
+    "removeCover": "Remove the current cover",
+    "coverHint": "Image shown in the store · max 5 MB"
   },
   "courses": {
     "title": "Online Courses",
@@ -1568,7 +1581,11 @@
     "invalidScheduleDate": "Invalid schedule date.",
     "thumbFailed": "Couldn’t upload the thumbnail: {message}",
     "saveFailed": "Couldn’t save the course: {message}",
-    "imageFailed": "Couldn’t upload the image: {message}"
+    "imageFailed": "Couldn’t upload the image: {message}",
+    "titleRequired": "Enter the title.",
+    "titleTooLong": "The title can have at most 200 characters.",
+    "descriptionTooLong": "The description can have at most 2,000 characters.",
+    "enterAValidPrice": "Enter a valid price."
   },
   "paymentErrors": {
     "invalidData": "Invalid data.",
@@ -1666,7 +1683,15 @@
     "couldnTPrepareThe": "Couldn’t prepare the file upload.",
     "invalidFile": "Invalid file.",
     "theFileDidnT": "The file didn’t finish uploading. Try again.",
-    "productNotFound": "Product not found."
+    "productNotFound": "Product not found.",
+    "titleRequired": "Enter the product name.",
+    "titleTooLong": "The name can have at most 200 characters.",
+    "descriptionTooLong": "The description can have at most 2,000 characters.",
+    "enterAValidPrice": "Enter a valid price.",
+    "theCoverMustBe": "The cover must be 5 MB at most.",
+    "theCoverMustBeImage": "The cover must be an image.",
+    "coverFailed": "Couldn’t upload the cover: {message}",
+    "saveFailed": "Couldn’t save the product: {message}"
   },
   "mentoringErrors": {
     "invalidData": "Invalid data.",

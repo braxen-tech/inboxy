@@ -223,7 +223,20 @@
     "chooseAFile": "Selecione um arquivo.",
     "shortProductDescription": "Breve descrição do produto...",
     "digitalMarketingEBook": "E-book de Marketing Digital",
-    "couldnTUploadThe": "Erro ao enviar arquivo."
+    "couldnTUploadThe": "Erro ao enviar arquivo.",
+    "edit": "Editar produto",
+    "editTitle": "Editar produto",
+    "editDescription": "Altere o que quiser e salve. Quem já comprou passa a baixar o arquivo novo, se você trocar.",
+    "saved": "Produto salvo.",
+    "save": "Salvar alterações",
+    "saving": "Salvando...",
+    "recurringMonthly": "Recorrente (mensal)",
+    "activeHint": "Ativo (aparece na loja e pode ser comprado)",
+    "currentFile": "Arquivo atual: {name}",
+    "replaceFileHint": "Escolha um arquivo só se quiser substituir o atual · máx. 100 MB",
+    "cover": "Capa (opcional)",
+    "removeCover": "Remover a capa atual",
+    "coverHint": "Imagem mostrada na loja · máx. 5 MB"
   },
   "courses": {
     "title": "Cursos Online",
@@ -1568,7 +1581,11 @@
     "invalidScheduleDate": "Data de agendamento inválida.",
     "thumbFailed": "Erro ao enviar thumbnail: {message}",
     "saveFailed": "Erro ao salvar curso: {message}",
-    "imageFailed": "Erro ao enviar imagem: {message}"
+    "imageFailed": "Erro ao enviar imagem: {message}",
+    "titleRequired": "Informe o título.",
+    "titleTooLong": "O título pode ter no máximo 200 caracteres.",
+    "descriptionTooLong": "A descrição pode ter no máximo 2.000 caracteres.",
+    "enterAValidPrice": "Informe um preço válido."
   },
   "paymentErrors": {
     "invalidData": "Dados inválidos.",
@@ -1666,7 +1683,15 @@
     "couldnTPrepareThe": "Não foi possível preparar o envio do arquivo.",
     "invalidFile": "Arquivo inválido.",
     "theFileDidnT": "O arquivo não terminou de enviar. Tente de novo.",
-    "productNotFound": "Produto não encontrado."
+    "productNotFound": "Produto não encontrado.",
+    "titleRequired": "Informe o nome do produto.",
+    "titleTooLong": "O nome pode ter no máximo 200 caracteres.",
+    "descriptionTooLong": "A descrição pode ter no máximo 2.000 caracteres.",
+    "enterAValidPrice": "Informe um preço válido.",
+    "theCoverMustBe": "A capa deve ter no máximo 5 MB.",
+    "theCoverMustBeImage": "A capa precisa ser uma imagem.",
+    "coverFailed": "Erro ao enviar a capa: {message}",
+    "saveFailed": "Erro ao salvar produto: {message}"
   },
   "mentoringErrors": {
     "invalidData": "Dados inválidos.",

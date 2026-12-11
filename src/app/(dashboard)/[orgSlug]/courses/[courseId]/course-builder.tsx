@@ -6,6 +6,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MaskedInput } from "@/components/ui/masked-input";
+import { formatBrlInput } from "@/lib/masks";
+import { courseDetailsSchema } from "@/lib/form-schemas";
 import { Textarea } from "@/components/ui/textarea";
 import { createModule, createLesson, deleteModule, deleteLesson, updateCourse, updateModule, updateCourseThumbnail } from "../actions";
 
@@ -63,6 +66,7 @@ function formatDuration(seconds: number | null) {
 
 export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
   const t = useTranslations("courseBuilder");
+  const te = useTranslations("courseErrors");
   const router = useRouter();
   const [modules, setModules] = useState<Module[]>(initialModules);
   const [pending, startTransition] = useTransition();
@@ -72,12 +76,13 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
   const [expandedModules, setExpandedModules] = useState<Set<string>>(new Set(initialModules.map((m) => m.id)));
   const [editTitle, setEditTitle] = useState(course.title);
   const [editDescription, setEditDescription] = useState(course.description ?? "");
-  const [editPrice, setEditPrice] = useState(course.price_brl?.toString() ?? "0");
+  const [editPrice, setEditPrice] = useState(formatBrlInput(course.price_brl == null ? 0 : Number(course.price_brl)));
   const [editPaymentType, setEditPaymentType] = useState<"one_time" | "recurring">(
     course.payment_type === "recurring" ? "recurring" : "one_time",
   );
   const [thumbnailUrl, setThumbnailUrl] = useState(course.thumbnail_url);
   const [metaDirty, setMetaDirty] = useState(false);
+  const [metaError, setMetaError] = useState<string | null>(null);
 
   function toggleModule(moduleId: string) {
     setExpandedModules((prev) => {
@@ -393,12 +398,10 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
             <label className="text-xs text-muted-foreground">
               {editPaymentType === "recurring" ? t("monthlyPrice") : t("price")}
             </label>
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
+            <MaskedInput
+              mask="brl"
               value={editPrice}
-              onChange={(e) => { setEditPrice(e.target.value); setMetaDirty(true); }}
+              onValueChange={(v) => { setEditPrice(v); setMetaDirty(true); }}
               className="mt-1 text-sm"
             />
           </div>
@@ -409,13 +412,20 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
               className="w-full"
               disabled={pending || !editTitle.trim()}
               onClick={() => {
+                const details = { title: editTitle, description: editDescription, priceBrl: editPrice, paymentType: editPaymentType };
+                const check = courseDetailsSchema.safeParse(details);
+                if (!check.success) {
+                  const key = check.error.issues[0]?.message ?? "invalidData";
+                  setMetaError(te.has(key) ? te(key) : key);
+                  return;
+                }
+                setMetaError(null);
                 startTransition(async () => {
-                  await updateCourse(orgSlug, course.id, {
-                    title: editTitle.trim(),
-                    description: editDescription,
-                    priceBrl: parseFloat(editPrice) || 0,
-                    paymentType: editPaymentType,
-                  });
+                  const r = await updateCourse(orgSlug, course.id, details);
+                  if ("error" in r && r.error) {
+                    setMetaError(r.error);
+                    return;
+                  }
                   setMetaDirty(false);
                   router.refresh();
                 });
@@ -424,6 +434,7 @@ export function CourseBuilder({ orgSlug, course, initialModules }: Props) {
               {t("saveChanges")}
             </Button>
           )}
+          {metaError && <p role="alert" className="text-xs text-destructive">{metaError}</p>}
 
           <hr className="border-border" />
 
