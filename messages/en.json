@@ -219,7 +219,11 @@
     "paymentType": "Payment type",
     "oneTime": "One-time payment",
     "recurring": "Recurring",
-    "description": "Description (optional)"
+    "description": "Description (optional)",
+    "chooseAFile": "Choose a file.",
+    "shortProductDescription": "Short product description...",
+    "digitalMarketingEBook": "Digital Marketing e-book",
+    "couldnTUploadThe": "Couldn’t upload the file."
   },
   "courses": {
     "title": "Online Courses",
