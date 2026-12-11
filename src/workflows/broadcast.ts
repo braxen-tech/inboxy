@@ -2,7 +2,14 @@ import { createHook, sleep } from "workflow";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { checkBroadcast, sendBroadcast } from "@/application/use-cases/send-broadcast";
 
-const MAX_LOOPS = 20;
+/** Timers above ~24.8 days overflow (32-bit), so long waits are taken in chunks and the campaign re-read each time. */
+const MAX_SLEEP_MS = 7 * 86_400_000;
+/** A year in 7-day chunks, plus room for reschedules and cancels. */
+const MAX_LOOPS = 120;
+
+export function nextWake(until: Date, now: Date = new Date()): Date {
+  return new Date(Math.min(until.getTime(), now.getTime() + MAX_SLEEP_MS));
+}
 
 export function broadcastHookToken(broadcastId: string): string {
   return `broadcast:${broadcastId}`;
@@ -24,7 +31,7 @@ export async function broadcastWorkflow(broadcastId: string, orgId: string) {
     const check = await checkBroadcastStep(broadcastId);
     if (check.action === "stop") return check;
     if (check.action === "send") return sendBroadcastStep(broadcastId, orgId);
-    const woke = await Promise.race([next.then(() => "woken" as const), sleep(new Date(check.until)).then(() => "time" as const)]);
+    const woke = await Promise.race([next.then(() => "woken" as const), sleep(nextWake(new Date(check.until), new Date(Date.now()))).then(() => "time" as const)]);
     if (woke === "woken") next = wakes.next();
   }
   return { action: "stop", reason: "too-many-loops" };
