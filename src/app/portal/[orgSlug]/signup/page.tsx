@@ -118,7 +118,7 @@ export default function PortalSignupPage() {
 
         <p className="text-center text-sm text-muted-foreground">
           {t("hasAccount")}{" "}
-          <Link href={`/portal/${orgSlug}/login`} className="underline">
+          <Link href={`/portal/${orgSlug}/login${email ? `?email=${encodeURIComponent(email)}` : ""}`} className="underline">
             {t("login")}
           </Link>
         </p>

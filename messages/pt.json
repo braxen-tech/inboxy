@@ -506,7 +506,9 @@
     "nextLesson": "Próxima aula",
     "backToCourse": "Voltar ao curso",
     "lessonOf": "Aula {current} de {total}",
-    "lessonNavigation": "Navegação entre aulas"
+    "lessonNavigation": "Navegação entre aulas",
+    "firstAccessHint": "Primeiro acesso depois da compra?",
+    "createPassword": "Crie sua senha"
   },
   "language": {
     "pt": "Português",
@@ -611,7 +613,11 @@
     "perMonth": "/mês",
     "navDetails": "Detalhes",
     "investment": "Investimento",
-    "extrasTitle": "Leve também"
+    "extrasTitle": "Leve também",
+    "purchaseConfirmedBodyCreate": "Falta só um passo: crie sua senha para acessar o conteúdo. Seu e-mail ({email}) já vem preenchido. Também enviamos esse link para a sua caixa de entrada.",
+    "purchaseConfirmedBodySignIn": "Entre na área do aluno com {email} para acessar o conteúdo. Também enviamos o acesso para a sua caixa de entrada.",
+    "purchaseConfirmedBodyNewAccount": "Para acessar, crie sua senha na área do aluno usando o mesmo e-mail da compra. Também enviamos o link para a sua caixa de entrada.",
+    "createStudentAccess": "Criar minha senha e acessar"
   },
   "storeErrors": {
     "storeNotFound": "Loja não encontrada.",

@@ -506,7 +506,9 @@
     "nextLesson": "Next lesson",
     "backToCourse": "Back to the course",
     "lessonOf": "Lesson {current} of {total}",
-    "lessonNavigation": "Lesson navigation"
+    "lessonNavigation": "Lesson navigation",
+    "firstAccessHint": "First time here after buying?",
+    "createPassword": "Create your password"
   },
   "language": {
     "pt": "Português",
@@ -611,7 +613,11 @@
     "perMonth": "/mo",
     "navDetails": "Details",
     "investment": "Price",
-    "extrasTitle": "Add to your order"
+    "extrasTitle": "Add to your order",
+    "purchaseConfirmedBodyCreate": "One step left: create your password to access the content. Your e-mail ({email}) is already filled in. We also sent this link to your inbox.",
+    "purchaseConfirmedBodySignIn": "Sign in to the student area with {email} to access the content. We also sent access to your inbox.",
+    "purchaseConfirmedBodyNewAccount": "To access it, create your password in the student area using the same e-mail as the purchase. We also sent the link to your inbox.",
+    "createStudentAccess": "Create my password and access"
   },
   "storeErrors": {
     "storeNotFound": "Store not found.",

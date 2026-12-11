@@ -60,7 +60,17 @@ export default function PortalLoginPage() {
             <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </div>
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && (
+            <div role="alert" className="space-y-1">
+              <p className="text-sm text-destructive">{error}</p>
+              <p className="text-sm text-muted-foreground">
+                {t("firstAccessHint")}{" "}
+                <Link href={`/portal/${orgSlug}/signup${email ? `?email=${encodeURIComponent(email.trim())}` : ""}`} className="underline font-medium text-foreground">
+                  {t("createPassword")}
+                </Link>
+              </p>
+            </div>
+          )}
 
           <Button type="submit" className="w-full" disabled={pending}>
             {pending ? t("pendingLogin") : t("login")}
@@ -69,7 +79,7 @@ export default function PortalLoginPage() {
 
         <p className="text-center text-sm text-muted-foreground">
           {t("noAccount")}{" "}
-          <Link href={`/portal/${orgSlug}/signup`} className="underline">
+          <Link href={`/portal/${orgSlug}/signup${email ? `?email=${encodeURIComponent(email.trim())}` : ""}`} className="underline">
             {t("signup")}
           </Link>
         </p>
