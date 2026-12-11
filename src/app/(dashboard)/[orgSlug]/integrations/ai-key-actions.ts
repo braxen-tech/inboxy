@@ -22,7 +22,7 @@ import {
 
 async function e(key: string): Promise<string> {
   const t = await getTranslations("aiKeyErrors");
-  return t(key);
+  return t.has(key) ? t(key) : t("invalidData");
 }
 
 type ActionResult = { success: true } | { error: string };
@@ -51,13 +51,13 @@ function pickModel(provider: AiProvider, live: LiveModel[], wanted?: string): st
 const saveSchema = z.object({
   orgSlug: z.string().min(1),
   provider: z.enum(["anthropic", "openai"]),
-  apiKey: z.string().trim().min(1, await e("pasteTheApiKey")).max(300),
+  apiKey: z.string().trim().min(1, "pasteTheApiKey").max(300),
 });
 
 /** Checks the key with the provider, stores it encrypted and picks a model. The key never goes back to the browser. */
 export async function saveAiKeyAction(raw: z.input<typeof saveSchema>): Promise<ActionResult> {
   const parsed = saveSchema.safeParse(raw);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? await e("invalidData") };
+  if (!parsed.success) return { error: await e(parsed.error.issues[0]?.message ?? "invalidData") };
   const { orgSlug, provider, apiKey } = parsed.data;
   const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
   if (!auth.ok) return { error: auth.error };

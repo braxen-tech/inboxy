@@ -60,9 +60,7 @@ export default async function CourseBuilderPage({ params }: Props) {
           <span>/</span>
           <span className="text-foreground font-medium truncate">{course.title}</span>
         </div>
-        {course.payment_type !== "recurring" && (
-          <CheckoutExtrasButton orgSlug={orgSlug} sourceKind="course" sourceId={course.id} initialCount={extrasCount ?? 0} />
-        )}
+        <CheckoutExtrasButton orgSlug={orgSlug} sourceKind="course" sourceId={course.id} initialCount={extrasCount ?? 0} />
       </div>
 
       <CourseBuilder

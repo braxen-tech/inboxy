@@ -46,7 +46,10 @@ export function CheckoutExtrasPicker({ extras }: { extras: CheckoutExtraOffer[] 
             </span>
             <span className="cs-extra__price">
               {discounted && <s>{brl(x.regularPriceBrl)}</s>}
-              <strong>+ {brl(x.priceBrl)}</strong>
+              <strong>
+                + {brl(x.priceBrl)}
+                {x.interval === "month" ? t("perMonth") : x.interval === "year" ? t("perYear") : ""}
+              </strong>
             </span>
           </label>
         );

@@ -29,7 +29,7 @@ const createDiscountSchema = z
       .string()
       .trim()
       .toUpperCase()
-      .regex(/^[A-Z0-9_-]{3,30}$/, await e("code3To30")),
+      .regex(/^[A-Z0-9_-]{3,30}$/, "code3To30"),
     description: z.string().trim().max(200).optional(),
     percentOff: z.number().int().min(1, "percentageMustBeBetween").max(100, "percentageMustBeBetween").optional(),
     amountOffBrl: z.number().min(0.5, "theMinimumDiscountIs").max(999_999).optional(),
@@ -37,9 +37,9 @@ const createDiscountSchema = z
     expiresAt: z
       .string()
       .optional()
-      .refine((v) => !v || new Date(v).getTime() > Date.now(), await e("theExpiryDateMust")),
+      .refine((v) => !v || new Date(v).getTime() > Date.now(), "theExpiryDateMust"),
   })
-  .refine((v) => Boolean(v.percentOff) !== Boolean(v.amountOffBrl), await e("enterAPercentageOr"));
+  .refine((v) => Boolean(v.percentOff) !== Boolean(v.amountOffBrl), "enterAPercentageOr");
 
 type CreateDiscountInput = z.input<typeof createDiscountSchema>;
 

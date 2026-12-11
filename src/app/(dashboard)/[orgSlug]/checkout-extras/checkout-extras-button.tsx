@@ -10,7 +10,7 @@ import { extraKey, type ExtraKind, MAX_CHECKOUT_EXTRAS } from "@/lib/checkout-ex
 import { formatBrlInput, parseBrl } from "@/lib/masks";
 import { loadCheckoutExtrasEditor, saveCheckoutExtras } from "./actions";
 
-type Candidate = { kind: ExtraKind; id: string; title: string; priceBrl: number };
+type Candidate = { kind: ExtraKind; id: string; title: string; priceBrl: number; interval: "month" | "year" | null };
 type Picked = { kind: ExtraKind; id: string; special: string };
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -75,6 +75,8 @@ export function CheckoutExtrasButton({
       }
       items.push({ kind: p.kind, id: p.id, priceBrl: special });
     }
+    const cycles = new Set(picked.map((p) => candidates.find((x) => x.kind === p.kind && x.id === p.id)?.interval).filter(Boolean));
+    if (cycles.size > 1) return setMessage({ type: "error", text: t("cycleMismatch") });
     startSave(async () => {
       const r = await saveCheckoutExtras(orgSlug, sourceKind, sourceId, items);
       if ("error" in r) return setMessage({ type: "error", text: r.error ?? t("saveFailed") });
@@ -117,6 +119,7 @@ export function CheckoutExtrasButton({
                         <span className="block font-medium truncate">{c.title}</span>
                         <span className="block text-xs text-muted-foreground">
                           {c.kind === "course" ? t("kindCourse") : t("kindProduct")} · {brl(c.priceBrl)}
+                          {c.interval === "month" ? t("perMonth") : c.interval === "year" ? t("perYear") : ""}
                         </span>
                       </span>
                     </label>

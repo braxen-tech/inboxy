@@ -5,9 +5,11 @@ import {
   encodeExtras,
   extraKey,
   extraPrice,
+  billingInterval,
   isEligibleExtra,
   parseExtraKey,
   pickSelected,
+  sameCycleExtras,
 } from "@/lib/checkout-extras";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -24,16 +26,34 @@ describe("checkout extras", () => {
     expect(parseExtraKey("c:" + C)).toEqual({ kind: "course", id: C });
   });
 
-  it("only offers active, priced, one-time items other than the one being sold", () => {
+  it("offers any active, priced item other than the one being sold, subscriptions included", () => {
     const source = { kind: "product" as const, id: A };
     const base = { kind: "course" as const, id: B, title: "X", priceBrl: 50, paymentType: "one_time", active: true };
     expect(isEligibleExtra(source, base)).toBe(true);
     expect(isEligibleExtra(source, { ...base, kind: "product", id: A })).toBe(false);
     expect(isEligibleExtra(source, { ...base, active: false })).toBe(false);
     expect(isEligibleExtra(source, { ...base, priceBrl: 0 })).toBe(false);
-    expect(isEligibleExtra(source, { ...base, paymentType: "recurring" })).toBe(false);
+    expect(isEligibleExtra(source, { ...base, paymentType: "recurring" })).toBe(true);
     // a course and a product can share an id-shaped value without being the same item
     expect(isEligibleExtra({ kind: "course", id: B }, { ...base, kind: "product" })).toBe(true);
+  });
+
+  it("reads how often an item bills", () => {
+    expect(billingInterval("one_time")).toBeNull();
+    expect(billingInterval(null)).toBeNull();
+    expect(billingInterval("recurring")).toBe("month");
+    expect(billingInterval("recurring", "monthly")).toBe("month");
+    expect(billingInterval("recurring", "yearly")).toBe("year");
+  });
+
+  it("keeps only subscriptions that bill on the checkout's cycle", () => {
+    const once = { id: "once", interval: null };
+    const monthly = { id: "m", interval: "month" as const };
+    const yearly = { id: "y", interval: "year" as const };
+    expect(sameCycleExtras(null, [once, monthly, yearly]).map((x) => x.id)).toEqual(["once", "m"]);
+    expect(sameCycleExtras(null, [yearly, monthly]).map((x) => x.id)).toEqual(["y"]);
+    expect(sameCycleExtras("year", [monthly, once, yearly]).map((x) => x.id)).toEqual(["once", "y"]);
+    expect(sameCycleExtras("month", [once]).map((x) => x.id)).toEqual(["once"]);
   });
 
   it("applies the special price only when it is lower", () => {

@@ -5,6 +5,7 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getStorefront, getStoreProduct } from "@/application/services/storefront";
 import { SalesPage } from "@/components/store/site/sales-page";
 import { getCheckoutExtras } from "@/application/services/checkout-extras";
+import { billingInterval } from "@/lib/checkout-extras";
 import { priceSuffix } from "@/lib/store-offers";
 
 export const revalidate = 60;
@@ -53,7 +54,11 @@ export default async function ProductSalesPage({ params }: Props) {
   const { store, product } = data;
   const recurring = product.paymentType === "recurring";
   const ext = product.fileName?.split(".").pop()?.toUpperCase();
-  const extras = recurring ? [] : await getCheckoutExtras(getAdminClient(), store.org.id, { kind: "product", id: product.id });
+  const extras = await getCheckoutExtras(getAdminClient(), store.org.id, {
+    kind: "product",
+    id: product.id,
+    interval: billingInterval(product.paymentType, product.billingCycle),
+  });
 
   const jsonLd = {
     "@context": "https://schema.org",

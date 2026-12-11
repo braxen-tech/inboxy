@@ -5,6 +5,7 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getStoreCourse, getStorefront } from "@/application/services/storefront";
 import { SalesPage } from "@/components/store/site/sales-page";
 import { getCheckoutExtras } from "@/application/services/checkout-extras";
+import { billingInterval } from "@/lib/checkout-extras";
 import { SectionTitle } from "@/components/store/site/sections";
 import { PreviewPlayer } from "@/components/store/site/preview-player";
 import { createMuxSignedToken } from "@/infrastructure/adapters/mux";
@@ -60,7 +61,7 @@ export default async function CourseSalesPage({ params }: Props) {
     }
   }
   const duration = formatDuration(course.totalSeconds);
-  const extras = course.paymentType === "recurring" ? [] : await getCheckoutExtras(getAdminClient(), store.org.id, { kind: "course", id: course.id });
+  const extras = await getCheckoutExtras(getAdminClient(), store.org.id, { kind: "course", id: course.id, interval: billingInterval(course.paymentType) });
 
   const jsonLd = {
     "@context": "https://schema.org",

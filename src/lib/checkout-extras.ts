@@ -11,7 +11,17 @@ export interface ExtraCandidate {
   title: string;
   priceBrl: number | null;
   paymentType: string | null;
+  /** "monthly" | "yearly" for subscriptions; courses have no column and bill monthly. */
+  billingCycle?: string | null;
   active: boolean;
+}
+
+export type BillingInterval = "month" | "year";
+
+/** How often an item bills, or null when it is paid once. */
+export function billingInterval(paymentType: string | null | undefined, billingCycle?: string | null): BillingInterval | null {
+  if (paymentType !== "recurring") return null;
+  return billingCycle === "yearly" ? "year" : "month";
 }
 
 /** One extra as the buyer sees it: the price charged and, when lower, the regular price for the strike-through. */
@@ -22,6 +32,8 @@ export interface CheckoutExtraOffer {
   priceBrl: number;
   regularPriceBrl: number;
   imageUrl: string | null;
+  /** Set for subscriptions: the extra is billed every month/year, at the price shown. */
+  interval: BillingInterval | null;
 }
 
 export const extraKey = (kind: ExtraKind, id: string) => `${kind === "product" ? "p" : "c"}:${id}`;
@@ -57,15 +69,25 @@ export function decodeExtras(value: string | null | undefined): { kind: ExtraKin
   return out.slice(0, MAX_CHECKOUT_EXTRAS);
 }
 
-/**
- * An item can be offered as an extra when it is on sale, has a price, is paid once (a second subscription in the
- * same checkout would need its own billing cycle) and is not the item being sold.
- */
+/** An item can be offered as an extra when it is on sale, has a price and is not the item being sold. */
 export function isEligibleExtra(source: { kind: ExtraKind; id: string }, candidate: ExtraCandidate): boolean {
   if (candidate.kind === source.kind && candidate.id === source.id) return false;
   if (!candidate.active) return false;
-  if (!candidate.priceBrl || candidate.priceBrl <= 0) return false;
-  return (candidate.paymentType ?? "one_time") === "one_time";
+  return Boolean(candidate.priceBrl && candidate.priceBrl > 0);
+}
+
+/**
+ * Stripe bills every subscription item of one checkout on the same cycle. Keeps the one-time extras and the
+ * recurring ones that share the checkout's cycle: the main item's, or the first recurring extra's when the main
+ * item is paid once.
+ */
+export function sameCycleExtras<T extends { interval: BillingInterval | null }>(sourceInterval: BillingInterval | null, extras: T[]): T[] {
+  let cycle = sourceInterval;
+  return extras.filter((x) => {
+    if (!x.interval) return true;
+    cycle ??= x.interval;
+    return x.interval === cycle;
+  });
 }
 
 /** The special price only applies when it is lower than the regular one. */

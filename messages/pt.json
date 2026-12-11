@@ -485,7 +485,12 @@
     "liveAutoRefresh": "Esta página atualiza automaticamente quando a live iniciar.",
     "liveEnded": "A transmissão terminou",
     "recordingSoon": "A gravação estará disponível em breve.",
-    "videoUnavailable": "Vídeo indisponível no momento."
+    "videoUnavailable": "Vídeo indisponível no momento.",
+    "videoUnavailableShort": "Vídeo indisponível",
+    "videoProcessing": "Vídeo em processamento",
+    "videoProcessingHint": "O vídeo desta aula ainda está sendo preparado. Volte daqui a pouco.",
+    "courseEmptyTitle": "Este curso ainda não tem aulas disponíveis.",
+    "courseEmptyBody": "Assim que o criador publicar as aulas, elas aparecem aqui."
   },
   "language": {
     "pt": "Português",
@@ -3669,14 +3674,14 @@
     "button": "Oferta extra no checkout",
     "buttonActive": "{count, plural, one {# oferta extra} other {# ofertas extras}}",
     "title": "Oferta extra no checkout",
-    "description": "Escolha até {max} produtos ou cursos que o comprador pode adicionar com um clique antes de pagar. Só aparecem itens ativos e de pagamento único.",
+    "description": "Escolha até {max} produtos ou cursos que o comprador pode adicionar com um clique antes de pagar. Vale para itens de pagamento único e assinaturas; assinaturas oferecidas juntas cobram no mesmo ciclo.",
     "loading": "Carregando…",
-    "empty": "Você ainda não tem outro produto ou curso ativo, com preço e pagamento único, para oferecer.",
+    "empty": "Você ainda não tem outro produto ou curso ativo e com preço para oferecer.",
     "kindCourse": "Curso",
     "kindProduct": "Produto digital",
     "specialPrice": "Preço especial no checkout (opcional)",
     "specialPricePlaceholder": "Preço normal: R$ {price}",
-    "specialPriceHelp": "Deixe em branco para usar o preço normal. Precisa ser menor que ele.",
+    "specialPriceHelp": "Deixe em branco para usar o preço normal. Precisa ser menor que ele; em assinaturas, vale para todas as cobranças.",
     "specialPriceInvalid": "O preço especial de \"{title}\" precisa ser menor que o preço normal.",
     "maxReached": "Você pode oferecer no máximo {max} itens.",
     "footnote": "A taxa da plataforma vale também para os itens extras vendidos.",
@@ -3684,13 +3689,17 @@
     "saving": "Salvando…",
     "saved": "Oferta extra salva.",
     "loadFailed": "Não foi possível carregar seus produtos.",
-    "saveFailed": "Não foi possível salvar. Tente de novo."
+    "saveFailed": "Não foi possível salvar. Tente de novo.",
+    "perMonth": "/mês",
+    "perYear": "/ano",
+    "cycleMismatch": "Assinaturas oferecidas juntas precisam ter a mesma cobrança (todas mensais ou todas anuais)."
   },
   "checkoutExtrasErrors": {
     "invalidData": "Dados inválidos.",
     "duplicateExtra": "O mesmo item aparece duas vezes.",
     "notEligible": "Esse item não pode ser oferecido: ele precisa estar ativo, ter preço e ser de pagamento único.",
     "specialPriceTooHigh": "O preço especial precisa ser menor que o preço normal.",
-    "saveFailed": "Não foi possível salvar. Tente de novo."
+    "saveFailed": "Não foi possível salvar. Tente de novo.",
+    "cycleMismatch": "Assinaturas oferecidas juntas precisam ter a mesma cobrança (todas mensais ou todas anuais)."
   }
 }

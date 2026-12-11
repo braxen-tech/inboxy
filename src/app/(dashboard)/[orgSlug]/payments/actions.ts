@@ -43,9 +43,9 @@ const connectSchema = z.object({
   apiKey: z
     .string()
     .trim()
-    .min(20, await e("pasteTheWholeApi"))
-    .max(400, await e("keyIsTooLong"))
-    .refine((v) => !/\s/.test(v), await e("theKeyCanT")),
+    .min(20, "pasteTheWholeApi")
+    .max(400, "keyIsTooLong")
+    .refine((v) => !/\s/.test(v), "theKeyCanT"),
 });
 
 /** The business pastes its own key; we check it, store it encrypted and register the payment webhook. */

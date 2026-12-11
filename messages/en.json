@@ -485,7 +485,12 @@
     "liveAutoRefresh": "This page refreshes when the live starts.",
     "liveEnded": "The stream has ended",
     "recordingSoon": "The recording will be available soon.",
-    "videoUnavailable": "Video unavailable right now."
+    "videoUnavailable": "Video unavailable right now.",
+    "videoUnavailableShort": "Video unavailable",
+    "videoProcessing": "Video processing",
+    "videoProcessingHint": "This lesson's video is still being prepared. Check back soon.",
+    "courseEmptyTitle": "This course has no lessons available yet.",
+    "courseEmptyBody": "As soon as the creator publishes the lessons, they will show up here."
   },
   "language": {
     "pt": "Português",
@@ -3669,14 +3674,14 @@
     "button": "Checkout add-on",
     "buttonActive": "{count, plural, one {# add-on} other {# add-ons}}",
     "title": "Checkout add-on",
-    "description": "Pick up to {max} products or courses buyers can add with one click before paying. Only active, one-time items show up.",
+    "description": "Pick up to {max} products or courses buyers can add with one click before paying. Works for one-time items and subscriptions; subscriptions offered together bill on the same cycle.",
     "loading": "Loading…",
-    "empty": "You don't have another active, priced, one-time product or course to offer yet.",
+    "empty": "You don't have another active, priced product or course to offer yet.",
     "kindCourse": "Course",
     "kindProduct": "Digital product",
     "specialPrice": "Special checkout price (optional)",
     "specialPricePlaceholder": "Regular price: R$ {price}",
-    "specialPriceHelp": "Leave blank to use the regular price. It must be lower.",
+    "specialPriceHelp": "Leave blank to use the regular price. It must be lower; for subscriptions it applies to every charge.",
     "specialPriceInvalid": "The special price for \"{title}\" must be lower than the regular price.",
     "maxReached": "You can offer at most {max} items.",
     "footnote": "The platform fee also applies to add-ons sold.",
@@ -3684,13 +3689,17 @@
     "saving": "Saving…",
     "saved": "Add-on saved.",
     "loadFailed": "Couldn't load your products.",
-    "saveFailed": "Couldn't save. Try again."
+    "saveFailed": "Couldn't save. Try again.",
+    "perMonth": "/mo",
+    "perYear": "/yr",
+    "cycleMismatch": "Subscriptions offered together must bill on the same cycle (all monthly or all yearly)."
   },
   "checkoutExtrasErrors": {
     "invalidData": "Invalid data.",
     "duplicateExtra": "The same item appears twice.",
     "notEligible": "That item can't be offered: it must be active, priced and one-time.",
     "specialPriceTooHigh": "The special price must be lower than the regular price.",
-    "saveFailed": "Couldn't save. Try again."
+    "saveFailed": "Couldn't save. Try again.",
+    "cycleMismatch": "Subscriptions offered together must bill on the same cycle (all monthly or all yearly)."
   }
 }

@@ -27,7 +27,7 @@ import { logger } from "@/lib/logger";
 
 async function e(key: string): Promise<string> {
   const t = await getTranslations("inboxErrors");
-  return t(key);
+  return t.has(key) ? t(key) : t("invalidData");
 }
 
 /** Every Inbox action: any member (companies and creator stores both have an Inbox). */
@@ -112,13 +112,13 @@ async function loadForAction(orgSlug: string, conversationId: string) {
 const replySchema = z.object({
   orgSlug: z.string().min(1),
   conversationId: z.uuid(),
-  content: z.string().trim().min(1, await e("writeMessage")).max(4000),
+  content: z.string().trim().min(1, "writeMessage").max(4000),
   internalNote: z.boolean().default(false),
 });
 
 export async function sendReplyAction(raw: z.input<typeof replySchema>) {
   const parsed = replySchema.safeParse(raw);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? await e("invalidData") };
+  if (!parsed.success) return { error: await e(parsed.error.issues[0]?.message ?? "invalidData") };
   const { orgSlug, conversationId, content, internalNote } = parsed.data;
 
   const ctx = await loadForAction(orgSlug, conversationId);

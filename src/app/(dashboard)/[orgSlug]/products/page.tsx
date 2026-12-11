@@ -79,9 +79,7 @@ export default async function ProductsPage({ params }: Props) {
                 <div className="flex items-center gap-2 mt-1">
                   <span className="text-sm font-semibold">{formatBrl(p.price_brl, tc("free"))}</span>
                   <PaymentTypeToggle orgSlug={orgSlug} productId={p.id} paymentType={p.payment_type as "one_time" | "recurring"} />
-                  {p.payment_type !== "recurring" && (
-                    <CheckoutExtrasButton orgSlug={orgSlug} sourceKind="product" sourceId={p.id} initialCount={extrasCount(p.id)} />
-                  )}
+                  <CheckoutExtrasButton orgSlug={orgSlug} sourceKind="product" sourceId={p.id} initialCount={extrasCount(p.id)} />
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">

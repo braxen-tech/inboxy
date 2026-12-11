@@ -7,12 +7,12 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { StripePaymentAdapter, syncAccountStatus } from "@/infrastructure/adapters/stripe";
 import { logger } from "@/lib/logger";
 import { recurringFor, storeReturnUrls } from "@/lib/store-checkout";
-import { encodeExtras, MAX_CHECKOUT_EXTRAS, pickSelected, type ExtraKind } from "@/lib/checkout-extras";
+import { billingInterval, encodeExtras, MAX_CHECKOUT_EXTRAS, pickSelected, type BillingInterval, type ExtraKind } from "@/lib/checkout-extras";
 import { getCheckoutExtras } from "@/application/services/checkout-extras";
 
 async function e(key: string): Promise<string> {
   const t = await getTranslations("storeErrors");
-  return t(key);
+  return t.has(key) ? t(key) : t("invalidData");
 }
 
 const checkoutSchema = z.object({
@@ -29,12 +29,12 @@ const extraKeysSchema = z.array(z.string().max(40)).max(MAX_CHECKOUT_EXTRAS).opt
 
 /**
  * Checkout extras the buyer ticked on the sales page, re-read from the database: only what the page offers, at
- * the price the creator set. Extras are one-time items, so they only join one-time checkouts.
+ * the price the creator set. Subscription extras bill on the checkout's own cycle.
  */
 async function resolveExtras(
   db: ReturnType<typeof getAdminClient>,
   orgId: string,
-  source: { kind: ExtraKind; id: string },
+  source: { kind: ExtraKind; id: string; interval: BillingInterval | null },
   extraKeys: string[] | undefined,
 ) {
   const parsed = extraKeysSchema.safeParse(extraKeys);
@@ -163,7 +163,7 @@ export async function createDigitalProductCheckout(orgSlug: string, productId: s
     return { error: await e("productUnavailable") };
   }
 
-  const extras = product.payment_type === "recurring" ? [] : await resolveExtras(db, org.id, { kind: "product", id: product.id }, extraKeys);
+  const extras = await resolveExtras(db, org.id, { kind: "product", id: product.id, interval: billingInterval(product.payment_type, product.billing_cycle) }, extraKeys);
 
   // Purchase record is created in the webhook after payment confirmation,
   // using customer_details from the Stripe session.
@@ -177,10 +177,10 @@ export async function createDigitalProductCheckout(orgSlug: string, productId: s
         unitAmountBrl: product.price_brl,
         recurring: recurringFor(product.payment_type, product.billing_cycle),
       },
-      ...extras.map((x) => ({ productId: x.id, productName: x.title, quantity: 1, unitAmountBrl: x.priceBrl })),
+      ...extras.map((x) => ({ productId: x.id, productName: x.title, quantity: 1, unitAmountBrl: x.priceBrl, recurring: x.interval ? { interval: x.interval, intervalCount: 1 } : undefined })),
     ],
     metadata: { orgId: org.id, productId: product.id, locale: await getLocale(), ...(extras.length ? { extras: encodeExtras(extras) } : {}) },
-    mode: product.payment_type === "recurring" ? "subscription" : "payment",
+    mode: product.payment_type === "recurring" || extras.some((x) => x.interval) ? "subscription" : "payment",
     ...storeReturnUrls(orgSlug),
     ...(discountPromoCodeId ? { discountPromoCodeId } : {}),
   });
@@ -215,16 +215,16 @@ export async function createCourseCheckout(orgSlug: string, courseId: string, di
 
   // Enrollment record is created in the webhook after payment confirmation,
   // using customer_details from the Stripe session.
-  const extras = course.payment_type === "recurring" ? [] : await resolveExtras(db, org.id, { kind: "course", id: course.id }, extraKeys);
+  const extras = await resolveExtras(db, org.id, { kind: "course", id: course.id, interval: billingInterval(course.payment_type) }, extraKeys);
 
   const checkoutResult = await stripe.createCheckoutSession({
     stripeAccountId: org.stripe_account_id,
     lineItems: [
-      { productId: course.id, productName: course.title, quantity: 1, unitAmountBrl: course.price_brl },
-      ...extras.map((x) => ({ productId: x.id, productName: x.title, quantity: 1, unitAmountBrl: x.priceBrl })),
+      { productId: course.id, productName: course.title, quantity: 1, unitAmountBrl: course.price_brl, recurring: recurringFor(course.payment_type, null) },
+      ...extras.map((x) => ({ productId: x.id, productName: x.title, quantity: 1, unitAmountBrl: x.priceBrl, recurring: x.interval ? { interval: x.interval, intervalCount: 1 } : undefined })),
     ],
     metadata: { orgId: org.id, courseId: course.id, locale: await getLocale(), ...(extras.length ? { extras: encodeExtras(extras) } : {}) },
-    mode: course.payment_type === "recurring" ? "subscription" : "payment",
+    mode: course.payment_type === "recurring" || extras.some((x) => x.interval) ? "subscription" : "payment",
     ...storeReturnUrls(orgSlug),
     ...(discountPromoCodeId ? { discountPromoCodeId } : {}),
   });
@@ -239,14 +239,14 @@ export async function createCourseCheckout(orgSlug: string, courseId: string, di
 
 const subscribeSchema = z.object({
   orgSlug: z.string().trim().min(1).max(100),
-  email: z.email(await e("checkEmail")).max(200),
+  email: z.email("checkEmail").max(200),
   name: z.string().trim().max(120).optional(),
 });
 
 /** "Captura de e-mail" section: saves the visitor's e-mail in the creator's subscriber list. */
 export async function subscribeToStore(raw: z.infer<typeof subscribeSchema>): Promise<{ ok: true } | { error: string }> {
   const parsed = subscribeSchema.safeParse(raw);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? await e("checkEmail") };
+  if (!parsed.success) return { error: await e(parsed.error.issues[0]?.message ?? "checkEmail") };
   const db = getAdminClient();
   const { data: org } = await db.from("organizations").select("id").eq("slug", parsed.data.orgSlug).eq("store_enabled", true).maybeSingle();
   if (!org) return { error: await e("storeNotFound") };
