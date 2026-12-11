@@ -2,8 +2,10 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { getServerClientFromCookies, getAdminClient } from "@/infrastructure/repositories/supabase-clients";
+import { Download, GraduationCap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { linkUnclaimedPurchases } from "@/application/services/course-access";
+import { courseProgress, type CourseProgress, type ProgressModule } from "@/lib/course-progress";
 
 interface Props {
   params: Promise<{ orgSlug: string }>;
@@ -21,7 +23,7 @@ export default async function PortalLibraryPage({ params }: Props) {
   }
 
   const db = getAdminClient();
-  const { data: store } = await db.from("organizations").select("id").eq("slug", orgSlug).maybeSingle();
+  const { data: store } = await db.from("organizations").select("id, name").eq("slug", orgSlug).maybeSingle();
   if (!store) redirect("/");
 
   await linkUnclaimedPurchases(db, user);
@@ -74,12 +76,35 @@ export default async function PortalLibraryPage({ params }: Props) {
 
   const hasNothing = activePurchases.length === 0 && activeCourses.length === 0;
 
+  // Progress per course: visible lessons and what this student completed in each enrollment.
+  const courseIds = activeCourses.map((e) => (Array.isArray(e.courses) ? e.courses[0] : e.courses)?.id).filter(Boolean) as string[];
+  const progressByEnrollment = new Map<string, CourseProgress>();
+  if (courseIds.length > 0) {
+    const [{ data: modules }, { data: progress }] = await Promise.all([
+      db
+        .from("course_modules")
+        .select("course_id, position, published, course_lessons(id, title, position, published)")
+        .in("course_id", courseIds),
+      db
+        .from("lesson_progress")
+        .select("enrollment_id, lesson_id, completed_at")
+        .in("enrollment_id", activeCourses.map((e) => e.id)),
+    ]);
+    for (const enrollment of activeCourses) {
+      const course = Array.isArray(enrollment.courses) ? enrollment.courses[0] : enrollment.courses;
+      const courseModules = (modules ?? []).filter((m) => m.course_id === course?.id) as ProgressModule[];
+      const done = (progress ?? []).filter((p) => p.enrollment_id === enrollment.id && p.completed_at).map((p) => p.lesson_id);
+      progressByEnrollment.set(enrollment.id, courseProgress(courseModules, done));
+    }
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-2xl mx-auto px-4 py-12 space-y-10">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-start justify-between gap-4">
           <div>
+            {store.name && <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{store.name}</p>}
             <h1 className="text-2xl font-bold">{t("myArea")}</h1>
             <p className="text-sm text-muted-foreground mt-1">{t("myAreaDescription")}</p>
           </div>
@@ -89,8 +114,9 @@ export default async function PortalLibraryPage({ params }: Props) {
         </div>
 
         {hasNothing && (
-          <div className="rounded-lg border border-dashed p-12 text-center text-muted-foreground">
-            <p className="text-sm">{t("emptyLibrary")}</p>
+          <div className="rounded-lg border border-dashed p-12 text-center text-muted-foreground space-y-1">
+            <p className="text-sm font-medium text-foreground">{t("emptyLibrary")}</p>
+            <p className="text-sm">{t("samePurchaseEmail")}</p>
           </div>
         )}
 
@@ -110,30 +136,57 @@ export default async function PortalLibraryPage({ params }: Props) {
                 } | null;
                 if (!course) return null;
 
+                const progress = progressByEnrollment.get(enrollment.id);
+                const cta =
+                  !progress || progress.status === "empty"
+                    ? t("comingSoon")
+                    : progress.status === "not_started"
+                      ? t("startCourseCta")
+                      : progress.status === "completed"
+                        ? t("reviewCta")
+                        : t("continueShort");
+
                 return (
                   <Link
                     key={enrollment.id}
                     href={`/portal/${orgSlug}/courses/${course.id}`}
-                    className="group rounded-lg border overflow-hidden hover:shadow-md transition-shadow"
+                    className="group flex flex-col rounded-lg border bg-card overflow-hidden transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
                     {course.thumbnail_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={course.thumbnail_url}
-                        alt={course.title}
+                        alt=""
                         className="w-full aspect-video object-cover"
                       />
                     ) : (
-                      <div className="w-full aspect-video bg-muted flex items-center justify-center">
-                        <span className="text-3xl">🎓</span>
+                      <div className="w-full aspect-video bg-muted flex items-center justify-center text-muted-foreground">
+                        <GraduationCap className="size-10" strokeWidth={1.5} aria-hidden />
                       </div>
                     )}
-                    <div className="p-4 space-y-1">
-                      <p className="font-semibold group-hover:underline line-clamp-1">{course.title}</p>
+                    <div className="flex flex-1 flex-col p-4 gap-1">
+                      <p className="font-semibold line-clamp-1">{course.title}</p>
                       {course.description && (
                         <p className="text-sm text-muted-foreground line-clamp-2">{course.description}</p>
                       )}
-                      <p className="text-xs text-primary font-medium pt-1">{t("accessCourse")}</p>
+                      {progress && progress.total > 0 && (
+                        <div className="pt-2 space-y-1">
+                          <div
+                            className="h-1.5 rounded-full bg-muted overflow-hidden"
+                            role="progressbar"
+                            aria-valuenow={progress.percent}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-label={t("progress")}
+                          >
+                            <div className="h-full bg-primary" style={{ width: `${progress.percent}%` }} />
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {t("courseProgressLabel", { completed: progress.completed, total: progress.total, percent: progress.percent })}
+                          </p>
+                        </div>
+                      )}
+                      <p className="mt-auto pt-2 text-sm text-primary font-medium group-hover:underline">{cta} →</p>
                     </div>
                   </Link>
                 );
@@ -172,7 +225,10 @@ export default async function PortalLibraryPage({ params }: Props) {
                       </p>
                     </div>
                     <Link href={`/api/download/${purchase.id}`}>
-                      <Button size="sm">{t("download")}</Button>
+                      <Button size="sm">
+                        <Download aria-hidden />
+                        {t("download")}
+                      </Button>
                     </Link>
                   </div>
                 );

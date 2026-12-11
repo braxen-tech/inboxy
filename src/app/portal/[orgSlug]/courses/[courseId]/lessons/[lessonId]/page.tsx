@@ -4,7 +4,9 @@ import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { getServerClientFromCookies, getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { createMuxSignedToken } from "@/infrastructure/adapters/mux";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { VideoPlayer } from "./video-player";
+import { CompleteButton } from "./complete-button";
 import { MentoringScheduler } from "@/components/courses/mentoring-scheduler";
 
 interface Props {
@@ -42,10 +44,21 @@ export default async function LessonPlayerPage({ params }: Props) {
     if (!user) redirect(`/portal/${orgSlug}/login`);
 
     const enrollment = await hasActiveEnrollment(db, user.id, courseId);
-    if (!enrollment) redirect(`/portal/${orgSlug}/courses`);
+    if (!enrollment) redirect(`/portal/${orgSlug}/library`);
     enrollmentId = enrollment.id;
     userName = enrollment.buyer_name ?? "";
     userEmail = enrollment.buyer_email ?? user.email ?? "";
+  }
+
+  let lessonCompleted = false;
+  if (enrollmentId) {
+    const { data: done } = await db
+      .from("lesson_progress")
+      .select("completed_at")
+      .eq("enrollment_id", enrollmentId)
+      .eq("lesson_id", lessonId)
+      .maybeSingle();
+    lessonCompleted = Boolean(done?.completed_at);
   }
 
   // Generate signed token server-side
@@ -90,7 +103,7 @@ export default async function LessonPlayerPage({ params }: Props) {
       <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
         {/* Breadcrumb */}
         <div className="flex items-center gap-2 text-sm text-muted-foreground flex-wrap">
-          <Link href={`/portal/${orgSlug}/courses`} className="hover:text-foreground">{t("myCourses")}</Link>
+          <Link href={`/portal/${orgSlug}/library`} className="hover:text-foreground">{t("myCourses")}</Link>
           <span>/</span>
           <Link href={`/portal/${orgSlug}/courses/${courseId}`} className="hover:text-foreground truncate max-w-[160px]">{courseTitle}</Link>
           <span>/</span>
@@ -121,28 +134,54 @@ export default async function LessonPlayerPage({ params }: Props) {
         )}
 
         {/* Lesson info */}
-        <div className="space-y-2">
-          <h1 className="text-xl font-bold">{lesson.title}</h1>
-          {lesson.description && <p className="text-sm text-muted-foreground">{lesson.description}</p>}
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2 min-w-0 flex-1">
+            {currentIndex >= 0 && (
+              <p className="text-xs font-medium text-muted-foreground">
+                {t("lessonOf", { current: currentIndex + 1, total: allLessons.length })}
+              </p>
+            )}
+            <h1 className="text-xl font-bold">{lesson.title}</h1>
+            {lesson.description && <p className="text-sm text-muted-foreground whitespace-pre-line">{lesson.description}</p>}
+          </div>
+          {enrollmentId && <CompleteButton enrollmentId={enrollmentId} lessonId={lessonId} completed={lessonCompleted} />}
         </div>
 
         {/* Navigation */}
-        <div className="flex items-center justify-between pt-2 border-t">
+        <nav aria-label={t("lessonNavigation")} className="grid gap-3 border-t pt-4 sm:grid-cols-2">
           {prevLesson ? (
-            <Link href={`/portal/${orgSlug}/courses/${courseId}/lessons/${prevLesson.id}`} className="text-sm text-muted-foreground hover:text-foreground">
-              ← {prevLesson.title}
+            <Link
+              href={`/portal/${orgSlug}/courses/${courseId}/lessons/${prevLesson.id}`}
+              className="flex items-center gap-3 rounded-lg border px-4 py-3 hover:bg-muted/40"
+            >
+              <ChevronLeft className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="min-w-0">
+                <span className="block text-xs text-muted-foreground">{t("previousLesson")}</span>
+                <span className="block text-sm font-medium truncate">{prevLesson.title}</span>
+              </span>
             </Link>
-          ) : <span />}
+          ) : <span className="hidden sm:block" />}
           {nextLesson ? (
-            <Link href={`/portal/${orgSlug}/courses/${courseId}/lessons/${nextLesson.id}`} className="text-sm text-muted-foreground hover:text-foreground">
-              {nextLesson.title} →
+            <Link
+              href={`/portal/${orgSlug}/courses/${courseId}/lessons/${nextLesson.id}`}
+              className="flex items-center justify-end gap-3 rounded-lg border px-4 py-3 text-right hover:bg-muted/40"
+            >
+              <span className="min-w-0">
+                <span className="block text-xs text-muted-foreground">{t("nextLesson")}</span>
+                <span className="block text-sm font-medium truncate">{nextLesson.title}</span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             </Link>
           ) : (
-            <Link href={`/portal/${orgSlug}/courses/${courseId}`} className="text-sm text-muted-foreground hover:text-foreground">
-              {t("allLessons")}
+            <Link
+              href={`/portal/${orgSlug}/courses/${courseId}`}
+              className="flex items-center justify-end gap-3 rounded-lg border px-4 py-3 text-right hover:bg-muted/40"
+            >
+              <span className="block text-sm font-medium">{t("backToCourse")}</span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             </Link>
           )}
-        </div>
+        </nav>
       </div>
     </div>
   );

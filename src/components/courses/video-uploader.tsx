@@ -75,7 +75,7 @@ export function VideoUploader({ lessonId, onUploaded }: Props) {
   if (state === "uploading") {
     return (
       <div className="space-y-2">
-        <div className="h-2 rounded-full bg-muted overflow-hidden">
+        <div className="h-2 rounded-full bg-muted overflow-hidden" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
           <div className="h-full bg-primary transition-all" style={{ width: `${progress}%` }} />
         </div>
         <p className="text-sm text-muted-foreground">{t("progress", { progress })}</p>
@@ -85,7 +85,7 @@ export function VideoUploader({ lessonId, onUploaded }: Props) {
 
   if (state === "done") {
     return (
-      <div className="rounded-md bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 p-3 text-sm text-green-700 dark:text-green-400">
+      <div role="status" className="rounded-md bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 p-3 text-sm text-green-800 dark:text-green-400">
         {t("uploadCompleteTheVideo")}
       </div>
     );
@@ -94,10 +94,13 @@ export function VideoUploader({ lessonId, onUploaded }: Props) {
   return (
     <div className="space-y-3">
       {state === "error" && (
-        <p className="text-sm text-destructive">{errorMsg}</p>
+        <p role="alert" className="text-sm text-destructive">{errorMsg}</p>
       )}
       <div
         className="rounded-lg border-2 border-dashed p-8 text-center cursor-pointer hover:bg-muted/40 transition-colors"
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); inputRef.current?.click(); } }}
         onClick={() => inputRef.current?.click()}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
