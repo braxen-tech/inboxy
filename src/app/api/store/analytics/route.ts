@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 
 /** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
 async function e(key: string, values?: Record<string, string | number>): Promise<string> {
@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
 
   const orgSlug = req.nextUrl.searchParams.get("orgSlug") ?? "";
   const days = req.nextUrl.searchParams.get("days") === "30" ? 30 : 7;
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "creator_store");
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: 403 });
 
   const orgId = auth.org.id;

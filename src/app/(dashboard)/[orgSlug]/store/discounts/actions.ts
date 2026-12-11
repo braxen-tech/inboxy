@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server";
 
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { getStripe } from "@/infrastructure/adapters/stripe/client";
 import { logger } from "@/lib/logger";
 import { revalidatePath } from "next/cache";
@@ -17,7 +17,7 @@ async function e(key: string, values?: Record<string, string | number>): Promise
 
 /** Server actions are public endpoints: only admins of a company with the "criador" module. */
 async function requireStoreAdmin(orgSlug: string) {
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "creator_store");
   if (!auth.ok) return null;
   const { data } = await getAdminClient().from("organizations").select("*").eq("id", auth.org.id).single();
   return data;

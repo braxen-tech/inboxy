@@ -29,7 +29,6 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { Building2, MoreVertical, Plus } from "lucide-react";
 import type { CompanyRow, CompanyStatus } from "@/application/services/platform-admin";
-import type { ModulePreset, OrgModule } from "@/lib/authz";
 import { CopyField } from "@/components/mui/copy-field";
 import { SignOutButton } from "@/components/sign-out-button";
 import { PLANS, ALL_PLAN_IDS, type PlanId } from "@/lib/plans";
@@ -49,12 +48,6 @@ const STATUS: Record<CompanyStatus, { label: string; color: "success" | "warning
   removed: { label: "Removida", color: "default" },
 };
 
-const MODULE_LABEL: Record<OrgModule, string> = { atendimento: "Atendimento", criador: "Criador" };
-const PRESET_LABEL: Record<ModulePreset, string> = {
-  empresa: "Empresa (atendimento)",
-  influencer: "Influencer (criador)",
-  completo: "Completo (os dois)",
-};
 const PLAN_LABEL: Record<string, string> = Object.fromEntries(ALL_PLAN_IDS.map((id) => [id, PLANS[id].name]));
 
 function slugify(name: string) {
@@ -165,7 +158,7 @@ export function CompaniesAdmin({
               <TableRow>
                 <TableCell>Empresa</TableCell>
                 <TableCell>Admin</TableCell>
-                <TableCell>Módulos</TableCell>
+                <TableCell>Recursos</TableCell>
                 <TableCell>Plano</TableCell>
                 <TableCell>Status</TableCell>
                 <TableCell align="right">Equipe</TableCell>
@@ -194,11 +187,7 @@ export function CompaniesAdmin({
                   </TableCell>
                   <TableCell>{c.adminEmail}</TableCell>
                   <TableCell>
-                    <Stack direction="row" spacing={0.5}>
-                      {c.modules.map((m) => (
-                        <Chip key={m} size="small" variant="outlined" label={MODULE_LABEL[m]} />
-                      ))}
-                    </Stack>
+                    {c.features} recursos
                   </TableCell>
                   <TableCell>{PLAN_LABEL[c.plan] ?? c.plan}</TableCell>
                   <TableCell>
@@ -223,7 +212,7 @@ export function CompaniesAdmin({
       <Menu anchorEl={menu?.anchor} open={!!menu} onClose={() => setMenu(null)}>
         {menu && menu.company.status !== "removed" && [
           <MenuItem key="edit" onClick={() => { setEditing(menu.company); setMenu(null); }}>
-            Módulos e plano
+            Plano e exceções
           </MenuItem>,
           menu.company.status === "invited" && (
             <MenuItem
@@ -284,9 +273,9 @@ export function CompaniesAdmin({
           company={editing}
           pending={pending}
           onClose={() => setEditing(null)}
-          onSave={(modules, plan, overrides) =>
+          onSave={(plan, overrides) =>
             run(async () => {
-              const res = await updateCompanyAction({ orgId: editing.id, modules, plan, overrides });
+              const res = await updateCompanyAction({ orgId: editing.id, plan, overrides });
               if ("success" in res) setEditing(null);
               return res;
             }, `${editing.name} atualizada.`)
@@ -316,13 +305,12 @@ function InviteCompanyDialog(props: {
   open: boolean;
   pending: boolean;
   onClose: () => void;
-  onSubmit: (v: { name: string; slug: string; adminEmail: string; preset: ModulePreset; plan: PlanId }) => void;
+  onSubmit: (v: { name: string; slug: string; adminEmail: string; plan: PlanId }) => void;
 }) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
   const [adminEmail, setAdminEmail] = useState("");
-  const [preset, setPreset] = useState<ModulePreset>("empresa");
   const [plan, setPlan] = useState<PlanId>("business");
 
   return (
@@ -331,7 +319,7 @@ function InviteCompanyDialog(props: {
         component="form"
         onSubmit={(e) => {
           e.preventDefault();
-          props.onSubmit({ name, slug, adminEmail, preset, plan });
+          props.onSubmit({ name, slug, adminEmail, plan });
         }}
       >
         <DialogTitle>Convidar empresa</DialogTitle>
@@ -357,13 +345,6 @@ function InviteCompanyDialog(props: {
               helperText={`inboxy.braxentech.com/${slug || "endereco"}`}
             />
             <TextField label="E-mail do administrador" type="email" required value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} />
-            <TextField select label="Tipo" value={preset} onChange={(e) => setPreset(e.target.value as ModulePreset)} helperText="Define os módulos; dá para mudar depois.">
-              {(Object.keys(PRESET_LABEL) as ModulePreset[]).map((p) => (
-                <MenuItem key={p} value={p}>
-                  {PRESET_LABEL[p]}
-                </MenuItem>
-              ))}
-            </TextField>
             <TextField
               select
               label="Plano"
@@ -397,9 +378,8 @@ function EditCompanyDialog(props: {
   company: CompanyRow;
   pending: boolean;
   onClose: () => void;
-  onSave: (modules: OrgModule[], plan: PlanId, overrides: FeatureOverrides) => void;
+  onSave: (plan: PlanId, overrides: FeatureOverrides) => void;
 }) {
-  const [modules, setModules] = useState<OrgModule[]>(props.company.modules);
   const [plan, setPlan] = useState(props.company.plan as PlanId);
   const initial = props.company.overrides;
   // undefined = same as the plan; true/false = this company is different from its plan.
@@ -407,7 +387,6 @@ function EditCompanyDialog(props: {
   const [maxMembers, setMaxMembers] = useState(initial.limits?.maxMembers?.toString() ?? "");
   const [messageQuota, setMessageQuota] = useState(initial.limits?.messageQuota?.toString() ?? "");
   const [note, setNote] = useState(initial.note ?? "");
-  const toggle = (m: OrgModule) => setModules((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m]));
   const planDef = PLANS[plan] ?? PLANS.starter;
   const planName = PLAN_LABEL[plan] ?? plan;
   const inPlan = (k: FeatureKey) => planDef.includes.includes(k);
@@ -431,18 +410,13 @@ function EditCompanyDialog(props: {
     const limits: NonNullable<FeatureOverrides["limits"]> = {};
     if (maxMembers) limits.maxMembers = Number(maxMembers);
     if (messageQuota) limits.messageQuota = Number(messageQuota);
-    props.onSave(modules, plan, { features, limits, note: note.trim() || undefined });
+    props.onSave(plan, { features, limits, note: note.trim() || undefined });
   }
 
   return (
     <Dialog open onClose={props.onClose} fullWidth maxWidth="sm">
       <DialogTitle>{props.company.name}</DialogTitle>
       <DialogContent>
-        <Typography variant="subtitle2" sx={{ mt: 1 }}>Módulos</Typography>
-        {(["atendimento", "criador"] as OrgModule[]).map((m) => (
-          <FormControlLabel key={m} control={<Checkbox checked={modules.includes(m)} onChange={() => toggle(m)} />} label={MODULE_LABEL[m]} sx={{ display: "flex" }} />
-        ))}
-        {modules.length === 0 && <Alert severity="warning">Deixe pelo menos um módulo.</Alert>}
         <TextField select fullWidth label="Plano" value={plan} onChange={(e) => setPlan(e.target.value as typeof plan)} sx={{ mt: 2 }}>
           {Object.entries(PLAN_LABEL).map(([v, l]) => (
             <MenuItem key={v} value={v}>
@@ -535,7 +509,7 @@ function EditCompanyDialog(props: {
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={props.onClose}>Cancelar</Button>
-        <Button variant="contained" disabled={props.pending || modules.length === 0} onClick={save}>
+        <Button variant="contained" disabled={props.pending} onClick={save}>
           Salvar
         </Button>
       </DialogActions>

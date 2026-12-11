@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { hasFeature } from "@/lib/plans";
 import { storePageSchema, type StorePage } from "@/lib/store-page";
 import { logger } from "@/lib/logger";
@@ -20,12 +20,12 @@ async function e(key: string, values?: Record<string, string | number>): Promise
 /** Server side of the page editor: autosave the draft, publish it, discard it. */
 
 async function editorOrg(orgSlug: string) {
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "creator_store");
   if (!auth.ok) return { error: auth.error } as const;
   const db = getAdminClient();
   const { data: org } = await db
     .from("organizations")
-    .select("id, slug, subscription_plan, subscription_status, feature_overrides, modules, store_page_draft_updated_at")
+    .select("id, slug, subscription_plan, subscription_status, feature_overrides, store_page_draft_updated_at")
     .eq("id", auth.org.id)
     .maybeSingle();
   if (!org) return { error: await e("companyNotFound") } as const;

@@ -6,7 +6,6 @@ import {
   pilotSubscriptionFields,
 } from "@/lib/billing-setup";
 import { logger } from "@/lib/logger";
-import { isCreatorPlanId } from "@/lib/plans";
 import { captureServerEvent } from "@/lib/posthog-server";
 
 type AuthUser = {
@@ -103,8 +102,6 @@ export async function ensureUserOrganization(
       name,
       slug,
       owner_user_id: user.id,
-      // Signed up from /creators with a creator plan: the company starts as a creator store only.
-      ...(isCreatorPlanId(opts.signupPlan) ? { modules: ["criador"] } : {}),
       ...(isPilotMode() ? pilotSubscriptionFields() : {}),
     })
     .select("slug")

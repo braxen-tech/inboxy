@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseFeatureOverrides, type FeatureOverrides } from "@/lib/plan-features";
-import { normalizeModules, type OrgModule } from "@/lib/authz";
+import { resolveEntitlements } from "@/lib/plans";
 import { isReservedAppSlug } from "@/lib/auth-routes";
 import { isPilotMode, pilotSubscriptionFields } from "@/lib/billing-setup";
 import type { PlanId } from "@/lib/plans";
@@ -21,7 +21,8 @@ export interface CompanyRow {
   slug: string;
   adminEmail: string;
   plan: string;
-  modules: OrgModule[];
+  /** How many features the company has (plan plus exceptions). */
+  features: number;
   /** Platform-admin exceptions to the plan. */
   overrides: FeatureOverrides;
   status: CompanyStatus;
@@ -44,7 +45,7 @@ export function companyStatus(o: { suspended_at: string | null; deleted_at: stri
 export async function listCompanies(db: SupabaseClient): Promise<CompanyRow[]> {
   const { data: orgs } = await db
     .from("organizations")
-    .select("id, name, slug, owner_user_id, subscription_plan, modules, feature_overrides, suspended_at, deleted_at, created_at")
+    .select("id, name, slug, owner_user_id, subscription_plan, feature_overrides, suspended_at, deleted_at, created_at")
     .order("created_at", { ascending: false });
   if (!orgs?.length) return [];
 
@@ -75,7 +76,7 @@ export async function listCompanies(db: SupabaseClient): Promise<CompanyRow[]> {
       slug: o.slug as string,
       adminEmail: owner?.email ?? "—",
       plan: (o.subscription_plan as string) ?? "starter",
-      modules: normalizeModules(o.modules),
+      features: resolveEntitlements(o).features.size,
       overrides: parseFeatureOverrides(o.feature_overrides),
       status: companyStatus(o as { suspended_at: string | null; deleted_at: string | null }, ownerPending),
       members: count(members.data, o.id as string),
@@ -91,7 +92,6 @@ export interface InviteCompanyInput {
   name: string;
   slug: string;
   adminEmail: string;
-  modules: OrgModule[];
   plan: PlanId;
   invitedBy: string;
 }
@@ -137,7 +137,6 @@ export async function inviteCompany(
       name: input.name.trim(),
       slug,
       owner_user_id: owner.id,
-      modules: input.modules,
       subscription_plan: input.plan,
       ...(isPilotMode() ? { ...pilotSubscriptionFields(), subscription_plan: input.plan } : {}),
     })
@@ -170,7 +169,7 @@ export async function inviteCompany(
     organization_id: org.id,
     user_id: input.invitedBy,
     action: "organization.invited",
-    details: { slug, admin_email: email, modules: input.modules, plan: input.plan },
+    details: { slug, admin_email: email, plan: input.plan },
   });
 
   return { ok: true, slug, link: invite.link };

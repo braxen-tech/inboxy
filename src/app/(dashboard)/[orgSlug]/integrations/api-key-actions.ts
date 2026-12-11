@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { hasFeature } from "@/lib/plans";
 import { createApiKey, revokeApiKey } from "@/application/services/api-keys";
 
@@ -22,7 +22,7 @@ const createSchema = z.object({
 });
 
 async function requireApiAccess(orgSlug: string) {
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "api_mcp");
   if (!auth.ok) return { error: auth.error } as const;
   const db = getAdminClient();
   const { data: org } = await db
@@ -53,7 +53,7 @@ export async function createApiKeyAction(raw: z.input<typeof createSchema>) {
 
 export async function revokeApiKeyAction(orgSlug: string, keyId: string) {
   if (!z.string().uuid().safeParse(keyId).success) return { error: "invalidKey" };
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "api_mcp");
   if (!auth.ok) return { error: auth.error };
   await revokeApiKey(getAdminClient(), auth.org.id, keyId);
   revalidatePath(`/${orgSlug}/integrations`);

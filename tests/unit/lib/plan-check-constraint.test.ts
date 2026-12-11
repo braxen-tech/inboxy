@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CREATOR_PLAN_IDS, PLAN_IDS } from "@/lib/plans";
+import { ALL_PLAN_IDS } from "@/lib/plans";
 
 /** The latest organizations_subscription_plan_check must accept every plan the app can sell. */
 describe("organizations_subscription_plan_check", () => {
@@ -14,6 +14,6 @@ describe("organizations_subscription_plan_check", () => {
       const m = /organizations_subscription_plan_check\s+check\s*\(\s*subscription_plan\s+in\s*\(([^)]*)\)/i.exec(sql);
       if (m) allowed = [...m[1]!.matchAll(/'([^']+)'/g)].map((x) => x[1]!);
     }
-    for (const id of [...PLAN_IDS, ...CREATOR_PLAN_IDS]) expect(allowed).toContain(id);
+    for (const id of ALL_PLAN_IDS) expect(allowed).toContain(id);
   });
 });

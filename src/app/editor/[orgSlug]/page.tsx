@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { hasFeature } from "@/lib/plans";
 import { parseStorePage } from "@/lib/store-page";
 import { loadOfferCatalog, loadStorePage } from "@/application/services/storefront";
@@ -22,7 +22,7 @@ interface Props {
 export default async function EditorPage({ params, searchParams }: Props) {
   const { orgSlug } = await params;
   const { section, tab } = await searchParams;
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "creator_store");
   if (!auth.ok) notFound();
 
   const db = getAdminClient();

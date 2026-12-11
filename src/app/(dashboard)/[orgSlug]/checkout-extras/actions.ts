@@ -3,7 +3,7 @@
 import { getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import {
   billingInterval,
   checkoutExtrasInputSchema,
@@ -36,7 +36,7 @@ async function loadSource(db: ReturnType<typeof getAdminClient>, orgId: string, 
 /** What the "Oferta extra no checkout" panel needs: what can be offered and what is offered today. */
 export async function loadCheckoutExtrasEditor(orgSlug: string, sourceKind: string, sourceId: string) {
   if (!isKind(sourceKind) || !UUID.test(sourceId)) return { error: await e("invalidData") };
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "digital_products", "courses", "mentoring");
   if (!auth.ok) return { error: auth.error };
   const db = getAdminClient();
   const source = await loadSource(db, auth.org.id, sourceKind, sourceId);
@@ -56,7 +56,7 @@ export async function saveCheckoutExtras(orgSlug: string, sourceKind: string, so
   if (!isKind(sourceKind) || !UUID.test(sourceId)) return { error: await e("invalidData") };
   const parsed = checkoutExtrasInputSchema.safeParse(items);
   if (!parsed.success) return { error: await e(parsed.error.issues[0]?.message ?? "invalidData") };
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "digital_products", "courses", "mentoring");
   if (!auth.ok) return { error: auth.error };
   const orgId = auth.org.id;
   const db = getAdminClient();

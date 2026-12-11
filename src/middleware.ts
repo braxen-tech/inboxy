@@ -8,13 +8,12 @@ import { billingGatePath, needsBillingSetup } from "@/lib/billing-setup";
 import {
   CREATOR_PUBLIC_PREFIXES,
   decideDashboardAccess,
-  hasModule,
+  hasAnyFeature,
   isPlatformAdminEmail,
-  activeModules,
   type MemberRole,
 } from "@/lib/authz";
 import { creatorMarketingEnabled } from "@/lib/features";
-import { isPlanId } from "@/lib/plans";
+import { isPlanId, resolveEntitlements } from "@/lib/plans";
 import {
   getAuthCallbackRedirectTarget,
   isAuthPublicPath,
@@ -60,7 +59,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
-  // Public creator pages (/s/{slug}, /portal/{slug}) only for companies with the "criador" module.
+  // Public pages (/s/{slug}, /portal/{slug}) only for companies whose plan has the page or something to sell.
   const publicSegments = pathname.split("/").filter(Boolean);
   if (
     publicSegments.length >= 2 &&
@@ -69,10 +68,10 @@ export async function middleware(request: NextRequest) {
     try {
       const { data: org } = await getAdminClient()
         .from("organizations")
-        .select("modules, suspended_at, deleted_at")
+        .select("subscription_plan, feature_overrides, suspended_at, deleted_at")
         .eq("slug", publicSegments[1]!)
         .maybeSingle();
-      if (!org || org.deleted_at || org.suspended_at || !hasModule(activeModules(org.modules), "criador")) {
+      if (!org || org.deleted_at || org.suspended_at || !hasAnyFeature([...resolveEntitlements(org).features], ["creator_store", "digital_products", "courses", "mentoring"])) {
         return NextResponse.redirect(new URL("/", request.url));
       }
     } catch {
@@ -166,7 +165,7 @@ export async function middleware(request: NextRequest) {
       const db = getAdminClient();
       const { data: org } = await db
         .from("organizations")
-        .select("id, subscription_status, owner_user_id, modules")
+        .select("id, subscription_status, owner_user_id, subscription_plan, feature_overrides")
         .eq("slug", orgSlug)
         .is("deleted_at", null)
         .maybeSingle();
@@ -189,7 +188,7 @@ export async function middleware(request: NextRequest) {
             orgSlug,
             section,
             role,
-            modules: activeModules(org.modules),
+            features: [...resolveEntitlements(org).features],
           });
           if (decision.kind === "redirect") {
             return NextResponse.redirect(new URL(decision.to, request.url));

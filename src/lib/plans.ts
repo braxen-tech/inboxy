@@ -1,12 +1,11 @@
 /**
- * Internal plan ids stay as they were stored (starter/professional/business) so existing rows keep working;
- * only names, prices and limits changed. "byok" is "Conecte sua IA": the company's own AI key.
+ * One product for everyone: what a company can use depends only on its plan (and the platform admin's exceptions),
+ * never on being a "company" or a "creator". Plan ids are the stored values (and Stripe lookup keys), so they keep
+ * their historical names: creator_store = Vitrine, creator_courses = Vendas, starter = Atendimento,
+ * professional = Completo, business = Negócio. "agenda" and "byok" are retired: companies on them keep working,
+ * nobody can pick them.
  */
-export type BusinessPlanId = "agenda" | "starter" | "professional" | "business" | "byok";
-/** Creator (influencer) plans: the public store, digital products and, on the higher one, courses. */
-export type CreatorPlanId = "creator_store" | "creator_courses";
-export type PlanId = BusinessPlanId | CreatorPlanId;
-export type PlanAudience = "business" | "creator";
+export type PlanId = "creator_store" | "creator_courses" | "starter" | "professional" | "business" | "agenda" | "byok";
 import {
   FEATURE_KEYS,
   FEATURE_SECTIONS,
@@ -19,11 +18,13 @@ import {
 export type PlanIntegration = "cal" | "store";
 export type BillingInterval = "monthly" | "annual";
 
-/** Business plans, in display order (home page, onboarding and billing for companies). */
-export const PLAN_IDS: BusinessPlanId[] = ["agenda", "starter", "professional", "business", "byok"];
-/** Creator plans, in display order (/creators, onboarding and billing for creators). */
-export const CREATOR_PLAN_IDS: CreatorPlanId[] = ["creator_store", "creator_courses"];
-export const ALL_PLAN_IDS: PlanId[] = [...PLAN_IDS, ...CREATOR_PLAN_IDS];
+/** Plans on sale, cheapest first (landing pages, onboarding and billing). */
+export const PLAN_IDS: PlanId[] = ["creator_store", "creator_courses", "starter", "professional", "business"];
+/** Retired plans: still valid for companies already on them, never offered. */
+export const LEGACY_PLAN_IDS: PlanId[] = ["agenda", "byok"];
+export const ALL_PLAN_IDS: PlanId[] = [...PLAN_IDS, ...LEGACY_PLAN_IDS];
+/** The plan with every feature. */
+export const TOP_PLAN_ID: PlanId = "business";
 
 /** Free trial on every plan; the card is collected up front by Stripe Checkout. */
 export const TRIAL_DAYS = 14;
@@ -34,7 +35,6 @@ export const ANNUAL_MONTHS_CHARGED = 10;
 
 export interface PlanDefinition {
   name: string;
-  audience: PlanAudience;
   /** Monthly price in BRL. */
   price: number;
   /** AI replies per month. For byok this is the fair-use ceiling, not a sold limit. */
@@ -43,6 +43,8 @@ export interface PlanDefinition {
   maxMembers: number;
   /** false = the AI runs on the company's own Anthropic/OpenAI key. */
   aiIncluded: boolean;
+  /** Video (storage, views and live) included each month, in BRL at the usage price (src/lib/usage-billing.ts). */
+  videoCreditBrl: number;
   /** Features from the catalog (src/lib/plan-features.ts). This is what the product checks. */
   includes: FeatureKey[];
   tagline: string;
@@ -50,8 +52,8 @@ export interface PlanDefinition {
   highlights: string[];
 }
 
-/** Every plan has these; plans add on top. */
-const CORE: FeatureKey[] = [
+/** AI customer service on every channel. */
+const SERVICE: FeatureKey[] = [
   "whatsapp",
   "instagram",
   "messenger",
@@ -66,147 +68,123 @@ const CORE: FeatureKey[] = [
   "followup",
   "leads",
 ];
+/** Public page with the AI chat and lead capture. */
+const PAGE: FeatureKey[] = ["creator_store", "web_chat", "inbox", "handoff", "knowledge_base", "leads"];
+/** Selling online from the page. */
+const SALES: FeatureKey[] = [...PAGE, "digital_products", "mentoring", "broadcasts"];
+const EVERYTHING: FeatureKey[] = [...new Set<FeatureKey>([...SERVICE, ...SALES, "courses", "live_lessons", "chat_payments", "store", "api_mcp"])];
 
 export const PLANS: Record<PlanId, PlanDefinition> = {
-  agenda: {
-    audience: "business",
-    name: "Agenda",
-    price: 97,
-    messageQuota: 500,
+  creator_store: {
+    name: "Vitrine",
+    price: 29,
+    messageQuota: 300,
     maxMembers: 1,
     aiIncluded: true,
-    includes: ["whatsapp", "instagram", "messenger", "email_channel", "telegram", "web_chat", "inbox", "handoff", "calendar", "knowledge_base"],
-    tagline: "Para quem só precisa que a IA marque horários",
+    videoCreditBrl: 0,
+    includes: PAGE,
+    tagline: "Sua página no ar, com IA que responde quem chega",
     highlights: [
-      "500 respostas de IA por mês",
-      "1 usuário",
-      "WhatsApp, Instagram, Messenger, e-mail, Telegram e chat do site",
-      "Agendamento no Google Agenda",
-      "Base de conhecimento e Inbox",
+      "Página com templates profissionais",
+      "Link na bio, botões e anúncios",
+      "IA que tira dúvidas na sua página (300 respostas)",
+      "Captura de contatos e Leads",
+    ],
+  },
+  creator_courses: {
+    name: "Vendas",
+    price: 79,
+    messageQuota: 1000,
+    maxMembers: 2,
+    aiIncluded: true,
+    videoCreditBrl: 0,
+    includes: SALES,
+    tagline: "Para vender produtos digitais e mentorias",
+    highlights: [
+      "Tudo da Vitrine",
+      "Produtos digitais com entrega automática",
+      "Mentorias e agendamentos",
+      "Checkout, cupons e oferta extra",
+      "E-mail para a sua base",
+      "1.000 respostas de IA por mês",
     ],
   },
   starter: {
-    audience: "business",
-    name: "Essencial",
+    name: "Atendimento",
     price: 197,
     messageQuota: 1000,
     maxMembers: 2,
     aiIncluded: true,
-    includes: [...CORE],
-    tagline: "Para começar a atender com IA",
+    videoCreditBrl: 0,
+    includes: SERVICE,
+    tagline: "IA atendendo no WhatsApp, Instagram e onde seu cliente estiver",
     highlights: [
       "1.000 respostas de IA por mês",
       "2 usuários",
       "WhatsApp, Instagram, Messenger, e-mail, Telegram e chat do site",
       "Inbox com transferência para a sua equipe",
       "Google Agenda, base de conhecimento e follow-up",
-      "Leads",
+      "Leads com funil",
     ],
   },
   professional: {
-    audience: "business",
-    name: "Profissional",
+    name: "Completo",
     price: 397,
     messageQuota: 2500,
     maxMembers: 5,
     aiIncluded: true,
-    includes: [...CORE, "chat_payments", "store", "api_mcp", "creator_store", "digital_products", "mentoring", "broadcasts", "courses", "live_lessons"],
-    tagline: "Para quem atende e vende pelo chat",
+    videoCreditBrl: 30,
+    includes: EVERYTHING,
+    tagline: "Atendimento, loja e cursos no mesmo lugar",
     highlights: [
+      "Tudo do Atendimento e do Vendas",
+      "Cursos com aulas em vídeo e aulas ao vivo",
+      "R$ 30 de vídeo por mês inclusos",
+      "Cobrança pelo chat (Pix, boleto e cartão)",
       "2.500 respostas de IA por mês",
       "5 usuários",
-      "Tudo do Essencial",
-      "Cobrança pelo chat (Pix, boleto e cartão)",
     ],
   },
   business: {
-    audience: "business",
     name: "Negócio",
     price: 797,
     messageQuota: 5000,
     maxMembers: 15,
     aiIncluded: true,
-    includes: [...CORE, "chat_payments", "store", "api_mcp", "priority_support", "assisted_onboarding", "creator_store", "digital_products", "mentoring", "broadcasts", "courses", "live_lessons"],
+    videoCreditBrl: 100,
+    includes: [...EVERYTHING, "priority_support", "assisted_onboarding"],
     tagline: "Para equipes com muito volume",
     highlights: [
+      "Tudo do Completo",
       "5.000 respostas de IA por mês",
       "15 usuários",
-      "Tudo do Profissional",
-      "Suporte prioritário",
-      "Onboarding assistido",
+      "R$ 100 de vídeo por mês inclusos",
+      "Suporte prioritário e onboarding assistido",
     ],
   },
+  agenda: {
+    name: "Agenda",
+    price: 97,
+    messageQuota: 500,
+    maxMembers: 1,
+    aiIncluded: true,
+    videoCreditBrl: 0,
+    includes: ["whatsapp", "instagram", "messenger", "email_channel", "telegram", "web_chat", "inbox", "handoff", "calendar", "knowledge_base"],
+    tagline: "Para quem só precisa que a IA marque horários",
+    highlights: ["500 respostas de IA por mês", "1 usuário", "Agendamento no Google Agenda"],
+  },
   byok: {
-    audience: "business",
     name: "Conecte sua IA",
     price: 147,
     messageQuota: 20000,
     maxMembers: 5,
     aiIncluded: false,
-    includes: [...CORE, "chat_payments", "store", "api_mcp", "creator_store", "digital_products", "mentoring", "broadcasts", "courses", "live_lessons"],
+    videoCreditBrl: 30,
+    includes: EVERYTHING,
     tagline: "Use a sua própria chave de IA",
-    highlights: [
-      "Respostas sem limite (uso justo de 20.000/mês)",
-      "5 usuários",
-      "Recursos do Profissional",
-      "A IA roda na sua chave Anthropic ou OpenAI",
-    ],
-  },
-  creator_store: {
-    audience: "creator",
-    name: "Loja",
-    price: 29,
-    messageQuota: 300,
-    maxMembers: 1,
-    aiIncluded: true,
-    includes: ["web_chat", "inbox", "handoff", "knowledge_base", "leads", "creator_store", "digital_products", "mentoring", "broadcasts"],
-    tagline: "Para vender produtos digitais e mentorias",
-    highlights: [
-      "Seu site com templates profissionais",
-      "Produtos digitais com entrega automática",
-      "Mentorias e agendamentos",
-      "Cupons e e-mail para a sua base",
-      "IA que tira dúvidas na sua página",
-    ],
-  },
-  creator_courses: {
-    audience: "creator",
-    name: "Loja + Cursos",
-    price: 79,
-    messageQuota: 1000,
-    maxMembers: 3,
-    aiIncluded: true,
-    includes: [
-      "web_chat",
-      "inbox",
-      "handoff",
-      "knowledge_base",
-      "leads",
-      "creator_store",
-      "digital_products",
-      "mentoring",
-      "broadcasts",
-      "courses",
-      "live_lessons",
-    ],
-    tagline: "Para quem ensina: cursos, aulas ao vivo e área do aluno",
-    highlights: [
-      "Tudo da Loja",
-      "Cursos com aulas em vídeo protegidas",
-      "Aulas ao vivo com replay",
-      "Área do aluno com progresso",
-      "3 usuários",
-    ],
+    highlights: ["Respostas sem limite (uso justo de 20.000/mês)", "5 usuários", "A IA roda na sua chave Anthropic ou OpenAI"],
   },
 };
-
-export function plansFor(audience: PlanAudience): PlanId[] {
-  return audience === "creator" ? CREATOR_PLAN_IDS : PLAN_IDS;
-}
-
-export function isCreatorPlanId(value: unknown): value is CreatorPlanId {
-  return typeof value === "string" && (CREATOR_PLAN_IDS as string[]).includes(value);
-}
 
 /** One cell of the plan comparison: included (true), not included (false) or a short value ("2.500"). */
 export type PlanComparisonValue = boolean | string;
@@ -221,60 +199,38 @@ function fmt(n: number): string {
   return n.toLocaleString("pt-BR");
 }
 
-/** Feature-by-feature comparison shown on the billing and onboarding pages. Derived from PLANS where possible. */
+function perPlan(value: (id: PlanId) => PlanComparisonValue): Partial<Record<PlanId, PlanComparisonValue>> {
+  return Object.fromEntries(PLAN_IDS.map((id) => [id, value(id)]));
+}
+
+/** Feature-by-feature comparison of the plans on sale (billing, onboarding and landing pages). */
 export const PLAN_COMPARISON: { section: string; rows: PlanComparisonRow[] }[] = [
   {
     section: "Uso",
     rows: [
+      { label: "Respostas de IA por mês", values: perPlan((id) => fmt(PLANS[id].messageQuota)) },
+      { label: "Usuários", hint: "Pessoas da equipe, contando o dono.", values: perPlan((id) => String(PLANS[id].maxMembers)) },
       {
-        label: "Respostas de IA por mês",
-        values: {
-          agenda: fmt(PLANS.agenda.messageQuota),
-          starter: fmt(PLANS.starter.messageQuota),
-          professional: fmt(PLANS.professional.messageQuota),
-          business: fmt(PLANS.business.messageQuota),
-          byok: "Sem limite*",
-        },
-      },
-      {
-        label: "Usuários",
-        hint: "Pessoas da equipe, contando o dono.",
-        values: {
-          agenda: String(PLANS.agenda.maxMembers),
-          starter: String(PLANS.starter.maxMembers),
-          professional: String(PLANS.professional.maxMembers),
-          business: String(PLANS.business.maxMembers),
-          byok: String(PLANS.byok.maxMembers),
-        },
-      },
-      {
-        label: "Inteligência artificial",
-        hint: "No Conecte sua IA, a IA roda na chave Anthropic ou OpenAI da sua empresa.",
-        values: { agenda: "Inclusa", starter: "Inclusa", professional: "Inclusa", business: "Inclusa", byok: "Sua chave" },
+        label: "Vídeo incluso por mês",
+        hint: "Armazenamento, visualizações e aulas ao vivo. O que passar disso é cobrado pelo uso.",
+        values: perPlan((id) =>
+          !PLANS[id].includes.includes("courses") ? false : `R$ ${fmt(PLANS[id].videoCreditBrl)}`,
+        ),
       },
     ],
   },
-  ...FEATURE_SECTIONS.filter((section) => section !== "Criador").map((section) => ({
+  ...FEATURE_SECTIONS.map((section) => ({
     section,
     rows: FEATURE_KEYS.filter((k) => FEATURES[k].section === section && k !== "priority_support").map((k) => {
       const f: { label: string; hint?: string } = FEATURES[k];
-      return {
-        label: f.label,
-        ...(f.hint ? { hint: f.hint } : {}),
-        values: Object.fromEntries(PLAN_IDS.map((id) => [id, PLANS[id].includes.includes(k)])) as Partial<Record<PlanId, PlanComparisonValue>>,
-      };
+      return { label: f.label, ...(f.hint ? { hint: f.hint } : {}), values: perPlan((id) => PLANS[id].includes.includes(k)) };
     }),
   })).map((group) =>
     group.section === "Suporte"
       ? {
           ...group,
           rows: [
-            {
-              label: "Suporte",
-              values: Object.fromEntries(
-                PLAN_IDS.map((id) => [id, PLANS[id].includes.includes("priority_support") ? "Prioritário" : "E-mail"]),
-              ) as Partial<Record<PlanId, PlanComparisonValue>>,
-            },
+            { label: "Suporte", values: perPlan((id) => (PLANS[id].includes.includes("priority_support") ? "Prioritário" : "E-mail")) },
             ...group.rows,
           ],
         }
@@ -282,35 +238,18 @@ export const PLAN_COMPARISON: { section: string; rows: PlanComparisonRow[] }[] =
   ),
 ];
 
-export const PLAN_COMPARISON_FOOTNOTE = `* Uso justo de ${fmt(PLANS.byok.messageQuota)} respostas por mês. A IA roda na chave da sua empresa, e o custo dela é pago direto à Anthropic ou à OpenAI.`;
+export const PLAN_COMPARISON_FOOTNOTE =
+  "Passou do limite de respostas de IA ou do vídeo incluso? Você acompanha o consumo no painel e só paga o excedente, somado à próxima fatura.";
 
 export function isPlanId(value: unknown): value is PlanId {
   return typeof value === "string" && (ALL_PLAN_IDS as string[]).includes(value);
 }
 
-/** Creator plans comparison, in the same shape as PLAN_COMPARISON (creator features only). */
-export const CREATOR_PLAN_COMPARISON: { section: string; rows: PlanComparisonRow[] }[] = [
-  {
-    section: "Criador",
-    rows: [
-      {
-        label: "Respostas de IA por mês",
-        values: Object.fromEntries(CREATOR_PLAN_IDS.map((id) => [id, fmt(PLANS[id].messageQuota)])),
-      },
-      { label: "Usuários", values: Object.fromEntries(CREATOR_PLAN_IDS.map((id) => [id, String(PLANS[id].maxMembers)])) },
-      ...FEATURE_KEYS.filter((k) => FEATURES[k].section === "Criador").map((k) => {
-        const f: { label: string; hint?: string } = FEATURES[k];
-        return {
-          label: f.label,
-          ...(f.hint ? { hint: f.hint } : {}),
-          values: Object.fromEntries(CREATOR_PLAN_IDS.map((id) => [id, PLANS[id].includes.includes(k)])),
-        };
-      }),
-    ],
-  },
-];
+/** Plans someone can pick now (retired ones are only kept for companies already on them). */
+export function isSellablePlanId(value: unknown): value is PlanId {
+  return typeof value === "string" && (PLAN_IDS as string[]).includes(value);
+}
 
-/** Unknown or legacy values (e.g. an old "free") fall back to Essencial. */
 export function getPlan(plan: string | null | undefined): PlanDefinition {
   return isPlanId(plan) ? PLANS[plan] : PLANS.starter;
 }
@@ -506,20 +445,3 @@ export const QUOTA_WARNING_RATIO = 0.8;
 
 export const QUOTA_HANDOFF_MESSAGE =
   "Um momento, vou transferir você para um de nossos atendentes.";
-
-/**
- * Someone who came from /creators (creator plan in the signup cookie) but already had a company that never
- * chose a plan (e.g. an older signup with the same e-mail) should see the creator plans, not the business
- * ones. Returns the modules the company should switch to, or null to leave it as is. Companies that ever
- * started a trial or subscription are never switched.
- */
-export function creatorSignupModules(
-  org: { modules?: string[] | null; trial_started_at?: string | null; stripe_subscription_id?: string | null; subscription_status?: string | null },
-  signupPlan: unknown,
-): string[] | null {
-  if (!isCreatorPlanId(signupPlan)) return null;
-  if (org.modules?.includes("criador")) return null;
-  if (org.trial_started_at || org.stripe_subscription_id) return null;
-  if (org.subscription_status && !["incomplete", "incomplete_expired"].includes(org.subscription_status)) return null;
-  return ["criador"];
-}

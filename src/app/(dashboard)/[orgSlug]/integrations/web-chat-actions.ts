@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { integrationsLockError } from "@/application/services/onboarding";
 import { newPublicKey, normalizeOrigin } from "@/application/services/web-chat";
 import type { WebChatConfig } from "@/application/services/channel-connections";
@@ -30,7 +30,7 @@ export async function saveWebChatAction(raw: z.input<typeof settingsSchema>) {
   const parsed = settingsSchema.safeParse(raw);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? await e("invalidData") };
   const { orgSlug, title, welcomeMessage, primaryColor, position, allowedOrigins } = parsed.data;
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "web_chat");
   if (!auth.ok) return { error: auth.error };
   const locked = await integrationsLockError(getAdminClient(), auth.org.id);
   if (locked) return { error: locked };
@@ -67,7 +67,7 @@ export async function saveWebChatAction(raw: z.input<typeof settingsSchema>) {
 }
 
 export async function disableWebChatAction(orgSlug: string) {
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "web_chat");
   if (!auth.ok) return { error: auth.error };
   const { error } = await getAdminClient()
     .from("channel_connections")

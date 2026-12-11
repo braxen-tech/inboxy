@@ -1,5 +1,5 @@
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { listLeads } from "@/application/services/leads";
 import { CONTACT_CHANNEL_LABEL } from "@/lib/leads";
 import { getTranslations } from "next-intl/server";
@@ -11,7 +11,7 @@ const CHANNEL_LABEL = CONTACT_CHANNEL_LABEL;
 /** CSV of the leads matching the current filters. Admin only. */
 export async function GET(request: Request, { params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "leads");
   if (!auth.ok) return new Response("Acesso restrito.", { status: 403 });
 
   const url = new URL(request.url);

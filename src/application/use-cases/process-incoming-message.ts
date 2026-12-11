@@ -10,6 +10,7 @@ import type { MessageId, ConversationId } from "@/domain/value-objects";
 import { toOrgId, toCorrelationId } from "@/domain/value-objects";
 import { acquireConversationLock, releaseConversationLock } from "../services/conversation-lock";
 import { getMonthlyUsage } from "../services/monthly-usage";
+import { aiMayExceedQuota, pricingFromEnv } from "@/lib/usage-billing";
 import { notifyQuotaExceeded } from "../services/quota-notification";
 import { incrementUsage } from "../services/usage-tracker";
 import { needsBillingSetup } from "@/lib/billing-setup";
@@ -155,7 +156,13 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
 
     const messageQuota = effectiveMessageQuota(org);
     const monthlyUsage = await getMonthlyUsage(db, orgId);
-    if (monthlyUsage.messagesOut >= messageQuota) {
+    // Past the plan: hand over to the team, unless the company chose to keep the AI on and pay the extra
+    // replies (never during the trial).
+    const trialing = org.subscription_status === "trialing";
+    if (
+      monthlyUsage.messagesOut >= messageQuota &&
+      (trialing || !aiMayExceedQuota(org, monthlyUsage.messagesOut, messageQuota, pricingFromEnv()))
+    ) {
       await handoffConversationToHuman({ db, orgId, conversationId, logContext: { ...ctx, trigger: "quota" } });
       const quotaSend = await sendToConversation(sendDeps, sendable, QUOTA_HANDOFF_MESSAGE);
       if (!quotaSend.ok) reportMessageSendFailed(ctx, { code: "API_ERROR", message: quotaSend.message });

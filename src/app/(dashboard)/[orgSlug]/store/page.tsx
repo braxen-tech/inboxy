@@ -6,7 +6,7 @@ import { CheckCircle2, Circle, Download, ExternalLink, Pencil } from "lucide-rea
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { pageChecklist, parseStorePage } from "@/lib/store-page";
 import { resolvePageOffers } from "@/lib/store-page-offers";
 import { loadOfferCatalog, loadStorePage } from "@/application/services/storefront";
@@ -27,7 +27,7 @@ interface Props {
 export default async function StoreOverviewPage({ params }: Props) {
   const t = await getTranslations("storeOverview");
   const { orgSlug } = await params;
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "creator_store");
   if (!auth.ok) notFound();
 
   const db = getAdminClient();

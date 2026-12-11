@@ -8,7 +8,7 @@ import { z } from "zod/v4";
 import { zBrl } from "@/lib/validation";
 import { randomUUID } from "node:crypto";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { safeExtension } from "@/lib/escape-html";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
@@ -37,7 +37,7 @@ export async function createMentoring(formData: FormData) {
 
   const { orgSlug, title, description, priceBrl, bookingQuota } = parsed.data;
 
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "mentoring");
   if (!auth.ok) return { error: auth.error };
   const org = auth.org;
 
@@ -110,7 +110,7 @@ export async function createMentoring(formData: FormData) {
 export async function deleteMentoring(orgSlug: string, courseId: string) {
   scheduleTelemetryFlush();
 
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "mentoring");
   if (!auth.ok) return { error: auth.error };
   const org = auth.org;
 

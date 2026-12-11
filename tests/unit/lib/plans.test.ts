@@ -98,10 +98,10 @@ describe("new plans (Essencial, Profissional, Negócio, Conecte sua IA)", () => 
     expect(canAddMember({ subscription_plan: "business" }, 14)).toBe(true);
   });
 
-  it("unknown or legacy plan values fall back to Essencial", async () => {
+  it("unknown or legacy plan values fall back to the Atendimento plan", async () => {
     const { getPlan, isPlanId } = await import("@/lib/plans");
-    expect(getPlan("free").name).toBe("Essencial");
-    expect(getPlan(null).name).toBe("Essencial");
+    expect(getPlan("free").name).toBe("Atendimento");
+    expect(getPlan(null).name).toBe("Atendimento");
     expect(isPlanId("byok")).toBe(true);
     expect(isPlanId("free")).toBe(false);
   });

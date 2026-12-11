@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgMemberWithModule } from "@/lib/authz-server";
+import { requireOrgMemberWithFeature } from "@/lib/authz-server";
 import { LEADS_PAGE_SIZE, listLeadInterests, listLeads } from "@/application/services/leads";
 import { parseLeadFilters, type LeadSearchParams } from "./filters";
 import { LeadsView } from "./leads-view";
@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function LeadsPage({ params, searchParams }: Props) {
   const { orgSlug } = await params;
-  const auth = await requireOrgMemberWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgMemberWithFeature(orgSlug, "leads");
   if (!auth.ok) notFound();
 
   const filters = parseLeadFilters(await searchParams);

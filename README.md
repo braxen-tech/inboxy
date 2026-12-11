@@ -153,26 +153,33 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
   cada recurso fica "Do plano", "Liberar" ou "Bloquear", e usuários e respostas de IA por mês podem ser trocados,
   com um motivo. Vale na hora, sem deploy, e fica no `audit_log`. No código, use `hasFeature` ou
   `resolveEntitlements` (já aplicam as exceções), nunca os campos do plano direto.
-- **Planos** (o id interno entre parênteses):
-
-  | Plano | Preço/mês | Respostas de IA | Usuários | Extras |
-  |---|---|---|---|---|
-  | Agenda (`agenda`) | R$ 97 | 500 | 1 | Canais, Inbox, Google Agenda e base de conhecimento (sem cobrança, loja, follow-up nem MCP) |
-  | Essencial (`starter`) | R$ 197 | 1.000 | 2 | Canais, Inbox com transferência para humano, Google Agenda, base de conhecimento, follow-up, Leads |
-  | Profissional (`professional`) | R$ 397 | 2.500 | 5 | + cobrança pelo chat, loja de produtos no chat |
-  | Negócio (`business`) | R$ 797 | 5.000 | 15 | + suporte prioritário e onboarding assistido |
-  | Conecte sua IA (`byok`) | R$ 147 | uso justo de 20.000 | 5 | Recursos do Profissional; a IA roda só na chave da empresa |
-
-- **Planos de criador** (só na /creators, no onboarding e na cobrança de quem se cadastrou como criador):
+- **Planos** (o id interno entre parênteses). Não existe mais divisão entre empresa e criador: qualquer pessoa assina
+  qualquer plano, e o painel mostra só o que o plano (mais as exceções) libera (`SECTION_FEATURES` em `src/lib/authz.ts`).
 
   | Plano | Preço/mês | Respostas de IA | Usuários | O que inclui |
-  |-------|-----------|-----------------|----------|--------------|
-  | Loja (`creator_store`) | R$ 29 | 300 | 1 | Página da loja, produtos digitais, mentorias, cupons, e-mail para a base |
-  | Loja + Cursos (`creator_courses`) | R$ 79 | 1.000 | 3 | Tudo da Loja, cursos com vídeo (Mux), aulas ao vivo, área do aluno |
+  |---|---|---|---|---|
+  | Vitrine (`creator_store`) | R$ 29 | 300 | 1 | Página da loja (link na bio), chat do site, Inbox, base de conhecimento, Leads |
+  | Vendas (`creator_courses`) | R$ 79 | 1.000 | 2 | Vitrine + produtos digitais, mentorias, e-mails para a base |
+  | Atendimento (`starter`) | R$ 197 | 1.000 | 2 | Canais (WhatsApp, Instagram, Telegram...), Inbox, Google Agenda, base de conhecimento, follow-up, Leads |
+  | Completo (`professional`) | R$ 397 | 2.500 | 5 | Tudo: + cursos, aulas ao vivo, cobrança pelo chat, loja no chat, API/MCP. R$ 30/mês de vídeo incluso |
+  | Negócio (`business`) | R$ 797 | 5.000 | 15 | Tudo + suporte prioritário e onboarding assistido. R$ 100/mês de vídeo incluso |
 
-  Quem chega por `/login?mode=signup&plan=creator_*` ganha uma empresa só com o módulo `criador`. Preços na Stripe com
-  lookup key `inboxy_creator_store_monthly`, `inboxy_creator_courses_annual` etc. Os planos Profissional, Negócio e
-  Conecte sua IA continuam com a loja e os cursos.
+  `agenda` e `byok` continuam válidos para quem já tem, mas não são vendidos (`LEGACY_PLAN_IDS`). Preços na Stripe com
+  lookup key `inboxy_{plano}_{monthly|annual}`. As empresas que existiam antes dos planos novos foram para o Negócio
+  (migração `00079`; quem paga pela Stripe recebe tudo como exceção, editável no `/admin`).
+- **Consumo** (`/{org}/usage`): mostra a previsão da próxima fatura, as respostas de IA e o vídeo do mês.
+  - Vídeo é cobrado pelo uso, com o crédito do plano descontado: armazenamento (minutos guardados), visualizações
+    (minutos assistidos, relatório de entrega do Mux) e aulas ao vivo (LiveKit). Preço = custo do provedor em US$ ×
+    `USAGE_USD_BRL` × `USAGE_MARGIN` (`src/lib/usage-billing.ts`). O cron diário grava o uso em `video_usage_records`.
+  - IA além do plano: desligado por padrão (as conversas vão para a equipe). A empresa pode ligar, com teto mensal
+    opcional; cada resposta extra custa `AI_EXTRA_REPLY_BRL`. Nunca no período de teste.
+  - Nos dias 1 a 3, o cron lança o extra do mês anterior como item na próxima fatura da Stripe (`usage_charges`), só
+    com `USAGE_BILLING_ENABLED=true`.
+- **Clientes** (`/{org}/customers`): quem comprou ou se inscreveu na página, numa lista só, com KPIs, filtros e
+  exportação CSV, e a aba Campanhas. A campanha (`/broadcasts/new`) escolhe o público (todos, clientes,
+  inscritos, quem comprou um item), pode destacar um produto ou curso (card com preço e botão), tem prévia e envio de
+  teste, sai agora ou numa data marcada (o workflow dorme até a hora; mudar a data ou cancelar acorda o run), sai por workflow (`src/workflows/broadcast.ts`) em
+  nome da empresa e com link de descadastro (`/api/store/unsubscribe`, tabela `email_unsubscribes`).
 
   **Site do criador** (`/s/{slug}`), em 10 templates (`SITE_TEMPLATES` em `src/lib/store-theme.ts`): Editorial,
   Noite, Estúdio, Minimal, Revista, Pôster, Sereno, Código, Atelier e Gradiente. Cada um muda a estrutura, não só as
@@ -288,7 +295,8 @@ Por funcionalidade:
 | `INBOXY_PILOT_MODE` | Piloto gratuito |
 | `CREATOR_MARKETING_ENABLED` | Página pública `/creators` |
 | `NEXT_PUBLIC_META_PIXEL_ID` | Opcional: Pixel da Meta nas páginas públicas (só carrega com o aceite de cookies). Eventos: `PageView`, `Lead` (clique em criar conta), `CompleteRegistration` (cadastro) e `StartTrial` (volta do checkout). A campanha da primeira visita (UTM, `fbclid`, `gclid`) vai para `organizations.signup_attribution` |
-| `CREATOR_MODULE_ENABLED` | Produto para criadores (loja, produtos, cursos, mentorias, clientes, e-mails, finanças, `/s` e `/portal`). Desligado por padrão: fica escondido e bloqueado para todas as empresas, mesmo as que têm o módulo `criador` |
+| `USAGE_USD_BRL`, `USAGE_MARGIN`, `AI_EXTRA_REPLY_BRL` | Opcionais: câmbio (padrão 5,6), margem sobre o custo do vídeo (padrão 2) e preço da resposta extra de IA (padrão R$ 0,15) |
+| `USAGE_BILLING_ENABLED` | `true` para lançar o consumo extra na fatura da Stripe. Sem ela, a tela de Consumo mostra os valores, mas nada é cobrado |
 | `ADMIN_SECRET` | Header `x-admin-secret` da API `/api/admin/organizations` |
 | `META_GRAPH_API_VERSION` | Opcional: versão da Graph API da Meta. Token, app secret e verify token do WhatsApp são **por conexão**, informados no card do canal em Integrações, e não variáveis de ambiente. |
 | `NEXT_PUBLIC_POSTHOG_*`, `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID` | Observabilidade |

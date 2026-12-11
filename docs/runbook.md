@@ -96,7 +96,9 @@ Três níveis:
 
 - Cadastro aberto: qualquer empresa cria a conta em `/signup`; o primeiro login cria a empresa (`ensureUserOrganization`) e o onboarding pede o plano com cartão. O `/admin` só gerencia empresas existentes (e ainda pode convidar uma empresa).
 - Convites: link `/invite/<token>` (vale 7 dias, guardado só como hash), enviado via Resend (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`). A tela também mostra o link para copiar caso o e-mail não chegue.
-- **Módulos por empresa** (`organizations.modules`): `atendimento` (Inbox, Agente de IA, Base de conhecimento, WhatsApp/Telegram/chat do site, Google Agenda, cobrança pelo chat, Leads) e `criador` (loja, produtos, cursos, mentorias, e-mails, financeiro). Definidos no convite (Empresa / Influencer / Completo) e editáveis no `/admin`.
+- **Acesso por plano:** o menu e as telas dependem só dos recursos do plano mais as exceções da empresa (`/admin` → "Plano e exceções"). A coluna `organizations.modules` não é mais lida. Para liberar algo a uma empresa sem trocar o plano, use uma exceção.
+- **Consumo e cobrança extra:** a tela Consumo lê `video_usage_records` (gravado pelo cron diário) e as respostas de IA do mês. O extra do mês anterior vira item de fatura nos dias 1 a 3 (`usage_charges`, status `pending`/`invoiced`/`skipped`/`failed`), só com `USAGE_BILLING_ENABLED=true`. Item com `failed`: confira a assinatura da empresa na Stripe e rode o cron de novo (a chave de idempotência evita cobrar duas vezes).
+- **E-mails para a base:** saem pelo workflow `broadcast`; quem clica em descadastrar vai para `email_unsubscribes` e nunca mais recebe e-mails daquela empresa. E-mail travado em "Enviando": veja o run no painel de workflows.
 - **Suspender** uma empresa bloqueia o dashboard e a IA para de responder. **Remover** é suave (`deleted_at`) e pode ser restaurado.
 
 ### Canais (WhatsApp, Instagram, Messenger, e-mail e Telegram)
@@ -309,7 +311,7 @@ The owner will receive a magic link email to access the dashboard.
   resposta, `loadStoreAssistantContext` (`src/application/services/store-assistant.ts`) monta a base de
   conhecimento com o catálogo ativo e usa `storeAssistantPrompt` como instruções quando a empresa não escreveu as
   suas. As conversas caem no Inbox, que agora vale para os dois módulos (agentes inclusive); a cota de mensagens é a
-  do plano (Loja 300, Loja + Cursos 1.000). IA "não responde" na loja: confira se o canal `web` está ativo, se a loja
+  do plano (Vitrine 300, Vendas 1.000). IA "não responde" na loja: confira se o canal `web` está ativo, se a loja
   está ligada e se a página foi publicada depois de ligar a IA.
 - **Analytics:** eventos PostHog `store_page_view`, `store_block_click` (por item da página) e `store_social_click`,
   lidos por `/api/store/analytics` (precisa de `POSTHOG_PERSONAL_API_KEY` e `POSTHOG_PROJECT_ID`).

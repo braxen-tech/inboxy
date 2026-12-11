@@ -33,7 +33,7 @@ export default async function DashboardLayout({ children, params }: LayoutProps)
     );
   }
 
-  const atendimento = org.modules.includes("atendimento");
+  const atendimento = org.features.includes("whatsapp");
   const [unassignedCount, setupPending] = await Promise.all([
     countUnassignedConversations(org.id),
     atendimento && role === "admin"
@@ -58,7 +58,7 @@ export default async function DashboardLayout({ children, params }: LayoutProps)
           role={role}
           isOwner={access.isOwner}
           billingEnabled={!isPilotMode()}
-          modules={org.modules}
+          features={org.features}
           unassignedCount={unassignedCount}
           setupPending={setupPending}
           isPlatformAdmin={isPlatformAdminEmail(user.email)}

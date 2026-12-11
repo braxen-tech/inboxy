@@ -6,7 +6,7 @@ import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { getOrgBySlug } from "@/lib/get-org";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { initialKnowledgeProfile } from "@/lib/knowledge-profile";
 import { AgentTabs } from "./agent-tabs";
 import { normalizeAgentTab } from "./agent-tab-ids";
@@ -30,7 +30,7 @@ export default async function AgentPage({ params, searchParams }: Props) {
   const t = await getTranslations("agentPage");
   const { orgSlug } = await params;
   const { tab } = await searchParams;
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgAdminWithFeature(orgSlug);
   if (!auth.ok) notFound();
   const org = await getOrgBySlug(orgSlug);
   if (!org) notFound();

@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { logger } from "@/lib/logger";
 import { isStoreImageType, STORE_IMAGES_BUCKET, storeImagePath } from "@/lib/store-images";
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: await e("useAJpgPng") }, { status: 400 });
   }
 
-  const auth = await requireOrgAdminWithModule(body.data.orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(body.data.orgSlug, "creator_store");
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: 403 });
 
   const path = storeImagePath(auth.org.id, body.data.contentType, randomUUID());

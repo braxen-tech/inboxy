@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { buildBraxenWhatsAppUrl } from "@/lib/braxen-contact";
-import { CREATOR_PLAN_COMPARISON, PLANS, TRIAL_DAYS, plansFor } from "@/lib/plans";
+import { PLAN_COMPARISON, PLAN_COMPARISON_FOOTNOTE, PLANS, PLAN_IDS, TRIAL_DAYS } from "@/lib/plans";
 import { useLocale, useTranslations } from "next-intl";
 import { dataText } from "@/i18n/data-text";
 import { SiteRoot } from "./site-root";
@@ -22,7 +22,7 @@ export function CreatorsLanding() {
   const locale = useLocale();
   const whatsapp = buildBraxenWhatsAppUrl();
   const fee = Number(process.env.STRIPE_PLATFORM_FEE_PERCENT ?? "4");
-  const creatorPlans = plansFor("creator");
+  const creatorPlans = PLAN_IDS;
   const cheapest = Math.min(...creatorPlans.map((id) => PLANS[id].price));
 
   return (
@@ -143,8 +143,8 @@ export function CreatorsLanding() {
           title={t("pricingTitle", { days: TRIAL_DAYS })}
           lead={t("pricingLead", { fee })}
           trialDays={TRIAL_DAYS}
-          comparison={CREATOR_PLAN_COMPARISON}
-          footnote={null}
+          comparison={PLAN_COMPARISON}
+          footnote={PLAN_COMPARISON_FOOTNOTE}
           plans={creatorPlans.map((id) => ({
             id,
             name: dataText(PLANS[id].name, locale),

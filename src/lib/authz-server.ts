@@ -4,7 +4,9 @@ import {
   getAdminClient,
   getServerClientFromCookies,
 } from "@/infrastructure/repositories/supabase-clients";
-import { activeModules, isPlatformAdminEmail, type MemberRole, type OrgModule } from "@/lib/authz";
+import { isPlatformAdminEmail, type MemberRole } from "@/lib/authz";
+import type { FeatureKey } from "@/lib/plan-features";
+import { resolveEntitlements } from "@/lib/plans";
 
 export interface OrgSummary {
   id: string;
@@ -15,7 +17,8 @@ export interface OrgSummary {
   subscription_status: string | null;
   trial_ends_at: string | null;
   suspended_at: string | null;
-  modules: OrgModule[];
+  /** What the plan (plus the admin's exceptions) includes. */
+  features: FeatureKey[];
 }
 
 export interface OrgAccess {
@@ -51,16 +54,20 @@ export async function resolveMemberRole(
   return (data?.role as MemberRole | undefined) ?? null;
 }
 
+export function featuresOf(org: { subscription_plan?: string | null; feature_overrides?: unknown }): FeatureKey[] {
+  return [...resolveEntitlements(org).features];
+}
+
 /** Org by slug, ignoring removed companies. Uses the service role: callers must check access. */
 export async function getActiveOrgBySlug(orgSlug: string): Promise<OrgSummary | null> {
   const { data } = await getAdminClient()
     .from("organizations")
-    .select("id, slug, name, owner_user_id, subscription_plan, subscription_status, trial_ends_at, suspended_at, modules, feature_overrides")
+    .select("id, slug, name, owner_user_id, subscription_plan, subscription_status, trial_ends_at, suspended_at, feature_overrides, message_quota")
     .eq("slug", orgSlug)
     .is("deleted_at", null)
     .maybeSingle();
   if (!data) return null;
-  return { ...(data as Omit<OrgSummary, "modules">), modules: activeModules(data.modules) };
+  return { ...(data as Omit<OrgSummary, "features">), features: featuresOf(data) };
 }
 
 /** Current user's access to the org, or null (not logged in, not a member, removed company). */
@@ -94,20 +101,22 @@ export function requireOrgAdmin(orgSlug: string) {
   return requireOrg(orgSlug, true);
 }
 
-/** Admin of an active company that has the given module. */
-export async function requireOrgAdminWithModule(orgSlug: string, module: OrgModule) {
+const LOCKED = "Recurso não incluído no seu plano. Veja os planos em Assinatura.";
+
+/** Admin of an active company whose plan includes one of the features. */
+export async function requireOrgAdminWithFeature(orgSlug: string, ...features: FeatureKey[]) {
   const res = await requireOrg(orgSlug, true);
-  if (res.ok && !res.org.modules.includes(module)) {
-    return { ok: false as const, error: "Recurso não disponível para esta empresa." };
+  if (res.ok && features.length && !features.some((f) => res.org.features.includes(f))) {
+    return { ok: false as const, error: LOCKED };
   }
   return res;
 }
 
-/** Any member of an active company that has the given module. */
-export async function requireOrgMemberWithModule(orgSlug: string, module: OrgModule) {
+/** Any member of an active company whose plan includes one of the features. */
+export async function requireOrgMemberWithFeature(orgSlug: string, ...features: FeatureKey[]) {
   const res = await requireOrg(orgSlug, false);
-  if (res.ok && !res.org.modules.includes(module)) {
-    return { ok: false as const, error: "Recurso não disponível para esta empresa." };
+  if (res.ok && features.length && !features.some((f) => res.org.features.includes(f))) {
+    return { ok: false as const, error: LOCKED };
   }
   return res;
 }
@@ -129,25 +138,25 @@ export async function requirePlatformAdmin(): Promise<AuthzResult<{ user: User }
 /** Companies the user belongs to (owner or member), for the post-login redirect. */
 export async function listUserOrgs(
   userId: string,
-): Promise<{ slug: string; role: MemberRole; modules: OrgModule[] }[]> {
+): Promise<{ slug: string; role: MemberRole; features: FeatureKey[] }[]> {
   const db = getAdminClient();
   const [{ data: owned }, { data: memberships }] = await Promise.all([
-    db.from("organizations").select("slug, modules").eq("owner_user_id", userId).is("deleted_at", null),
+    db.from("organizations").select("slug, subscription_plan, feature_overrides").eq("owner_user_id", userId).is("deleted_at", null),
     db
       .from("organization_members")
-      .select("role, organizations!inner(slug, modules, deleted_at)")
+      .select("role, organizations!inner(slug, subscription_plan, feature_overrides, deleted_at)")
       .eq("user_id", userId)
       .is("organizations.deleted_at", null),
   ]);
 
-  const result = new Map<string, { role: MemberRole; modules: OrgModule[] }>();
-  for (const o of owned ?? []) result.set(o.slug as string, { role: "admin", modules: activeModules(o.modules) });
+  const result = new Map<string, { role: MemberRole; features: FeatureKey[] }>();
+  for (const o of owned ?? []) result.set(o.slug as string, { role: "admin", features: featuresOf(o) });
   for (const m of memberships ?? []) {
     const org = (Array.isArray(m.organizations) ? m.organizations[0] : m.organizations) as
-      | { slug: string; modules: unknown }
+      | { slug: string; subscription_plan: string | null; feature_overrides: unknown }
       | undefined;
     if (org && !result.has(org.slug)) {
-      result.set(org.slug, { role: m.role as MemberRole, modules: activeModules(org.modules) });
+      result.set(org.slug, { role: m.role as MemberRole, features: featuresOf(org) });
     }
   }
   return [...result.entries()].map(([slug, v]) => ({ slug, ...v }));

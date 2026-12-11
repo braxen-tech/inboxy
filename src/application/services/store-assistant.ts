@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAppUrl } from "@/lib/app-url";
-import { normalizeModules } from "@/lib/authz";
+import { hasFeature } from "@/lib/plans";
 import { parseStorePage, type StorePage } from "@/lib/store-page";
 import { buildStoreKnowledge, storeAssistantPrompt, type KnowledgeCourse, type KnowledgeProduct } from "@/lib/store-knowledge";
 import { newPublicKey } from "@/application/services/web-chat";
@@ -22,14 +22,15 @@ export interface StoreAssistantContext {
 interface OrgRow {
   id: string;
   slug: string;
-  modules: unknown;
+  subscription_plan?: string | null;
+  feature_overrides?: unknown;
   store_enabled: boolean | null;
   store_page: unknown;
 }
 
-/** Null for companies without the creator module or without a published store page. */
+/** Null for companies whose plan has no store page or without a published store page. */
 export async function loadStoreAssistantContext(db: SupabaseClient, org: OrgRow): Promise<StoreAssistantContext | null> {
-  if (!normalizeModules(org.modules).includes("criador") || !org.store_enabled) return null;
+  if (!hasFeature(org, "creator_store") || !org.store_enabled) return null;
   const page = parseStorePage(org.store_page);
   if (!page) return null;
 

@@ -9,7 +9,7 @@ import { zBrl } from "@/lib/validation";
 import { courseDetailsSchema } from "@/lib/form-schemas";
 import { randomUUID } from "node:crypto";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { hasFeature } from "@/lib/plans";
 import { courseBelongsToOrg, lessonCourseInOrg, moduleCourseInOrg } from "@/application/services/course-ownership";
 import { escapeHtml, safeExtension } from "@/lib/escape-html";
@@ -34,7 +34,7 @@ const createCourseSchema = z.object({
 
 /** Admin of the company, with the Criador module. Writes then use the admin client, always scoped to `org.id`. */
 async function getAuthenticatedOrg(orgSlug: string) {
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "courses");
   if (!auth.ok) return { error: auth.error } as const;
   if (!hasFeature(auth.org, "courses")) return { error: await e("coursesArePartOf") } as const;
   return { user: auth.user, org: auth.org, db: getAdminClient() } as const;

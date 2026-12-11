@@ -7,7 +7,7 @@ import { z } from "zod/v4";
 import { zBrl } from "@/lib/validation";
 import { randomUUID } from "node:crypto";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { safeExtension, safeFileName } from "@/lib/escape-html";
 import { digitalProductDetailsSchema } from "@/lib/form-schemas";
 import { isOrgStoragePath, splitStoragePath } from "@/lib/creator-storage";
@@ -43,7 +43,7 @@ export async function prepareDigitalProductUpload(orgSlug: string, fileName: str
   if (!fileName || !Number.isFinite(sizeBytes) || sizeBytes <= 0) return { error: await e("chooseAFile") };
   if (sizeBytes > MAX_FILE_BYTES) return { error: await e("theFileMustBe") };
 
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "digital_products");
   if (!auth.ok) return { error: auth.error };
 
   const path = `${auth.org.id}/${randomUUID()}/${safeFileName(fileName)}`;
@@ -73,7 +73,7 @@ export async function createDigitalProduct(formData: FormData) {
   const storagePath = String(raw.filePath ?? "");
   const contentType = String(raw.contentType ?? "") || null;
 
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "digital_products");
   if (!auth.ok) return { error: auth.error };
   const org = auth.org;
 
@@ -121,7 +121,7 @@ export async function updateDigitalProduct(formData: FormData) {
   const parsed = digitalProductDetailsSchema.safeParse(Object.fromEntries(formData.entries()));
   if (!parsed.success) return { error: await e(parsed.error.issues[0]?.message ?? "invalidDataCheckThe") };
 
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "digital_products");
   if (!auth.ok) return { error: auth.error };
   const org = auth.org;
   const db = getAdminClient();
@@ -193,7 +193,7 @@ export async function updateDigitalProductPaymentType(
 ) {
   scheduleTelemetryFlush();
   if (paymentType !== "one_time" && paymentType !== "recurring") return { error: await e("invalidData") };
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "digital_products");
   if (!auth.ok) return { error: auth.error };
   const org = auth.org;
   const db = getAdminClient();
@@ -210,7 +210,7 @@ export async function updateDigitalProductPaymentType(
 
 export async function deleteDigitalProduct(orgSlug: string, productId: string) {
   scheduleTelemetryFlush();
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "digital_products");
   if (!auth.ok) return { error: auth.error };
   const org = auth.org;
 

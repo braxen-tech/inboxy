@@ -16,11 +16,11 @@ interface Props {
 export default async function OrgRootPage({ params }: Props) {
   const { orgSlug } = await params;
   const access = await getOrgAccess(orgSlug);
-  if (access?.role === "admin" && access.org.modules.includes("atendimento")) {
+  if (access?.role === "admin" && access.org.features.includes("whatsapp")) {
     const state = await getOnboardingState(getAdminClient(), access.org.id, access.org.owner_user_id);
     if (pendingRequiredSteps(state) > 0) redirect(`/${orgSlug}/getting-started`);
     redirect(`/${orgSlug}/home`);
   }
   // Agents → Inbox; creator-only companies → their store.
-  redirect(access ? homePathFor(orgSlug, access.role, access.org.modules) : `/${orgSlug}/inbox`);
+  redirect(access ? homePathFor(orgSlug, access.role, access.org.features) : `/${orgSlug}/inbox`);
 }

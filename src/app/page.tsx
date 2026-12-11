@@ -77,8 +77,8 @@ export default async function HomePage() {
       redirect(billingGatePath(target.slug, fullOrg));
     }
     // Admins still setting up the AI land on "Primeiros passos" (the org root decides).
-    if (target.modules.includes("atendimento")) redirect(`/${target.slug}`);
+    if (target.features.includes("whatsapp")) redirect(`/${target.slug}`);
   }
 
-  redirect(homePathFor(target.slug, target.role, target.modules));
+  redirect(homePathFor(target.slug, target.role, target.features));
 }

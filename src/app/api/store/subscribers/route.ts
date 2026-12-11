@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { csvCell } from "@/lib/csv";
 
 /** CSV of the e-mails left on the creator's page ("Captura de e-mail" section). */
 export async function GET(req: NextRequest) {
   const orgSlug = req.nextUrl.searchParams.get("orgSlug") ?? "";
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "creator_store", "broadcasts");
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: 403 });
 
   const { data } = await getAdminClient()

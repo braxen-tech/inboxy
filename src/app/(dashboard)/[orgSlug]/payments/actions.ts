@@ -20,7 +20,7 @@ import {
 } from "@/application/services/chat-payments";
 import { canActOnConversation } from "@/application/services/inbox";
 import { hasFeature } from "@/lib/plans";
-import { requireOrgAdminWithModule, requireOrgMemberWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature, requireOrgMemberWithFeature } from "@/lib/authz-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
 /** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
@@ -54,7 +54,7 @@ export async function connectPaymentAction(raw: z.input<typeof connectSchema>) {
   const parsed = connectSchema.safeParse(raw);
   if (!parsed.success) return { error: await e(parsed.error.issues[0]?.message ?? "invalidData") };
   const { orgSlug, provider, apiKey } = parsed.data;
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "chat_payments");
   if (!auth.ok) return { error: auth.error };
 
   const db = getAdminClient();
@@ -80,7 +80,7 @@ export async function connectPaymentAction(raw: z.input<typeof connectSchema>) {
 
 export async function setDefaultPaymentAction(orgSlug: string, connectionId: string) {
   if (!z.uuid().safeParse(connectionId).success) return { error: "invalidConnection" };
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "chat_payments");
   if (!auth.ok) return { error: auth.error };
   const r = await setDefaultPaymentConnection(getAdminClient(), auth.org.id, connectionId);
   if (!r.ok) return { error: r.error.message };
@@ -90,7 +90,7 @@ export async function setDefaultPaymentAction(orgSlug: string, connectionId: str
 
 export async function disconnectPaymentsAction(orgSlug: string, connectionId: string) {
   if (!z.uuid().safeParse(connectionId).success) return { error: "invalidConnection" };
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "chat_payments");
   if (!auth.ok) return { error: auth.error };
   const r = await disconnectPayments(getAdminClient(), secretStore(), createPaymentProvider, auth.org.id, connectionId);
   if (!r.ok) return { error: r.error.message };
@@ -101,7 +101,7 @@ export async function disconnectPaymentsAction(orgSlug: string, connectionId: st
 // --- Cobrar pelo Inbox (qualquer membro com acesso à conversa) ---
 
 async function requireConversation(orgSlug: string, conversationId: string) {
-  const auth = await requireOrgMemberWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgMemberWithFeature(orgSlug, "chat_payments");
   if (!auth.ok) return { error: auth.error } as const;
   if (!z.uuid().safeParse(conversationId).success) return { error: "invalidConversation" } as const;
   const db = getAdminClient();

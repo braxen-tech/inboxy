@@ -1,3 +1,4 @@
+import { recordLiveMinutes } from "@/application/services/usage-billing";
 import { NextResponse } from "next/server";
 import { Mux } from "@mux/mux-node";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -91,9 +92,12 @@ export async function POST(request: Request) {
             .update({ ...updateData, mux_asset_id: assetId })
             .eq("mux_live_stream_id", liveStreamId);
           logger.info("MUX webhook: asset ready (fallback via live_stream_id)", { assetId, liveStreamId, playbackId });
+          await recordLiveMinutes(db, assetId, duration);
         }
       } else {
         logger.info("MUX webhook: asset ready", { assetId, playbackId, duration });
+        // A recorded live class: bill the minutes it was on air.
+        if (event.data.live_stream_id) await recordLiveMinutes(db, assetId, duration);
       }
     }
   }

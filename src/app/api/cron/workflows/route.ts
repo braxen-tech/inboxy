@@ -9,6 +9,7 @@ import { getOperationalHealth } from "@/application/services/operational-health"
 import { buildOpsAlert } from "@/lib/ops-alert";
 import { parseEmailList } from "@/lib/authz";
 import { sendEmail } from "@/lib/send-email";
+import { chargePreviousMonth, collectVideoUsage } from "@/application/services/usage-billing";
 
 /** E-mails Braxen staff when channels broke, customers went unanswered or webhooks failed. */
 async function sendOpsAlert(): Promise<boolean> {
@@ -46,6 +47,16 @@ export async function GET(request: NextRequest) {
       logger.error("cron: channel maintenance failed", { error: String(err) });
     }
   }
+  // Video usage of yesterday; on the first days of the month, last month's extra usage goes on the invoice.
+  let usage: { stored: number; delivered: number; charged: number } | null = null;
+  try {
+    const db = getAdminClient();
+    const collected = await collectVideoUsage(db);
+    const charged = new Date().getUTCDate() <= 3 ? await chargePreviousMonth(db) : 0;
+    usage = { ...collected, charged };
+  } catch (err) {
+    logger.error("cron: usage billing failed", { error: String(err) });
+  }
   let alerted = false;
   try {
     alerted = await sendOpsAlert();
@@ -54,7 +65,7 @@ export async function GET(request: NextRequest) {
   }
   try {
     await runFollowupDispatchJobSafe();
-    return NextResponse.json({ ok: true, channels, alerted });
+    return NextResponse.json({ ok: true, channels, alerted, usage });
   } catch (err) {
     logger.error("cron: follow-up sweep failed", { error: String(err) });
     return NextResponse.json({ ok: false }, { status: 500 });

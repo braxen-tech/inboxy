@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 
 /** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
 async function e(key: string, values?: Record<string, string | number>): Promise<string> {
@@ -15,7 +15,7 @@ async function e(key: string, values?: Record<string, string | number>): Promise
 
 /** Admin of the company with the creator module; then the admin client, always filtered by organization_id. */
 async function getOrgForOwner(orgSlug: string) {
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "creator_store");
   if (!auth.ok) return { error: auth.error };
   return { org: { id: auth.org.id, slug: orgSlug }, supabase: getAdminClient() };
 }

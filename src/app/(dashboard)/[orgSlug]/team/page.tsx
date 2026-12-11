@@ -32,7 +32,7 @@ export default async function TeamPage({ params }: Props) {
       currentUserId={auth.user.id}
       members={members}
       invites={invites}
-      hasInbox={auth.org.modules.includes("atendimento")}
+      hasInbox={auth.org.features.includes("inbox")}
     />
   );
 }

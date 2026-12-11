@@ -41,7 +41,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
       initialCursor={firstPage.nextCursor}
       initialConversationId={c ?? null}
       members={members.map((m) => ({ id: m.userId, name: m.displayName }))}
-      canCharge={auth.org.modules.includes("atendimento")}
+      canCharge={auth.org.features.includes("chat_payments")}
     />
   );
 }

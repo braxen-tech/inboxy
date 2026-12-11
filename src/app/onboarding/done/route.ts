@@ -4,6 +4,7 @@ import { getAdminClient, getServerClientFromCookies } from "@/infrastructure/rep
 import { getStripe } from "@/infrastructure/adapters/stripe";
 import { isPlatformSubscription, isStaleSubscriptionEvent, platformSubscriptionFields } from "@/lib/stripe-plan";
 import { welcomePathAfterCheckout } from "@/lib/onboarding-paths";
+import { resolveEntitlements } from "@/lib/plans";
 import { logger } from "@/lib/logger";
 
 /**
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest) {
     const { data: org } = orgId
       ? await db
           .from("organizations")
-          .select("id, slug, owner_user_id, modules, stripe_subscription_id, subscription_status")
+          .select("id, slug, owner_user_id, subscription_plan, feature_overrides, stripe_subscription_id, subscription_status")
           .eq("id", orgId)
           .maybeSingle()
       : { data: null };
@@ -49,7 +50,7 @@ export async function GET(request: NextRequest) {
       logger.error("Checkout return: could not save subscription", { orgId: org.id, error: error.message });
       return to(`/onboarding?org=${encodeURIComponent(org.slug)}`);
     }
-    return to(welcomePathAfterCheckout(org.slug, org.modules));
+    return to(welcomePathAfterCheckout(org.slug, [...resolveEntitlements(org).features]));
   } catch (error) {
     logger.error("Checkout return failed", { sessionId, error: String(error) });
     return to("/onboarding");

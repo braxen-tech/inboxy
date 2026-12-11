@@ -6,7 +6,7 @@ import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { AesSecretStore, isValidEncryptionKeyHex } from "@/infrastructure/crypto/aes-secret-store";
 import { listProviderModels, orgAiCredentials } from "@/infrastructure/adapters/ai/language-model";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { DEFAULT_AGENT_MODEL } from "@/lib/agent-models";
 import {
   AI_PROVIDER_LABEL,
@@ -59,7 +59,7 @@ export async function saveAiKeyAction(raw: z.input<typeof saveSchema>): Promise<
   const parsed = saveSchema.safeParse(raw);
   if (!parsed.success) return { error: await e(parsed.error.issues[0]?.message ?? "invalidData") };
   const { orgSlug, provider, apiKey } = parsed.data;
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgAdminWithFeature(orgSlug);
   if (!auth.ok) return { error: auth.error };
 
   if (!looksLikeKey(provider, apiKey)) {
@@ -100,7 +100,7 @@ const modelSchema = z.object({ orgSlug: z.string().min(1), model: z.string().tri
 export async function setAiModelAction(raw: z.input<typeof modelSchema>): Promise<ActionResult> {
   const parsed = modelSchema.safeParse(raw);
   if (!parsed.success) return { error: await e("invalidModel") };
-  const auth = await requireOrgAdminWithModule(parsed.data.orgSlug, "atendimento");
+  const auth = await requireOrgAdminWithFeature(parsed.data.orgSlug);
   if (!auth.ok) return { error: auth.error };
 
   const db = getAdminClient();
@@ -118,7 +118,7 @@ export async function setAiModelAction(raw: z.input<typeof modelSchema>): Promis
 
 /** Re-reads the provider's model list with the saved key (new models, and re-checks the key). */
 export async function refreshAiModelsAction(orgSlug: string): Promise<ActionResult> {
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgAdminWithFeature(orgSlug);
   if (!auth.ok) return { error: auth.error };
   const db = getAdminClient();
   const { data: org } = await db
@@ -153,7 +153,7 @@ export async function refreshAiModelsAction(orgSlug: string): Promise<ActionResu
 
 /** Back to the platform's AI: the key is erased, not kept. */
 export async function removeAiKeyAction(orgSlug: string): Promise<ActionResult> {
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgAdminWithFeature(orgSlug);
   if (!auth.ok) return { error: auth.error };
   const { error } = await getAdminClient()
     .from("organizations")

@@ -12,7 +12,7 @@ import {
 import { revokeGoogleToken } from "@/infrastructure/adapters/google-calendar/oauth";
 import { normalizeWorkingHours } from "@/lib/calendar-slots";
 import { provisionStripeConnectedAccount, disconnectStripe, refreshStripeAccountStatus } from "@/application/use-cases/connect-stripe";
-import { requireOrgAdmin, requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdmin, requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { isValidTimeZone } from "@/lib/timezone";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
@@ -103,7 +103,7 @@ export async function disconnectGoogleCalendarAction(orgSlug: string) {
 
 export async function activateStripe(orgSlug: string) {
   scheduleTelemetryFlush();
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "digital_products", "courses", "mentoring", "store");
   if (!auth.ok) return { error: auth.error };
   if (!auth.user.email) return { error: await e("yourAccountHasNo") };
 
@@ -116,7 +116,7 @@ export async function activateStripe(orgSlug: string) {
 
 export async function refreshStripeStatusAction(orgSlug: string) {
   scheduleTelemetryFlush();
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "digital_products", "courses", "mentoring", "store");
   if (!auth.ok) return { error: auth.error };
 
   const result = await refreshStripeAccountStatus(getAdminClient(), auth.org.id);
@@ -128,7 +128,7 @@ export async function refreshStripeStatusAction(orgSlug: string) {
 
 export async function disconnectStripeAction(orgSlug: string) {
   scheduleTelemetryFlush();
-  const auth = await requireOrgAdminWithModule(orgSlug, "criador");
+  const auth = await requireOrgAdminWithFeature(orgSlug, "digital_products", "courses", "mentoring", "store");
   if (!auth.ok) return { error: auth.error };
 
   const result = await disconnectStripe(getAdminClient(), auth.org.id);

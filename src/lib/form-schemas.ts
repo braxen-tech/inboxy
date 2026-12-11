@@ -5,6 +5,8 @@
 import { z } from "zod/v4";
 import { isBusinessSegment } from "@/lib/business-segments";
 import { zBrl, zEmail, zPhoneBR } from "@/lib/validation";
+import { parseBrl } from "@/lib/masks";
+import { isAudience, scheduleError } from "@/lib/audience";
 
 export const companyFormSchema = z.object({
   name: z.string().trim().min(2, "Informe o nome da empresa.").max(80),
@@ -55,4 +57,31 @@ export const courseDetailsSchema = z.object({
   description: z.string().trim().max(2000, "descriptionTooLong").optional().default(""),
   priceBrl: zBrl({ max: 999_999, message: "enterAValidPrice" }),
   paymentType: z.enum(["one_time", "recurring"]),
+});
+
+/** Usage page: keep the AI on past the plan's replies, with an optional monthly ceiling (R$). */
+export const aiOverageSchema = z.object({
+  enabled: z.boolean(),
+  capBrl: z
+    .union([z.literal(""), z.null(), z.undefined(), z.string(), z.number()])
+    .transform((v) => (v === "" || v == null ? null : parseBrl(v)))
+    .refine((v) => v === null || (Number.isFinite(v) && v >= 1), "capTooLow"),
+});
+
+/** New e-mail to the company's audience (composer and server action). Messages are broadcastErrors keys. */
+export const broadcastSchema = z.object({
+  subject: z.string().trim().min(1, "subjectRequired").max(150, "subjectTooLong"),
+  text: z.string().trim().min(1, "textRequired").max(20_000, "textTooLong"),
+  audience: z.string().refine((v) => isAudience(v), "invalidDataCheckThe"),
+  audienceLabel: z.string().max(200).optional(),
+  /** ISO date; empty = send now. */
+  scheduledAt: z
+    .string()
+    .optional()
+    .refine((v) => !v || scheduleError(new Date(v)) !== "scheduleTooFar", "scheduleTooFar")
+    .refine((v) => !v || scheduleError(new Date(v)) !== "scheduleInPast", "scheduleInPast"),
+  featuredRef: z
+    .string()
+    .optional()
+    .refine((v) => !v || /^(product|course):[0-9a-f-]{36}$/i.test(v), "invalidDataCheckThe"),
 });

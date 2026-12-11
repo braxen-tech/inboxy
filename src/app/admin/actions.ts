@@ -6,7 +6,6 @@ import { ALL_PLAN_IDS, type PlanId } from "@/lib/plans";
 import { FEATURE_KEYS, type FeatureKey } from "@/lib/plan-features";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requirePlatformAdmin } from "@/lib/authz-server";
-import { ALL_MODULES, MODULE_PRESETS } from "@/lib/authz";
 import { inviteCompany, resendCompanyInvite } from "@/application/services/platform-admin";
 import { resolveWebhookFailure } from "@/application/services/operational-health";
 
@@ -16,7 +15,6 @@ const inviteSchema = z.object({
   name: z.string().trim().min(2, "Informe o nome da empresa.").max(120),
   slug: z.string().trim().min(2, "Informe o endereço.").max(50),
   adminEmail: z.email("E-mail inválido."),
-  preset: z.enum(["empresa", "influencer", "completo"]),
   plan: planSchema,
 });
 
@@ -30,7 +28,6 @@ export async function inviteCompanyAction(raw: z.infer<typeof inviteSchema>) {
     name: parsed.data.name,
     slug: parsed.data.slug,
     adminEmail: parsed.data.adminEmail,
-    modules: [...MODULE_PRESETS[parsed.data.preset]],
     plan: parsed.data.plan,
     invitedBy: auth.user.id,
   });
@@ -49,7 +46,6 @@ export async function resendCompanyInviteAction(orgId: string) {
 
 const updateSchema = z.object({
   orgId: z.uuid(),
-  modules: z.array(z.enum(ALL_MODULES as unknown as ["atendimento", "criador"])).min(1, "Deixe pelo menos um módulo.").optional(),
   plan: planSchema.optional(),
   overrides: z
     .object({
@@ -72,7 +68,6 @@ export async function updateCompanyAction(raw: z.infer<typeof updateSchema>) {
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
 
   const patch: Record<string, unknown> = {};
-  if (parsed.data.modules) patch.modules = [...new Set(parsed.data.modules)];
   if (parsed.data.plan) patch.subscription_plan = parsed.data.plan;
   if (parsed.data.overrides) {
     const o = parsed.data.overrides;

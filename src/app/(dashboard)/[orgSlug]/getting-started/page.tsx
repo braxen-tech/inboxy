@@ -5,7 +5,7 @@ import { MarketingTracking } from "@/components/marketing/marketing-tracking";
 import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import Stack from "@mui/material/Stack";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getOnboardingState } from "@/application/services/onboarding";
 import { getPlan } from "@/lib/plans";
@@ -26,7 +26,7 @@ export default async function GettingStartedPage({ params, searchParams }: Props
   const t = await getTranslations("gettingStarted");
   const { orgSlug } = await params;
   const { welcome } = await searchParams;
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgAdminWithFeature(orgSlug);
   if (!auth.ok) notFound();
   const db = getAdminClient();
   const [state, { data: billing }] = await Promise.all([

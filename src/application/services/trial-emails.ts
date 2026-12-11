@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getPlan } from "@/lib/plans";
-import { planAudienceFor } from "@/lib/authz";
+import { getPlan, hasFeature } from "@/lib/plans";
+
+/** E-mail tone: companies serving customers on messaging channels vs pages that sell online. */
+function audienceOf(org: { subscription_plan?: string | null; feature_overrides?: unknown }): "business" | "creator" {
+  return hasFeature(org, "whatsapp") ? "business" : "creator";
+}
 import { sendEmail } from "@/lib/send-email";
 import { trialEmail, type TrialEmailKind } from "@/lib/trial-email-content";
 import { logger } from "@/lib/logger";
@@ -19,7 +23,7 @@ interface TrialOrg {
   subscription_status: string | null;
   trial_ends_at: string | null;
   trial_started_at: string | null;
-  modules: unknown;
+  feature_overrides: unknown;
   store_enabled: boolean | null;
 }
 
@@ -27,7 +31,7 @@ async function loadOrg(db: SupabaseClient, orgId: string): Promise<TrialOrg | nu
   const { data, error } = await db
     .from("organizations")
     .select(
-      "id, name, slug, owner_user_id, subscription_plan, subscription_status, trial_ends_at, trial_started_at, modules, store_enabled",
+      "id, name, slug, owner_user_id, subscription_plan, subscription_status, trial_ends_at, trial_started_at, feature_overrides, store_enabled",
     )
     .eq("id", orgId)
     .maybeSingle();
@@ -52,7 +56,7 @@ async function send(db: SupabaseClient, org: TrialOrg, kind: TrialEmailKind, ext
     planName: getPlan(org.subscription_plan).name,
     orgUrl: `${appBaseUrl()}/${org.slug}`,
     trialEndsAt: org.trial_ends_at ? new Date(org.trial_ends_at) : null,
-    audience: planAudienceFor(org.modules),
+    audience: audienceOf(org),
     ...extra,
   });
   if (!email) return;
@@ -79,7 +83,7 @@ export async function sendScheduledTrialEmail(
   if (!org || org.subscription_status !== "trialing") return "skipped";
 
   // Creator stores: no AI summary; the day-3 nudge only while the store is switched off.
-  if (planAudienceFor(org.modules) === "creator") {
+  if (audienceOf(org) === "creator") {
     if (kind === "day7_summary") return "skipped";
     if (kind === "day3_no_channel" && org.store_enabled) return "skipped";
     await send(db, org, kind);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CREATOR_PLAN_COMPARISON, PLANS, PLAN_COMPARISON, PLAN_COMPARISON_FOOTNOTE } from "@/lib/plans";
+import { PLANS, PLAN_COMPARISON, PLAN_COMPARISON_FOOTNOTE } from "@/lib/plans";
 import { FEATURES } from "@/lib/plan-features";
 import { dataText } from "@/i18n/data-text";
 import en from "../../../messages/data-en.json";
@@ -11,7 +11,7 @@ function planTexts(): string[] {
     [f.label, f.section, f.hint].forEach((s) => s && out.add(s));
   }
   out.add(PLAN_COMPARISON_FOOTNOTE);
-  for (const g of [...PLAN_COMPARISON, ...CREATOR_PLAN_COMPARISON]) {
+  for (const g of PLAN_COMPARISON) {
     out.add(g.section);
     for (const r of g.rows) {
       [r.label, r.hint].forEach((s) => s && out.add(s));
@@ -36,7 +36,7 @@ describe("dataText", () => {
 describe("localizeComparison", () => {
   it("translates sections and labels in English and leaves Portuguese untouched", async () => {
     const { localizeComparison } = await import("@/i18n/data-text");
-    const { CREATOR_PLAN_COMPARISON } = await import("@/lib/plans");
+    const { PLAN_COMPARISON: CREATOR_PLAN_COMPARISON } = await import("@/lib/plans");
     expect(localizeComparison(CREATOR_PLAN_COMPARISON, "pt")).toBe(CREATOR_PLAN_COMPARISON);
     const en = localizeComparison(CREATOR_PLAN_COMPARISON, "en");
     expect(en[0].section).not.toBe(CREATOR_PLAN_COMPARISON[0].section);

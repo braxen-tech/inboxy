@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { PreviewClient } from "./preview-client";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Editor preview: only the store's admins; the page itself arrives from the editor by postMessage. */
 export default async function StorePreviewPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const auth = await requireOrgAdminWithModule(slug, "criador");
+  const auth = await requireOrgAdminWithFeature(slug, "creator_store");
   if (!auth.ok) notFound();
   return <PreviewClient />;
 }

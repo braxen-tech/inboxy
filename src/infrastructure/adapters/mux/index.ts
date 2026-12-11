@@ -94,3 +94,19 @@ export async function enableMuxLiveStream(liveStreamId: string) {
   const mux = getMuxClient();
   await mux.video.liveStreams.enable(liveStreamId);
 }
+
+export interface MuxDeliveryRow {
+  assetId: string;
+  liveStreamId: string | null;
+  deliveredSeconds: number;
+}
+
+/** Seconds watched per asset in [startSec, endSec) (Mux delivery usage report, all pages). */
+export async function listMuxDeliveryUsage(startSec: number, endSec: number): Promise<MuxDeliveryRow[]> {
+  const mux = getMuxClient();
+  const rows: MuxDeliveryRow[] = [];
+  for await (const r of mux.video.deliveryUsage.list({ timeframe: [String(startSec), String(endSec)], limit: 100 })) {
+    rows.push({ assetId: r.asset_id, liveStreamId: r.live_stream_id ?? null, deliveredSeconds: r.delivered_seconds ?? 0 });
+  }
+  return rows;
+}

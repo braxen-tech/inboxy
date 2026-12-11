@@ -17,7 +17,6 @@ import { createCheckoutSessionAction } from "@/app/(dashboard)/[orgSlug]/billing
 import {
   ANNUAL_MONTHS_CHARGED,
   PLAN_COMPARISON,
-  CREATOR_PLAN_COMPARISON,
   PLANS,
   PLAN_COMPARISON_FOOTNOTE,
   TRIAL_DAYS,
@@ -102,7 +101,7 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
   const [pendingPlan, setPendingPlan] = useState<PlanId | null>(null);
   const [, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const featured = highlightPlan ?? (plans.every((p) => PLANS[p.id].audience === "creator") ? "creator_courses" : RECOMMENDED);
+  const featured = highlightPlan ?? RECOMMENDED;
   const subscribed = !needsBillingSetup && plans.some((p) => p.isCurrent);
 
   function choose(planId: PlanId) {
@@ -235,7 +234,7 @@ export function PlanCards({ orgSlug, plans, needsBillingSetup, trialUsed, curren
           })}
 
           {/* Feature rows */}
-          {(plans.every((p) => PLANS[p.id].audience === "creator") ? CREATOR_PLAN_COMPARISON : PLAN_COMPARISON).map((group) => (
+          {PLAN_COMPARISON.map((group) => (
             <Fragment key={dataText(group.section, locale)}>
               <Box
                 role="rowheader"

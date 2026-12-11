@@ -1,7 +1,7 @@
 # AGENTS.md — como trabalhar neste repositório
 
 Inboxy é um SaaS multi-empresa: agente de IA que atende no WhatsApp, no Telegram e no chat do site, com Inbox
-humano, agenda (Google Agenda), cobrança pelo chat (Asaas, Mercado Pago, Stripe), Leads e um módulo Criador (loja, cursos). Visão geral das
+humano, agenda (Google Agenda), cobrança pelo chat (Asaas, Mercado Pago, Stripe), Leads, loja, produtos digitais e cursos. O que cada empresa vê depende só do plano. Visão geral das
 funcionalidades e do que precisa rodar em produção: [README.md](README.md). Operação: [docs/runbook.md](docs/runbook.md).
 
 ## Stack
@@ -46,13 +46,14 @@ Decisões de arquitetura: [docs/adr/](docs/adr/).
 
 - **Idioma:** toda a interface e as mensagens para o usuário em português do Brasil, tratando por "você".
   Código, nomes e comentários em inglês.
-- **Autorização:** toda server action e rota do painel começa com `requireOrgMemberWithModule` ou
-  `requireOrgAdminWithModule` (`src/lib/authz-server.ts`), passando o módulo (`atendimento` ou `criador`).
+- **Autorização:** toda server action e rota do painel começa com `requireOrgMemberWithFeature` ou
+  `requireOrgAdminWithFeature` (`src/lib/authz-server.ts`), passando os recursos do plano que liberam a ação
+  (basta um). Sem recurso, só exige membro ou admin. Não existe mais módulo empresa/criador.
   Escritas usam o client admin (`getAdminClient`) depois dessa checagem, sempre filtrando por `organization_id`.
 - **Validação:** entradas de server actions com `zod/v4`. Formulários validam na tela com o mesmo schema antes de
   enviar (`src/lib/form-schemas.ts`, campos prontos em `src/lib/validation.ts`: telefone, CPF/CNPJ com dígito
   verificador, CEP, R$, e-mail, cor). Telefone, CPF, CNPJ, CEP e dinheiro usam máscara: `MaskedTextField` (MUI) ou
-  `MaskedInput` (módulo Criador), com as regras em `src/lib/masks.ts`.
+  `MaskedInput` (loja), com as regras em `src/lib/masks.ts`.
 - **Migrações:** arquivos novos em `supabase/migrations/` com o próximo número (`000NN_nome.sql`), aditivas e
   com RLS. Nunca edite uma migração já aplicada. Aplicar em produção só com o OK do responsável.
 - **Segredos:** nunca no código nem em commits. Credenciais das empresas (tokens de canal, chaves de API, Google Agenda,

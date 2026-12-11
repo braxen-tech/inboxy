@@ -8,6 +8,7 @@ import {
   silenceHookToken,
 } from "./followups";
 import { trialEmailsWorkflow } from "./trial-emails";
+import { broadcastHookToken, broadcastWorkflow } from "./broadcast";
 
 /** Fire-and-forget: lead tracking must never fail message processing. */
 export async function requestLeadClassification(orgId: string, conversationId: string): Promise<void> {
@@ -64,4 +65,14 @@ export async function scheduleTrialEmails(orgId: string, trialStartedAtMs: numbe
   } catch (err) {
     logger.warn("Could not start trial e-mails", { orgId, error: err instanceof Error ? err.message : String(err) });
   }
+}
+
+/** "Enviar" or "Agendar" on a new campaign. Throws if the run could not start (the action marks it failed). */
+export async function startBroadcast(broadcastId: string, orgId: string): Promise<void> {
+  await start(broadcastWorkflow, [broadcastId, orgId]);
+}
+
+/** A scheduled campaign was moved or canceled: wake its run so it reads the campaign again. */
+export async function wakeBroadcast(broadcastId: string, orgId: string): Promise<void> {
+  await startOrWake(broadcastHookToken(broadcastId), () => start(broadcastWorkflow, [broadcastId, orgId]), { broadcastId });
 }

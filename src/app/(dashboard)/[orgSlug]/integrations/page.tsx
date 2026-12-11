@@ -1,3 +1,4 @@
+import type { FeatureKey } from "@/lib/plan-features";
 import type { Metadata } from "next";
 import { getOrgBySlug } from "@/lib/get-org";
 import { hasFeature } from "@/lib/plans";
@@ -168,8 +169,10 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
     getTranslations("integrations"),
   ]);
   if (!org) notFound();
-  const atendimento = auth.org.modules.includes("atendimento");
-  const criador = auth.org.modules.includes("criador");
+  const has = (f: FeatureKey) => auth.org.features.includes(f);
+  // Messaging channels (WhatsApp, Instagram...) vs only the chat on the company's page.
+  const atendimento = has("whatsapp");
+  const sells = has("digital_products") || has("courses") || has("mentoring") || has("store");
 
   const connections = await getChannelConnections(org.id);
   const wa = connections.find((c) => c.channel === "whatsapp_cloud");
@@ -342,7 +345,7 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
         </IntegrationSection>
       )}
 
-      {!atendimento && criador && (
+      {!atendimento && has("web_chat") && (
         <IntegrationSection
           title={t("conversations")}
           description={t("whereTheAiTalks")}
@@ -374,7 +377,7 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
         </IntegrationSection>
       )}
 
-      {atendimento && !locked && (
+      {has("chat_payments") && !locked && (
         <IntegrationSection
           title={t("paymentsInTheChat")}
           description={t("connectYourOwnAccount")}
@@ -432,7 +435,7 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
       )}
 
       {/* The own AI key never talks to customers, so it isn't locked: on "Conecte sua IA" it comes first. */}
-      {atendimento && (
+      {(
         <IntegrationSection title={t("artificialIntelligence")} description={t("optionalOnPlansWith")}>
         <IntegrationCard
           name={t("yourOwnAiOpenai")}
@@ -480,7 +483,7 @@ export default async function IntegrationsPage({ params, searchParams }: Props) 
         </IntegrationSection>
       )}
 
-      {criador && (
+      {sells && (
         <IntegrationSection title={t("creatorStore")} description={t("payoutsFromTheStore")}>
         <IntegrationCard
           name="Stripe"

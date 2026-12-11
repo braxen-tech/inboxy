@@ -17,7 +17,7 @@ import {
   GraduationCap,
   LayoutGrid,
   LogOut,
-  Mail,
+
   Menu,
   MessagesSquare,
   Moon,
@@ -37,6 +37,7 @@ import {
   Contact,
   ListChecks,
   House,
+  Gauge,
 } from "lucide-react";
 import AppBar from "@mui/material/AppBar";
 import Badge from "@mui/material/Badge";
@@ -65,7 +66,8 @@ export interface NavOptions {
   role: "admin" | "agent";
   isOwner: boolean;
   billingEnabled: boolean;
-  modules: readonly ("atendimento" | "criador")[];
+  /** Features of the company's plan: the menu only lists what it can use. */
+  features: readonly string[];
   unassignedCount: number;
   /** Required "Primeiros passos" still open (admins). */
   setupPending: number;
@@ -77,7 +79,7 @@ interface DashboardShellProps {
   role: "admin" | "agent";
   isOwner: boolean;
   billingEnabled?: boolean;
-  modules?: readonly ("atendimento" | "criador")[];
+  features?: readonly string[];
   unassignedCount?: number;
   setupPending?: number;
   /** Braxen staff: shows a shortcut to /admin. */
@@ -101,64 +103,63 @@ type NavItem = {
 
 function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOptions) {
   const isAdmin = nav.role === "admin";
-  const atendimento = nav.modules.includes("atendimento");
-  const criador = nav.modules.includes("criador");
+  const has = (...keys: string[]) => keys.some((k) => nav.features.includes(k));
+  const channels = has("whatsapp", "telegram", "instagram");
+  const sells = has("digital_products", "courses", "mentoring");
   const groups: { label: string; items: (NavItem | false)[] }[] = [
     {
       label: t("attendance"),
       items: [
-        atendimento && isAdmin && { href: "home", label: t("home"), icon: House },
-        atendimento && isAdmin && {
+        channels && isAdmin && { href: "home", label: t("home"), icon: House },
+        channels && isAdmin && {
           href: "getting-started",
           label: t("gettingStarted"),
           icon: ListChecks,
           badge: nav.setupPending,
         },
-        { href: "inbox", label: t("inbox"), icon: MessagesSquare, badge: nav.unassignedCount },
-        atendimento && { href: "leads", label: t("leads"), icon: Contact },
-        atendimento && isAdmin && { href: "agent", label: t("aiAgent"), icon: Bot },
-        // Products the AI agent sells in the chat (Stripe catalog): only useful with the agent.
-        atendimento && criador && isAdmin && { href: "catalog", label: t("catalog"), icon: Tag },
+        has("inbox") && { href: "inbox", label: t("inbox"), icon: MessagesSquare, badge: nav.unassignedCount },
+        has("leads") && { href: "leads", label: t("leads"), icon: Contact },
+        isAdmin && { href: "agent", label: t("aiAgent"), icon: Bot },
+        // Products the AI agent sells in the chat (Stripe catalog).
+        has("store") && isAdmin && { href: "catalog", label: t("catalog"), icon: Tag },
       ],
     },
     {
-      // Creator (influencer) product — only for companies with the "criador" module.
       label: t("store"),
-      items:
-        isAdmin && criador
-          ? [
-              {
-                href: "store",
-                label: t("myStore"),
-                overviewLabel: t("overview"),
-                icon: Store,
-                subItems: [
-                  { href: "/editor/{org}", label: t("editPage"), icon: LayoutGrid },
-                  { href: "store/analytics", label: t("analytics"), icon: BarChart3 },
-                  { href: "store/discounts", label: t("discounts"), icon: Tag },
-                ],
-              },
-              {
-                href: "products",
-                label: t("products"),
-                overviewLabel: t("digitalProducts"),
-                icon: Package,
-                subItems: [
-                  { href: "courses", label: t("courses"), icon: GraduationCap },
-                  { href: "mentoring", label: t("mentoring"), icon: Calendar },
-                ],
-              },
-              { href: "customers", label: t("customers"), icon: Users },
-              { href: "broadcasts", label: t("broadcasts"), icon: Mail },
-            ]
-          : [],
+      items: isAdmin
+        ? [
+            has("creator_store") && {
+              href: "store",
+              label: t("myStore"),
+              overviewLabel: t("overview"),
+              icon: Store,
+              subItems: [
+                { href: "/editor/{org}", label: t("editPage"), icon: LayoutGrid },
+                { href: "store/analytics", label: t("analytics"), icon: BarChart3 },
+                ...(sells ? [{ href: "store/discounts", label: t("discounts"), icon: Tag }] : []),
+              ],
+            },
+            sells && {
+              href: has("digital_products") ? "products" : has("courses") ? "courses" : "mentoring",
+              label: t("products"),
+              overviewLabel: t("digitalProducts"),
+              icon: Package,
+              subItems: [
+                ...(has("courses") ? [{ href: "courses", label: t("courses"), icon: GraduationCap }] : []),
+                ...(has("mentoring") ? [{ href: "mentoring", label: t("mentoring"), icon: Calendar }] : []),
+              ],
+            },
+            (sells || has("broadcasts")) && { href: "customers", label: t("customers"), icon: Users },
+          ]
+        : [],
     },
     {
       label: t("settings"),
       items: [
         isAdmin && { href: "integrations", label: t("integrations"), icon: Plug },
         isAdmin && { href: "team", label: t("team"), icon: UsersRound },
-        isAdmin && criador && { href: "finances", label: t("finances"), icon: Wallet },
+        isAdmin && (sells || has("chat_payments", "store")) && { href: "finances", label: t("finances"), icon: Wallet },
+        isAdmin && { href: "usage", label: t("usage"), icon: Gauge },
         nav.isOwner && nav.billingEnabled && { href: "billing", label: t("billing"), icon: CreditCard },
         isAdmin && { href: "settings", label: t("settings"), icon: Settings },
       ],
@@ -342,7 +343,7 @@ function NavList({
                   {group.items.map(({ href, label, overviewLabel, icon: ItemIcon, subItems, badge }) => {
                     const path = `/${orgSlug}/${href}`;
                     const toPath = (h: string) => (h.startsWith("/") ? h.replace("{org}", orgSlug) : `/${orgSlug}/${h}`);
-                    const subList = subItems ? [{ href, label: overviewLabel ?? label, icon: ItemIcon }, ...subItems] : [];
+                    const subList = subItems?.length ? [{ href, label: overviewLabel ?? label, icon: ItemIcon }, ...subItems] : [];
                     // A parent counts as active when the page is its own or one of its children's.
                     const active = isPathActive(pathname, path) || subList.some((s) => isPathActive(pathname, toPath(s.href)));
                     const hasSub = !mini && subList.length > 0;
@@ -591,7 +592,7 @@ export function DashboardShell({
   role,
   isOwner,
   billingEnabled = true,
-  modules = ["atendimento"],
+  features = [],
   unassignedCount = 0,
   setupPending = 0,
   isPlatformAdmin = false,
@@ -604,7 +605,7 @@ export function DashboardShell({
   const tNav = useTranslations("nav");
   const tShell = useTranslations("shell");
   const tDash = useTranslations("dashboard");
-  const nav: NavOptions = { role, isOwner, billingEnabled, modules, unassignedCount, setupPending };
+  const nav: NavOptions = { role, isOwner, billingEnabled, features, unassignedCount, setupPending };
   // The Inbox is a two-pane workspace: let it use the full width.
   const fullWidth = isPathActive(pathname, `/${orgSlug}/inbox`);
 

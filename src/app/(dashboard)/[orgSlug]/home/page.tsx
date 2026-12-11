@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { requireOrgAdminWithModule } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getHomeDashboard } from "@/application/services/home-dashboard";
 import { parseHomePeriod } from "@/lib/home-metrics";
@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function HomePage({ params, searchParams }: Props) {
   const { orgSlug } = await params;
-  const auth = await requireOrgAdminWithModule(orgSlug, "atendimento");
+  const auth = await requireOrgAdminWithFeature(orgSlug);
   if (!auth.ok) notFound();
 
   const days = parseHomePeriod((await searchParams).dias);
