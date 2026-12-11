@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { createCourseCheckout, createDigitalProductCheckout, createDirectCheckout } from "@/app/(store)/s/[slug]/actions";
+import { useCheckoutExtrasSelection } from "./checkout-extras";
 
 declare global {
   interface Window {
@@ -32,16 +33,17 @@ export function BuyButton({
   const t = useTranslations("storeSite");
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const extraKeys = useCheckoutExtrasSelection();
 
   function buy() {
     setError(null);
-    window.posthog?.capture("store_checkout_started", { orgSlug, kind: target.kind, id: target.id });
+    window.posthog?.capture("store_checkout_started", { orgSlug, kind: target.kind, id: target.id, extras: extraKeys.length });
     start(async () => {
       const r =
         target.kind === "product"
-          ? await createDigitalProductCheckout(orgSlug, target.id, promoCodeId)
+          ? await createDigitalProductCheckout(orgSlug, target.id, promoCodeId, extraKeys)
           : target.kind === "course"
-            ? await createCourseCheckout(orgSlug, target.id, promoCodeId)
+            ? await createCourseCheckout(orgSlug, target.id, promoCodeId, extraKeys)
             : await createDirectCheckout(orgSlug, target.id);
       if ("url" in r && r.url) window.location.href = r.url;
       else setError(("error" in r && r.error) || t("checkoutError"));

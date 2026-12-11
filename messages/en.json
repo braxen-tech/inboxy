@@ -570,7 +570,10 @@
     "ctaSubscribe": "Subscribe",
     "ctaBuy": "Buy",
     "perYear": "/yr",
-    "perMonth": "/mo"
+    "perMonth": "/mo",
+    "navDetails": "Details",
+    "investment": "Price",
+    "extrasTitle": "Add to your order"
   },
   "storeErrors": {
     "storeNotFound": "Store not found.",
@@ -1929,7 +1932,8 @@
     "t_gettingstarted": "Getting started",
     "t_team": "Team",
     "t_finances": "Finances",
-    "t_mentoring": "Mentoring"
+    "t_mentoring": "Mentoring",
+    "courses": "Courses"
   },
   "subscriptionActions": {
     "confirmEndTrial": "The first charge will be made now on the saved card and the plan’s full limit is unlocked. Continue?",
@@ -3631,5 +3635,33 @@
     "youVeUsedAll": "You’ve used all the sessions for this purchase.",
     "googleCalendarIsnT": "Google Calendar isn’t connected.",
     "couldnTBook": "Couldn’t book."
+  },
+  "checkoutExtras": {
+    "button": "Checkout add-on",
+    "buttonActive": "{count, plural, one {# add-on} other {# add-ons}}",
+    "title": "Checkout add-on",
+    "description": "Pick up to {max} products or courses buyers can add with one click before paying. Only active, one-time items show up.",
+    "loading": "Loading…",
+    "empty": "You don't have another active, priced, one-time product or course to offer yet.",
+    "kindCourse": "Course",
+    "kindProduct": "Digital product",
+    "specialPrice": "Special checkout price (optional)",
+    "specialPricePlaceholder": "Regular price: R$ {price}",
+    "specialPriceHelp": "Leave blank to use the regular price. It must be lower.",
+    "specialPriceInvalid": "The special price for \"{title}\" must be lower than the regular price.",
+    "maxReached": "You can offer at most {max} items.",
+    "footnote": "The platform fee also applies to add-ons sold.",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Add-on saved.",
+    "loadFailed": "Couldn't load your products.",
+    "saveFailed": "Couldn't save. Try again."
+  },
+  "checkoutExtrasErrors": {
+    "invalidData": "Invalid data.",
+    "duplicateExtra": "The same item appears twice.",
+    "notEligible": "That item can't be offered: it must be active, priced and one-time.",
+    "specialPriceTooHigh": "The special price must be lower than the regular price.",
+    "saveFailed": "Couldn't save. Try again."
   }
 }

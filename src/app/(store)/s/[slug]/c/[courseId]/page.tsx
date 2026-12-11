@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getStoreCourse, getStorefront } from "@/application/services/storefront";
 import { SalesPage } from "@/components/store/site/sales-page";
+import { getCheckoutExtras } from "@/application/services/checkout-extras";
 import { SectionTitle } from "@/components/store/site/sections";
 import { PreviewPlayer } from "@/components/store/site/preview-player";
 import { createMuxSignedToken } from "@/infrastructure/adapters/mux";
@@ -59,6 +60,7 @@ export default async function CourseSalesPage({ params }: Props) {
     }
   }
   const duration = formatDuration(course.totalSeconds);
+  const extras = course.paymentType === "recurring" ? [] : await getCheckoutExtras(getAdminClient(), store.org.id, { kind: "course", id: course.id });
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -81,6 +83,7 @@ export default async function CourseSalesPage({ params }: Props) {
         priceBrl={course.priceBrl}
         priceSuffix=""
         target={{ kind: "course", id: course.id }}
+        extras={extras}
         ctaLabel={t("joinCourse")}
         stats={[
           { value: String(course.modules.length), label: t("modules", { count: course.modules.length }) },

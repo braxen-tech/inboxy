@@ -7,6 +7,8 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { StripePaymentAdapter, syncAccountStatus } from "@/infrastructure/adapters/stripe";
 import { logger } from "@/lib/logger";
 import { recurringFor, storeReturnUrls } from "@/lib/store-checkout";
+import { encodeExtras, MAX_CHECKOUT_EXTRAS, pickSelected, type ExtraKind } from "@/lib/checkout-extras";
+import { getCheckoutExtras } from "@/application/services/checkout-extras";
 
 async function e(key: string): Promise<string> {
   const t = await getTranslations("storeErrors");
@@ -21,6 +23,24 @@ const checkoutSchema = z.object({
 
 function invalidCheckout(orgSlug: string, itemId: string, discountPromoCodeId?: string) {
   return !checkoutSchema.safeParse({ orgSlug, itemId, discountPromoCodeId: discountPromoCodeId || undefined }).success;
+}
+
+const extraKeysSchema = z.array(z.string().max(40)).max(MAX_CHECKOUT_EXTRAS).optional();
+
+/**
+ * Checkout extras the buyer ticked on the sales page, re-read from the database: only what the page offers, at
+ * the price the creator set. Extras are one-time items, so they only join one-time checkouts.
+ */
+async function resolveExtras(
+  db: ReturnType<typeof getAdminClient>,
+  orgId: string,
+  source: { kind: ExtraKind; id: string },
+  extraKeys: string[] | undefined,
+) {
+  const parsed = extraKeysSchema.safeParse(extraKeys);
+  if (!parsed.success || !parsed.data?.length) return [];
+  const offered = await getCheckoutExtras(db, orgId, source);
+  return pickSelected(offered, parsed.data);
 }
 
 async function getActiveStripeOrg(orgSlug: string) {
@@ -124,7 +144,7 @@ export async function createDirectCheckout(orgSlug: string, blockId: string) {
 }
 
 /** Creates a Stripe Checkout Session for a digital product. */
-export async function createDigitalProductCheckout(orgSlug: string, productId: string, discountPromoCodeId?: string) {
+export async function createDigitalProductCheckout(orgSlug: string, productId: string, discountPromoCodeId?: string, extraKeys?: string[]) {
   if (invalidCheckout(orgSlug, productId, discountPromoCodeId)) return { error: await e("invalidProduct") };
   const result = await getActiveStripeOrg(orgSlug);
   if ("error" in result) return result;
@@ -143,6 +163,8 @@ export async function createDigitalProductCheckout(orgSlug: string, productId: s
     return { error: await e("productUnavailable") };
   }
 
+  const extras = product.payment_type === "recurring" ? [] : await resolveExtras(db, org.id, { kind: "product", id: product.id }, extraKeys);
+
   // Purchase record is created in the webhook after payment confirmation,
   // using customer_details from the Stripe session.
   const checkoutResult = await stripe.createCheckoutSession({
@@ -155,8 +177,9 @@ export async function createDigitalProductCheckout(orgSlug: string, productId: s
         unitAmountBrl: product.price_brl,
         recurring: recurringFor(product.payment_type, product.billing_cycle),
       },
+      ...extras.map((x) => ({ productId: x.id, productName: x.title, quantity: 1, unitAmountBrl: x.priceBrl })),
     ],
-    metadata: { orgId: org.id, productId: product.id, locale: await getLocale() },
+    metadata: { orgId: org.id, productId: product.id, locale: await getLocale(), ...(extras.length ? { extras: encodeExtras(extras) } : {}) },
     mode: product.payment_type === "recurring" ? "subscription" : "payment",
     ...storeReturnUrls(orgSlug),
     ...(discountPromoCodeId ? { discountPromoCodeId } : {}),
@@ -171,7 +194,7 @@ export async function createDigitalProductCheckout(orgSlug: string, productId: s
 }
 
 /** Creates a Stripe Checkout Session for a course enrollment. */
-export async function createCourseCheckout(orgSlug: string, courseId: string, discountPromoCodeId?: string) {
+export async function createCourseCheckout(orgSlug: string, courseId: string, discountPromoCodeId?: string, extraKeys?: string[]) {
   if (invalidCheckout(orgSlug, courseId, discountPromoCodeId)) return { error: await e("invalidCourse") };
   const result = await getActiveStripeOrg(orgSlug);
   if ("error" in result) return result;
@@ -192,10 +215,15 @@ export async function createCourseCheckout(orgSlug: string, courseId: string, di
 
   // Enrollment record is created in the webhook after payment confirmation,
   // using customer_details from the Stripe session.
+  const extras = course.payment_type === "recurring" ? [] : await resolveExtras(db, org.id, { kind: "course", id: course.id }, extraKeys);
+
   const checkoutResult = await stripe.createCheckoutSession({
     stripeAccountId: org.stripe_account_id,
-    lineItems: [{ productId: course.id, productName: course.title, quantity: 1, unitAmountBrl: course.price_brl }],
-    metadata: { orgId: org.id, courseId: course.id, locale: await getLocale() },
+    lineItems: [
+      { productId: course.id, productName: course.title, quantity: 1, unitAmountBrl: course.price_brl },
+      ...extras.map((x) => ({ productId: x.id, productName: x.title, quantity: 1, unitAmountBrl: x.priceBrl })),
+    ],
+    metadata: { orgId: org.id, courseId: course.id, locale: await getLocale(), ...(extras.length ? { extras: encodeExtras(extras) } : {}) },
     mode: course.payment_type === "recurring" ? "subscription" : "payment",
     ...storeReturnUrls(orgSlug),
     ...(discountPromoCodeId ? { discountPromoCodeId } : {}),

@@ -6,6 +6,7 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { ProductForm } from "./product-form";
 import { DeleteProductButton } from "./delete-product-button";
 import { PaymentTypeToggle } from "./payment-type-toggle";
+import { CheckoutExtrasButton } from "../checkout-extras/checkout-extras-button";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("pageTitles");
@@ -44,6 +45,12 @@ export default async function ProductsPage({ params }: Props) {
     .eq("organization_id", org.id)
     .is("archived_at", null)
     .order("created_at", { ascending: false });
+  const { data: extras } = await db
+    .from("checkout_extras")
+    .select("source_id")
+    .eq("organization_id", org.id)
+    .eq("source_kind", "product");
+  const extrasCount = (id: string) => (extras ?? []).filter((x) => x.source_id === id).length;
 
   return (
     <div className="space-y-8">
@@ -71,6 +78,9 @@ export default async function ProductsPage({ params }: Props) {
                 <div className="flex items-center gap-2 mt-1">
                   <span className="text-sm font-semibold">{formatBrl(p.price_brl, tc("free"))}</span>
                   <PaymentTypeToggle orgSlug={orgSlug} productId={p.id} paymentType={p.payment_type as "one_time" | "recurring"} />
+                  {p.payment_type !== "recurring" && (
+                    <CheckoutExtrasButton orgSlug={orgSlug} sourceKind="product" sourceId={p.id} initialCount={extrasCount(p.id)} />
+                  )}
                 </div>
               </div>
               <DeleteProductButton orgSlug={orgSlug} productId={p.id} />

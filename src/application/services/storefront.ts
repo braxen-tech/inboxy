@@ -239,6 +239,7 @@ export interface CoursePage {
   description: string | null;
   imageUrl: string | null;
   priceBrl: number;
+  paymentType: string;
   modules: {
     id: string;
     title: string;
@@ -258,7 +259,7 @@ export interface CoursePage {
 export async function getStoreCourse(db: SupabaseClient, orgId: string, courseId: string): Promise<CoursePage | null> {
   const { data: course } = await db
     .from("courses")
-    .select("id, title, description, thumbnail_url, price_brl, active, archived_at")
+    .select("id, title, description, thumbnail_url, price_brl, payment_type, active, archived_at")
     .eq("id", courseId)
     .eq("organization_id", orgId)
     .maybeSingle();
@@ -295,6 +296,7 @@ export async function getStoreCourse(db: SupabaseClient, orgId: string, courseId
     description: course.description,
     imageUrl: course.thumbnail_url,
     priceBrl: Number(course.price_brl),
+    paymentType: (course.payment_type as string | null) ?? "one_time",
     modules,
     lessonCount: all.length,
     totalSeconds: all.reduce((s, l) => s + (l.durationSeconds ?? 0), 0),

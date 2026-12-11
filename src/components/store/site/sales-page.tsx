@@ -4,6 +4,8 @@ import type { Storefront } from "@/application/services/storefront";
 import { formatBrl } from "@/application/services/storefront";
 import { CreatorSiteShell } from "./creator-site-shell";
 import { BuyButton, type BuyTarget } from "./buy-button";
+import { CheckoutExtrasPicker, CheckoutExtrasProvider } from "./checkout-extras";
+import type { CheckoutExtraOffer } from "@/lib/checkout-extras";
 import { AboutSection, FaqSection, SectionTitle, TestimonialsSection } from "./sections";
 
 /**
@@ -22,6 +24,7 @@ export function SalesPage({
   target,
   ctaLabel,
   stats,
+  extras = [],
   children,
 }: {
   store: Storefront;
@@ -35,14 +38,16 @@ export function SalesPage({
   target: BuyTarget;
   ctaLabel: string;
   stats?: { value: string; label: string }[];
+  /** Other products or courses the buyer can add before paying ("order bump"). */
+  extras?: CheckoutExtraOffer[];
   children?: ReactNode;
 }) {
   const t = useTranslations("storeSite");
   const { sections, org, displayName } = store;
   const price = formatBrl(priceBrl) ?? "";
   const nav = [
-    { href: "#detalhes", label: "Detalhes" },
-    ...(sections.about.text ? [{ href: "#sobre", label: "Sobre" }] : []),
+    { href: "#detalhes", label: t("navDetails") },
+    ...(sections.about.text ? [{ href: "#sobre", label: t("navAbout") }] : []),
     ...(sections.faq.length ? [{ href: "#perguntas", label: t("navFaq") }] : []),
     { href: `/s/${org.slug}`, label: t("allProducts") },
   ];
@@ -59,6 +64,7 @@ export function SalesPage({
       chatWidgetKey={store.chatWidgetKey}
       assistant={store.assistant}
     >
+      <CheckoutExtrasProvider>
       <div className="cs-sale-page">
         <section className="cs-section cs-hero cs-sale" style={{ minHeight: 0 }}>
           <div>
@@ -90,11 +96,12 @@ export function SalesPage({
           </div>
 
           <aside className="cs-price" id="comprar">
-            <span className="cs-eyebrow">Investimento</span>
+            <span className="cs-eyebrow">{t("investment")}</span>
             <div className="cs-price__value">
               {price}
               <small>{priceSuffix}</small>
             </div>
+            <CheckoutExtrasPicker extras={extras} />
             <BuyButton orgSlug={org.slug} target={target} label={ctaLabel} promoCodeId={store.bannerPromoCodeId} className="cs-btn cs-btn--primary cs-btn--lg" />
             <ul>
               {includes.map((i) => (
@@ -126,6 +133,7 @@ export function SalesPage({
           <BuyButton orgSlug={org.slug} target={target} label={ctaLabel} promoCodeId={store.bannerPromoCodeId} className="cs-btn cs-btn--primary" />
         </div>
       </div>
+      </CheckoutExtrasProvider>
     </CreatorSiteShell>
   );
 }

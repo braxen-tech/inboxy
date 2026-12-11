@@ -1,3 +1,4 @@
+import { decodeExtras } from "@/lib/checkout-extras";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
@@ -149,16 +150,39 @@ async function handleCheckoutCompleted(
 
   if (productId) {
     await handleDigitalPurchaseConfirmed(db, org, productId, buyerEmail, buyerName, session, paymentIntentId);
+    await grantCheckoutExtras(db, org, buyerEmail, buyerName, session, paymentIntentId);
     return;
   }
 
   if (courseId) {
     await handleCourseEnrollmentConfirmed(db, org, courseId, buyerEmail, buyerName, session, paymentIntentId);
+    await grantCheckoutExtras(db, org, buyerEmail, buyerName, session, paymentIntentId);
     return;
   }
 
   if (orderId) {
     await handleOrderConfirmed(db, org, orderId, session, paymentIntentId);
+  }
+}
+
+/**
+ * Checkout extras ("order bump") the buyer added on the sales page: each one is a one-time item paid in the same
+ * session, so it gets its own purchase or enrollment linked to the same payment (a refund removes all of them).
+ */
+async function grantCheckoutExtras(
+  db: ReturnType<typeof getAdminClient>,
+  org: { id: string; slug: string; name: string | null },
+  buyerEmail: string | null,
+  buyerName: string | null,
+  session: Stripe.Checkout.Session,
+  paymentIntentId: string | null,
+) {
+  for (const extra of decodeExtras(session.metadata?.extras)) {
+    if (extra.kind === "product") {
+      await handleDigitalPurchaseConfirmed(db, org, extra.id, buyerEmail, buyerName, session, paymentIntentId, { oneTime: true });
+    } else {
+      await handleCourseEnrollmentConfirmed(db, org, extra.id, buyerEmail, buyerName, session, paymentIntentId, { oneTime: true });
+    }
   }
 }
 
@@ -170,6 +194,7 @@ async function handleDigitalPurchaseConfirmed(
   buyerName: string | null,
   session: Stripe.Checkout.Session,
   paymentIntentId: string | null,
+  opts: { oneTime?: boolean } = {},
 ) {
   if (!buyerEmail) {
     logger.warn("Stripe connect: no buyer email in session", { sessionId: session.id, productId });
@@ -199,17 +224,26 @@ async function handleDigitalPurchaseConfirmed(
     ? session.subscription
     : session.subscription?.id ?? null;
 
+  // Stripe retries webhooks: one purchase per item per checkout.
+  const { data: already } = await db
+    .from("digital_product_purchases")
+    .select("id")
+    .eq("stripe_checkout_session_id", session.id)
+    .eq("product_id", product.id)
+    .maybeSingle();
+  if (already) return;
+
   const { data: purchase, error: insertErr } = await db
     .from("digital_product_purchases")
     .insert({
       product_id: product.id,
       buyer_email: buyerEmail,
       buyer_name: buyerName ?? null,
-      payment_type: product.payment_type ?? "one_time",
+      payment_type: opts.oneTime ? "one_time" : (product.payment_type ?? "one_time"),
       status: "active",
       stripe_checkout_session_id: session.id,
       stripe_payment_intent_id: paymentIntentId,
-      stripe_subscription_id: subscriptionId,
+      stripe_subscription_id: opts.oneTime ? null : subscriptionId,
       end_user_id: existingAccount?.id ?? null,
     })
     .select("id")
@@ -251,6 +285,7 @@ async function handleCourseEnrollmentConfirmed(
   buyerName: string | null,
   session: Stripe.Checkout.Session,
   paymentIntentId: string | null,
+  opts: { oneTime?: boolean } = {},
 ) {
   if (!buyerEmail) {
     logger.warn("Stripe connect: no buyer email in session", { sessionId: session.id, courseId });
@@ -280,17 +315,26 @@ async function handleCourseEnrollmentConfirmed(
     ? session.subscription
     : session.subscription?.id ?? null;
 
+  // Stripe retries webhooks: one enrollment per course per checkout.
+  const { data: already } = await db
+    .from("course_enrollments")
+    .select("id")
+    .eq("stripe_checkout_session_id", session.id)
+    .eq("course_id", course.id)
+    .maybeSingle();
+  if (already) return;
+
   const { data: enrollment, error: insertErr } = await db
     .from("course_enrollments")
     .insert({
       course_id: course.id,
       buyer_email: buyerEmail,
       buyer_name: buyerName ?? null,
-      payment_type: course.payment_type ?? "one_time",
+      payment_type: opts.oneTime ? "one_time" : (course.payment_type ?? "one_time"),
       status: "active",
       stripe_checkout_session_id: session.id,
       stripe_payment_intent_id: paymentIntentId,
-      stripe_subscription_id: subscriptionId,
+      stripe_subscription_id: opts.oneTime ? null : subscriptionId,
       end_user_id: existingAccount?.id ?? null,
     })
     .select("id")

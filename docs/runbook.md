@@ -238,6 +238,12 @@ Variáveis em Vercel:
     acesso (status `refunded`). A taxa da plataforma não volta sozinha no reembolso.
   - Cupons ficam na conta do criador. Contas conectadas criadas antes da cobrança direta (com a plataforma pagando
     as taxas) não mudam de configuração: precisam ser recriadas.
+  - Oferta extra no checkout (order bump, tabela `checkout_extras`, migração `00076`): no produto ou no curso de
+    pagamento único, o criador escolhe até 2 outros itens ativos de pagamento único, com preço especial opcional
+    (menor que o normal). O comprador marca na página de venda antes de abrir a Stripe; o servidor relê os itens e
+    os preços do banco, todos entram na mesma sessão (a taxa da plataforma cobre o total) e o metadata leva
+    `extras` (`p:<id>,c:<id>`). O webhook cria uma compra ou matrícula por item, com o mesmo pagamento, então um
+    reembolso total remove todos. Retentativas do webhook não duplicam acesso (uma linha por item e sessão).
   As vendas usam cobranças com destino, então o checkout acontece na conta da plataforma: o endpoint é do tipo
   **"Sua conta"** (não "Contas conectadas") e assina `checkout.session.completed`, `customer.subscription.deleted` e
   `account.updated`. As assinaturas de alunos levam `kind: creator_sale` e o webhook de planos as ignora.
