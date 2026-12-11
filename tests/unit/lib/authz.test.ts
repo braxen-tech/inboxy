@@ -30,9 +30,10 @@ describe("decideDashboardAccess", () => {
     expect(decideDashboardAccess({ orgSlug: "acme", section: "inbox", role: null, features: atendimento })).toEqual({ kind: "not_found" });
   });
 
-  it("agents only reach the Inbox", () => {
+  it("agents only reach the Inbox and their own settings (password, language)", () => {
     expect(decideDashboardAccess({ orgSlug: "acme", section: "inbox", role: "agent", features: atendimento })).toEqual({ kind: "allow" });
-    for (const section of ["kb", "agent", "integrations", "team", "settings", "billing", undefined]) {
+    expect(decideDashboardAccess({ orgSlug: "acme", section: "settings", role: "agent", features: atendimento })).toEqual({ kind: "allow" });
+    for (const section of ["kb", "agent", "integrations", "team", "leads", "billing", undefined]) {
       expect(decideDashboardAccess({ orgSlug: "acme", section, role: "agent", features: atendimento })).toEqual({
         kind: "redirect",
         to: "/acme/inbox",

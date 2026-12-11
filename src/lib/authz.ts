@@ -52,7 +52,7 @@ export const SECTION_FEATURES: Record<string, readonly FeatureKey[]> = {
 export const CREATOR_PUBLIC_PREFIXES = ["s", "portal"] as const;
 
 /** Sections an agent may open. */
-export const AGENT_SECTIONS = new Set(["inbox"]);
+export const AGENT_SECTIONS = new Set(["inbox", "settings"]);
 
 export function hasAnyFeature(features: readonly FeatureKey[], needed: readonly FeatureKey[]): boolean {
   return needed.length === 0 || needed.some((f) => features.includes(f));

@@ -85,3 +85,26 @@ export const broadcastSchema = z.object({
     .optional()
     .refine((v) => !v || /^(product|course):[0-9a-f-]{36}$/i.test(v), "invalidDataCheckThe"),
 });
+
+/** Settings → Seu perfil. */
+export const profileNameSchema = z.object({
+  name: z.string().trim().min(2, "nameTooShort").max(80, "nameTooLong"),
+});
+
+/** Languages the AI can answer customers in (organizations.language). */
+export const AI_LANGUAGES = ["pt-BR", "en-US", "es"] as const;
+
+/** Settings → Empresa (admins). */
+export const orgSettingsSchema = z.object({
+  name: z.string().trim().min(2, "orgNameTooShort").max(80, "orgNameTooLong"),
+  language: z.enum(AI_LANGUAGES),
+});
+
+/** Settings → Senha. Current password is required only for accounts that already have one. */
+export const changePasswordSchema = z
+  .object({
+    current: z.string().max(72).optional(),
+    password: newPasswordSchema.shape.password,
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, { message: "As senhas não conferem.", path: ["confirm"] });

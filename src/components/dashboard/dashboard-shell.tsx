@@ -38,6 +38,7 @@ import {
   ListChecks,
   House,
   Gauge,
+  TicketPercent,
 } from "lucide-react";
 import AppBar from "@mui/material/AppBar";
 import Badge from "@mui/material/Badge";
@@ -101,16 +102,34 @@ type NavItem = {
   badge?: number;
 };
 
+/**
+ * The menu follows what people do, not which product line a screen came from: talk to people, follow them up,
+ * sell, run the public page, manage the account. Shared screens (Leads, Clientes, Produtos) live once, in the job
+ * they serve. Every item still depends only on the plan's features (plus per-company exceptions).
+ */
 function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOptions) {
   const isAdmin = nav.role === "admin";
   const has = (...keys: string[]) => keys.some((k) => nav.features.includes(k));
   const channels = has("whatsapp", "telegram", "instagram");
   const sells = has("digital_products", "courses", "mentoring");
-  const groups: { label: string; items: (NavItem | false)[] }[] = [
+
+  // Everything sold, in one place: the first available kind is the item's own page, the rest are sub-items.
+  type SubItem = { href: string; label: string; icon: Icon };
+  const productPages: SubItem[] = isAdmin
+    ? [
+        ...(has("digital_products") ? [{ href: "products", label: t("digitalProducts"), icon: Package }] : []),
+        ...(has("courses") ? [{ href: "courses", label: t("courses"), icon: GraduationCap }] : []),
+        ...(has("mentoring") ? [{ href: "mentoring", label: t("mentoring"), icon: Calendar }] : []),
+        ...(has("store") ? [{ href: "catalog", label: t("chatProducts"), icon: Tag }] : []),
+      ]
+    : [];
+  const [firstProduct, ...moreProducts] = productPages;
+
+  const groups: { label: string; items: (NavItem | false | undefined)[] }[] = [
     {
-      label: t("attendance"),
+      label: t("conversations"),
       items: [
-        channels && isAdmin && { href: "home", label: t("home"), icon: House },
+        isAdmin && { href: "home", label: t("home"), icon: House },
         channels && isAdmin && {
           href: "getting-started",
           label: t("gettingStarted"),
@@ -118,50 +137,54 @@ function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOp
           badge: nav.setupPending,
         },
         has("inbox") && { href: "inbox", label: t("inbox"), icon: MessagesSquare, badge: nav.unassignedCount },
-        has("leads") && { href: "leads", label: t("leads"), icon: Contact },
         isAdmin && { href: "agent", label: t("aiAgent"), icon: Bot },
-        // Products the AI agent sells in the chat (Stripe catalog).
-        has("store") && isAdmin && { href: "catalog", label: t("catalog"), icon: Tag },
       ],
     },
     {
-      label: t("store"),
-      items: isAdmin
-        ? [
-            has("creator_store") && {
-              href: "store",
-              label: t("myStore"),
-              overviewLabel: t("overview"),
-              icon: Store,
-              subItems: [
-                { href: "/editor/{org}", label: t("editPage"), icon: LayoutGrid },
-                { href: "store/analytics", label: t("analytics"), icon: BarChart3 },
-                ...(sells ? [{ href: "store/discounts", label: t("discounts"), icon: Tag }] : []),
-              ],
-            },
-            sells && {
-              href: has("digital_products") ? "products" : has("courses") ? "courses" : "mentoring",
-              label: t("products"),
-              overviewLabel: t("digitalProducts"),
-              icon: Package,
-              subItems: [
-                ...(has("courses") ? [{ href: "courses", label: t("courses"), icon: GraduationCap }] : []),
-                ...(has("mentoring") ? [{ href: "mentoring", label: t("mentoring"), icon: Calendar }] : []),
-              ],
-            },
-            (sells || has("broadcasts")) && { href: "customers", label: t("customers"), icon: Users },
-          ]
-        : [],
+      label: t("relationship"),
+      items: [
+        isAdmin && has("leads") && { href: "leads", label: t("leads"), icon: Contact },
+        isAdmin && (sells || has("broadcasts")) && { href: "customers", label: t("customers"), icon: Users },
+      ],
     },
     {
-      label: t("settings"),
+      label: t("sales"),
+      items: [
+        firstProduct && {
+          href: firstProduct.href,
+          label: t("products"),
+          overviewLabel: firstProduct.label,
+          icon: Package,
+          subItems: moreProducts,
+        },
+        isAdmin && sells && has("creator_store") && { href: "store/discounts", label: t("coupons"), icon: TicketPercent },
+        isAdmin && (sells || has("chat_payments", "store")) && { href: "finances", label: t("finances"), icon: Wallet },
+      ],
+    },
+    {
+      label: t("yourPage"),
+      items: [
+        isAdmin &&
+          has("creator_store") && {
+            href: "store",
+            label: t("myPage"),
+            overviewLabel: t("overview"),
+            icon: Store,
+            subItems: [
+              { href: "/editor/{org}", label: t("editPage"), icon: LayoutGrid },
+              { href: "store/analytics", label: t("analytics"), icon: BarChart3 },
+            ],
+          },
+      ],
+    },
+    {
+      label: t("account"),
       items: [
         isAdmin && { href: "integrations", label: t("integrations"), icon: Plug },
         isAdmin && { href: "team", label: t("team"), icon: UsersRound },
-        isAdmin && (sells || has("chat_payments", "store")) && { href: "finances", label: t("finances"), icon: Wallet },
         isAdmin && { href: "usage", label: t("usage"), icon: Gauge },
         nav.isOwner && nav.billingEnabled && { href: "billing", label: t("billing"), icon: CreditCard },
-        isAdmin && { href: "settings", label: t("settings"), icon: Settings },
+        { href: "settings", label: t("settings"), icon: Settings },
       ],
     },
   ];
