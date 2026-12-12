@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import {
   ConnectComponentsProvider,
@@ -9,7 +8,7 @@ import {
   ConnectBalances,
   ConnectNotificationBanner,
 } from "@stripe/react-connect-js";
-import { loadConnectAndInitialize } from "@stripe/connect-js";
+import { useStripeConnect } from "@/hooks/use-stripe-connect";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -21,41 +20,13 @@ interface FinancesPageClientProps {
   payoutsEnabled: boolean;
 }
 
-function useStripeConnect(orgSlug: string, stripeAccountId: string | null) {
-  const stripeConnectInstance = stripeAccountId
-    ? loadConnectAndInitialize({
-        publishableKey: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "",
-        fetchClientSecret: async () => {
-          const res = await fetch("/api/account-session", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              orgSlug,
-              components: {
-                // Direct charges: refunds and disputes are the creator's, handled here or in their Stripe Dashboard.
-                payments: { enabled: true, features: { refund_management: true, dispute_management: true, capture_payments: true } },
-                payouts: { enabled: true },
-                balances: { enabled: true },
-                notification_banner: { enabled: true },
-              },
-            }),
-          });
-          const data = await res.json();
-          return data.clientSecret;
-        },
-        appearance: {
-          variables: {
-            fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif",
-            fontSizeBase: "14px",
-            borderRadius: "8px",
-            colorPrimary: "hsl(221 83% 53%)",
-          },
-        },
-      })
-    : null;
-
-  return stripeConnectInstance;
-}
+const FINANCE_COMPONENTS = {
+  // Direct charges: refunds and disputes are the creator's, handled here or in their Stripe Dashboard.
+  payments: { enabled: true, features: { refund_management: true, dispute_management: true, capture_payments: true } },
+  payouts: { enabled: true },
+  balances: { enabled: true },
+  notification_banner: { enabled: true },
+};
 
 export function FinancesPageClient({
   orgSlug,
@@ -63,7 +34,7 @@ export function FinancesPageClient({
   stripeAccountStatus,
 }: FinancesPageClientProps) {
   const t = useTranslations("finances");
-  const stripeConnectInstance = useStripeConnect(orgSlug, stripeAccountId);
+  const stripeConnectInstance = useStripeConnect(orgSlug, stripeAccountId, FINANCE_COMPONENTS);
 
   if (!stripeAccountId || stripeAccountStatus === "pending") {
     return (

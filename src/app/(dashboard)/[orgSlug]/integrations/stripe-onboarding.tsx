@@ -6,7 +6,9 @@ import {
   ConnectComponentsProvider,
   ConnectAccountOnboarding,
 } from "@stripe/react-connect-js";
-import { loadConnectAndInitialize } from "@stripe/connect-js";
+import { useStripeConnect } from "@/hooks/use-stripe-connect";
+
+const ONBOARDING_COMPONENTS = { account_onboarding: { enabled: true } };
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -43,31 +45,7 @@ export function StripeOnboarding({
   const [error, setError] = useState<string | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
 
-  const stripeConnectInstance = accountId && showOnboarding
-    ? loadConnectAndInitialize({
-        publishableKey: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "",
-        fetchClientSecret: async () => {
-          const res = await fetch("/api/account-session", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              orgSlug,
-              components: { account_onboarding: { enabled: true } },
-            }),
-          });
-          const data = await res.json();
-          return data.clientSecret;
-        },
-        appearance: {
-          variables: {
-            fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif",
-            fontSizeBase: "14px",
-            borderRadius: "8px",
-            colorPrimary: "hsl(221 83% 53%)",
-          },
-        },
-      })
-    : null;
+  const stripeConnectInstance = useStripeConnect(orgSlug, accountId, ONBOARDING_COMPONENTS, showOnboarding);
 
   async function handleActivate() {
     setLoading(true);
