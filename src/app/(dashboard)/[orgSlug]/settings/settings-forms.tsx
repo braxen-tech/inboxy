@@ -3,7 +3,7 @@
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Check, Copy, KeyRound, LogOut, UserRound, Building2 } from "lucide-react";
+import { Bell, Check, Copy, KeyRound, LogOut, UserRound, Building2 } from "lucide-react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -16,10 +16,12 @@ import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import Divider from "@mui/material/Divider";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import Switch from "@mui/material/Switch";
 import { routing } from "@/i18n/routing";
 import { saveUserLocale } from "@/app/locale-actions";
 import { AI_LANGUAGES, changePasswordSchema, orgSettingsSchema, profileNameSchema } from "@/lib/form-schemas";
-import { changePassword, saveOrgSettings, saveProfileName, signOutOtherDevices } from "./actions";
+import { changePassword, saveNotificationPrefs, saveOrgSettings, saveProfileName, signOutOtherDevices } from "./actions";
 
 function Section(props: { icon: ReactNode; title: string; description: string; children: ReactNode }) {
   return (
@@ -262,6 +264,66 @@ export function OrgSettingsForm(props: { orgSlug: string; name: string; slug: st
             {pending ? t("saving") : t("save")}
           </Button>
         </div>
+      </Stack>
+    </Section>
+  );
+}
+
+/** Admins: which notices also arrive by e-mail. The bell always shows every notice. */
+export function NotificationPrefsForm(props: { orgSlug: string; events: { type: string; enabled: boolean }[] }) {
+  const t = useTranslations("settings");
+  const tn = useTranslations("notifications");
+  const router = useRouter();
+  const initial = Object.fromEntries(props.events.map((e) => [e.type, e.enabled]));
+  const [prefs, setPrefs] = useState<Record<string, boolean>>(initial);
+  const [status, setStatus] = useState<Status>(null);
+  const [pending, start] = useTransition();
+  const dirty = props.events.some((e) => prefs[e.type] !== e.enabled);
+
+  function save() {
+    setStatus(null);
+    start(async () => {
+      const res = await saveNotificationPrefs(props.orgSlug, prefs);
+      if ("error" in res) return setStatus({ kind: "error", text: res.error });
+      setStatus({ kind: "success", text: t("saved") });
+      router.refresh();
+    });
+  }
+
+  return (
+    <Section icon={<Bell size={20} />} title={tn("prefsTitle")} description={tn("prefsDescription")}>
+      <Stack spacing={0.5}>
+        {props.events.map((e) => (
+          <FormControlLabel
+            key={e.type}
+            sx={{ alignItems: "flex-start", mx: 0, py: 0.5, gap: 1.5 }}
+            control={
+              <Switch
+                checked={prefs[e.type] ?? false}
+                onChange={(_, checked) => setPrefs((p) => ({ ...p, [e.type]: checked }))}
+                sx={{ mt: -0.5 }}
+              />
+            }
+            label={
+              <div>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  {tn(`event_${e.type}`)}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {tn(`eventHelp_${e.type}`)}
+                </Typography>
+              </div>
+            }
+          />
+        ))}
+        <Box sx={{ pt: 1.5 }}>
+          <StatusAlert status={status} />
+        </Box>
+        <Box>
+          <Button variant="contained" onClick={save} disabled={!dirty || pending}>
+            {pending ? t("saving") : t("save")}
+          </Button>
+        </Box>
       </Stack>
     </Section>
   );

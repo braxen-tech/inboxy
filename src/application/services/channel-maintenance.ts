@@ -4,6 +4,7 @@ import type { EmailConfig, InstagramConfig } from "@/application/services/channe
 import { gmailAccessToken, gmailPubSubTopic, watchMailbox } from "@/infrastructure/adapters/gmail/client";
 import { refreshInstagramToken } from "@/infrastructure/adapters/meta-messaging/client";
 import { logger } from "@/lib/logger";
+import { notifyChannelDisconnected } from "@/application/services/channel-auth-failure";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Instagram tokens last 60 days; refreshing weekly leaves a wide margin for failed runs. */
@@ -28,8 +29,14 @@ interface Row<C> {
   config: C;
 }
 
-async function markError(db: SupabaseClient, id: string, message: string) {
-  await db.from("channel_connections").update({ status: "error", last_error: message }).eq("id", id);
+async function markError(db: SupabaseClient, row: { id: string; organization_id: string; channel: string }, message: string) {
+  const { data: changed } = await db
+    .from("channel_connections")
+    .update({ status: "error", last_error: message })
+    .eq("id", row.id)
+    .eq("status", "active")
+    .select("id");
+  if (changed?.length) await notifyChannelDisconnected(row, message);
 }
 
 /**
@@ -52,7 +59,7 @@ export async function runChannelMaintenance(db: SupabaseClient, secretStore: Sec
       const auth = await gmailAccessToken(secretStore.decrypt(row.config.refresh_token_enc));
       if (!auth.ok) {
         if (auth.invalidGrant) {
-          await markError(db, row.id, "O acesso ao Gmail foi removido na conta Google. Conecte o Gmail de novo.");
+          await markError(db, { ...row, channel: "email" }, "O acesso ao Gmail foi removido na conta Google. Conecte o Gmail de novo.");
         }
         logger.warn("Gmail watch renewal: token failed", { connectionId: row.id, invalidGrant: auth.invalidGrant });
         continue;

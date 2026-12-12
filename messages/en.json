@@ -4053,5 +4053,33 @@
     "error_in_use_elsewhere": "That domain is in use on another service. Remove it there and try again.",
     "error_failed": "Couldn't connect right now. Try again in a moment.",
     "error_locked": "Your plan doesn't include a custom domain."
+  },
+  "notifications": {
+    "bell": "Notifications",
+    "bellUnread": "Notifications: {count, plural, one {# unread} other {# unread}}",
+    "title": "Notifications",
+    "empty": "No notifications yet.",
+    "markAllRead": "Mark all as read",
+    "unread": "unread",
+    "prefsTitle": "E-mail alerts",
+    "prefsDescription": "Every alert shows in the bell at the top. Choose which ones also reach admins by e-mail.",
+    "event_sale_created": "New sale",
+    "eventHelp_sale_created": "Payment confirmed in the store, for a product, course or chat charge.",
+    "event_sale_refunded": "Refund",
+    "eventHelp_sale_refunded": "A sale was refunded and its access removed.",
+    "event_enrollment_created": "New student",
+    "eventHelp_enrollment_created": "Someone was enrolled in a course.",
+    "event_lead_hot": "Interested lead",
+    "eventHelp_lead_hot": "The AI noticed buying intent in a conversation.",
+    "event_handoff_requested": "Conversation handed to a human",
+    "eventHelp_handoff_requested": "Goes to whoever got the conversation, or to the whole team.",
+    "event_channel_disconnected": "Channel disconnected",
+    "eventHelp_channel_disconnected": "WhatsApp, Instagram, Telegram or Gmail stopped working.",
+    "event_ai_failure": "AI failure",
+    "eventHelp_ai_failure": "The AI could not reply and the conversation went to the Inbox.",
+    "event_domain_active": "Domain active",
+    "eventHelp_domain_active": "Your store now opens on your domain.",
+    "event_domain_error": "Domain error",
+    "eventHelp_domain_error": "Your store stopped opening on your domain."
   }
 }

@@ -1,0 +1,149 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { Bell } from "lucide-react";
+import Badge from "@mui/material/Badge";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import CircularProgress from "@mui/material/CircularProgress";
+import Divider from "@mui/material/Divider";
+import IconButton from "@mui/material/IconButton";
+import ListItemButton from "@mui/material/ListItemButton";
+import Popover from "@mui/material/Popover";
+import Typography from "@mui/material/Typography";
+import type { BellItem } from "@/application/services/notifications";
+import {
+  getBellNotifications,
+  getUnreadNotificationCount,
+  markNotificationsRead,
+} from "@/app/(dashboard)/[orgSlug]/notification-actions";
+
+const POLL_MS = 60_000;
+
+function timeAgo(iso: string, locale: string): string {
+  const diff = (new Date(iso).getTime() - Date.now()) / 1000;
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  const abs = Math.abs(diff);
+  if (abs < 60) return rtf.format(Math.round(diff), "second");
+  if (abs < 3600) return rtf.format(Math.round(diff / 60), "minute");
+  if (abs < 86_400) return rtf.format(Math.round(diff / 3600), "hour");
+  return rtf.format(Math.round(diff / 86_400), "day");
+}
+
+/** Bell in the top bar: the member's notices (sales, disconnected channels, handoffs...) with read / unread. */
+export function NotificationBell({ orgSlug, initialUnread = 0 }: { orgSlug: string; initialUnread?: number }) {
+  const t = useTranslations("notifications");
+  const locale = useLocale();
+  const router = useRouter();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [unread, setUnread] = useState(initialUnread);
+  const [items, setItems] = useState<BellItem[] | null>(null);
+  const [loading, startLoading] = useTransition();
+
+  useEffect(() => {
+    const id = window.setInterval(async () => {
+      if (document.visibilityState !== "visible") return;
+      setUnread(await getUnreadNotificationCount(orgSlug));
+    }, POLL_MS);
+    return () => window.clearInterval(id);
+  }, [orgSlug]);
+
+  function open(el: HTMLElement) {
+    setAnchor(el);
+    startLoading(async () => {
+      const res = await getBellNotifications(orgSlug);
+      if ("error" in res) return;
+      setItems(res.items);
+      setUnread(res.unread);
+    });
+  }
+
+  async function openItem(item: BellItem) {
+    if (!item.read) {
+      setItems((list) => list?.map((i) => (i.id === item.id ? { ...i, read: true } : i)) ?? null);
+      setUnread((n) => Math.max(0, n - 1));
+      await markNotificationsRead(orgSlug, [item.id]);
+    }
+    setAnchor(null);
+    if (item.link) router.push(item.link);
+  }
+
+  async function markAll() {
+    setItems((list) => list?.map((i) => ({ ...i, read: true })) ?? null);
+    setUnread(0);
+    await markNotificationsRead(orgSlug, "all");
+  }
+
+  return (
+    <>
+      <IconButton
+        aria-label={unread ? t("bellUnread", { count: unread }) : t("bell")}
+        onClick={(e) => open(e.currentTarget)}
+      >
+        <Badge color="error" badgeContent={unread} max={99} overlap="circular">
+          <Bell size={20} />
+        </Badge>
+      </IconButton>
+      <Popover
+        open={!!anchor}
+        anchorEl={anchor}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+        slotProps={{ paper: { sx: { width: 380, maxWidth: "calc(100vw - 24px)", mt: 1 } } }}
+      >
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 2, py: 1.25 }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+            {t("title")}
+          </Typography>
+          {unread > 0 && (
+            <Button size="small" onClick={markAll}>
+              {t("markAllRead")}
+            </Button>
+          )}
+        </Box>
+        <Divider />
+        <Box sx={{ maxHeight: 440, overflow: "auto" }}>
+          {items === null || (loading && !items.length) ? (
+            <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+              <CircularProgress size={22} />
+            </Box>
+          ) : items.length === 0 ? (
+            <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 4, textAlign: "center" }}>
+              {t("empty")}
+            </Typography>
+          ) : (
+            items.map((item) => (
+              <ListItemButton
+                key={item.id}
+                onClick={() => openItem(item)}
+                sx={{ alignItems: "flex-start", gap: 1.5, py: 1.25, bgcolor: item.read ? undefined : "action.hover" }}
+              >
+                <Box
+                  aria-hidden
+                  sx={{ width: 8, height: 8, mt: 0.9, borderRadius: "50%", flex: "none", bgcolor: item.read ? "transparent" : "primary.main" }}
+                />
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="body2" sx={{ fontWeight: item.read ? 400 : 600 }}>
+                    {item.title}
+                  </Typography>
+                  {item.body && (
+                    <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.25 }}>
+                      {item.body}
+                    </Typography>
+                  )}
+                  <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.25, opacity: 0.8 }}>
+                    {timeAgo(item.createdAt, locale)}
+                    {!item.read && <Box component="span" sx={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{` · ${t("unread")}`}</Box>}
+                  </Typography>
+                </Box>
+              </ListItemButton>
+            ))
+          )}
+        </Box>
+      </Popover>
+    </>
+  );
+}

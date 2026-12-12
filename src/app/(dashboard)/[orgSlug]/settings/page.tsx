@@ -7,7 +7,8 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requireOrgMemberWithFeature } from "@/lib/authz-server";
 import { hasPasswordLogin } from "@/application/services/account";
 import { AI_LANGUAGES } from "@/lib/form-schemas";
-import { OrgSettingsForm, PasswordForm, ProfileForm } from "./settings-forms";
+import { emailEnabled, sanitizeEmailPrefs, TOGGLEABLE_EVENT_TYPES } from "@/lib/notifications";
+import { NotificationPrefsForm, OrgSettingsForm, PasswordForm, ProfileForm } from "./settings-forms";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("pageTitles");
@@ -28,11 +29,12 @@ export default async function SettingsPage({ params }: Props) {
     getTranslations("settings"),
     getLocale(),
     db.from("users").select("name").eq("id", auth.user.id).maybeSingle(),
-    db.from("organizations").select("name, slug, language").eq("id", auth.org.id).single(),
+    db.from("organizations").select("name, slug, language, notification_email_prefs").eq("id", auth.org.id).single(),
     hasPasswordLogin(auth.user.id),
   ]);
   if (!org) notFound();
   const isAdmin = auth.role === "admin";
+  const emailPrefs = sanitizeEmailPrefs(org.notification_email_prefs);
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
   const language = (AI_LANGUAGES as readonly string[]).includes(org.language as string) ? (org.language as string) : "pt-BR";
 
@@ -58,6 +60,12 @@ export default async function SettingsPage({ params }: Props) {
           slug={org.slug as string}
           pageUrl={`${appUrl}/s/${org.slug}`}
           language={language}
+        />
+      )}
+      {isAdmin && (
+        <NotificationPrefsForm
+          orgSlug={orgSlug}
+          events={TOGGLEABLE_EVENT_TYPES.map((type) => ({ type, enabled: emailEnabled(type, emailPrefs) }))}
         />
       )}
     </Stack>

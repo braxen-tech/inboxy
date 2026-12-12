@@ -29,7 +29,7 @@ const DRAWER_WIDTH = 256;
 const MINI_WIDTH = 72;
 
 export interface NavOptions {
-  role: "admin" | "agent";
+  role: "admin" | "agent" | "viewer";
   isOwner: boolean;
   billingEnabled: boolean;
   /** Features of the company's plan: the menu only lists what it can use. */
@@ -42,7 +42,7 @@ export interface NavOptions {
 interface DashboardShellProps {
   orgSlug: string;
   orgName: string;
-  role: "admin" | "agent";
+  role: "admin" | "agent" | "viewer";
   isOwner: boolean;
   billingEnabled?: boolean;
   features?: readonly string[];
@@ -54,6 +54,8 @@ interface DashboardShellProps {
   trialDaysLeft?: number | null;
   userName?: string | null;
   email?: string | null;
+  /** Unread notices in the bell. */
+  unreadNotifications?: number;
   children: React.ReactNode;
 }
 
@@ -533,6 +535,7 @@ export function DashboardShell({
   trialDaysLeft = null,
   userName = null,
   email = null,
+  unreadNotifications = 0,
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
@@ -613,7 +616,7 @@ export function DashboardShell({
               <Typography noWrap sx={{ fontWeight: 600 }}>Inboxy</Typography>
               <Typography noWrap variant="caption" color="text.secondary" component="p">{orgName}</Typography>
             </Box>
-            <TopBarActions orgSlug={orgSlug} userName={userName} email={email} entries={searchEntries} compact />
+            <TopBarActions orgSlug={orgSlug} userName={userName} email={email} entries={searchEntries} unreadNotifications={unreadNotifications} compact />
           </Toolbar>
         </AppBar>
 
@@ -622,7 +625,7 @@ export function DashboardShell({
           component="header"
           sx={{ display: { xs: "none", lg: "flex" }, alignItems: "center", gap: 2, height: 60, flex: "none", px: 4, borderBottom: 1, borderColor: "divider", bgcolor: "background.default" }}
         >
-          <TopBarActions orgSlug={orgSlug} userName={userName} email={email} entries={searchEntries} />
+          <TopBarActions orgSlug={orgSlug} userName={userName} email={email} entries={searchEntries} unreadNotifications={unreadNotifications} />
         </Box>
 
         <Box component="main" sx={{ flex: 1, overflow: "auto" }}>

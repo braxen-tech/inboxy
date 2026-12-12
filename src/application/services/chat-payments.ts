@@ -18,6 +18,7 @@ import {
 import { getAppUrl } from "@/lib/app-url";
 import { isBotQueueStatus } from "@/lib/conversation-status";
 import { logger } from "@/lib/logger";
+import { emitNotification } from "@/workflows/start";
 import { refreshLeadFromOrders } from "./leads";
 import { providerChargeToPayment, upsertPayments } from "./payments-ledger";
 import { recordWebhookFailure, runWebhookEventOnce } from "./webhook-events";
@@ -290,6 +291,22 @@ export async function applyPaymentEvent(
       await refreshLeadFromOrders(db, order.contact_id as string).catch((e) =>
         logger.warn("refreshLeadFromOrders failed", { ...ctx, error: e instanceof Error ? e.message : String(e) }),
       );
+    }
+
+    if (event.status === "paid") {
+      await emitNotification({
+        type: "sale_created",
+        orgId: conn.organization_id,
+        key: `order:${order.id}`,
+        data: {
+          orderId: order.id as string,
+          itemTitle: ((order.description as string | null) ?? "").slice(0, 120) || null,
+          kindLabel: "Cobrança pelo chat",
+          amountCents: event.paidAmountCents ?? ((order.total_amount as number | null) ?? null),
+          currency: "brl",
+          provider: conn.provider ?? null,
+        },
+      });
     }
 
     if (event.status === "paid" && order.conversation_id) {

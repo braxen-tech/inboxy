@@ -226,6 +226,11 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
   sozinha ao escolher um plano (a ação antiga deixa de existir).
 - **E-mails do trial** (Resend): boas-vindas, lembrete no dia 3 se não houver canal, resumo do dia 7 (workflow
   `src/workflows/trial-emails.ts`) e aviso 3 dias antes da cobrança (`customer.subscription.trial_will_end`).
+- **Notificações** (sino no topo + e-mail): venda nova, reembolso, novo aluno, lead interessado, conversa para
+  atendimento humano, canal desconectado, falha da IA, domínio ativo ou com erro, pagamento do plano falhou e plano
+  cancelado. Vão para os admins da empresa (o handoff vai para quem recebeu a conversa); canal, falha da IA e plano
+  também por e-mail para `PLATFORM_ADMIN_EMAILS`. Cada empresa escolhe em Configurações quais chegam por e-mail.
+  Tudo fica registrado na tabela `notifications` (enviado, falhou, pulado). Detalhes no runbook.
 - **Modo piloto** (`INBOXY_PILOT_MODE=true`): legado; para encerrar o piloto, veja o runbook.
 
 ---

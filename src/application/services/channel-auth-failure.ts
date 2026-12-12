@@ -1,7 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { escapeHtml } from "@/lib/escape-html";
 import { logger } from "@/lib/logger";
-import { sendEmail } from "@/lib/send-email";
+import { emitNotification } from "@/workflows/start";
 
 const LABEL: Record<string, string> = {
   whatsapp_cloud: "WhatsApp",
@@ -20,7 +19,7 @@ export function channelAuthErrorMessage(channel: string): string {
 
 /**
  * The channel rejected our credential (expired/revoked token). Marks the connection as `error` so the AI stops
- * trying, shows the reason on the Integrations card and e-mails the owner once (only on the active → error change).
+ * trying, shows the reason on the Integrations card and notifies the admins once (only on the active → error change).
  */
 export async function markChannelAuthFailed(
   db: SupabaseClient,
@@ -42,27 +41,18 @@ export async function markChannelAuthFailed(
   });
   if (!changed?.length) return;
 
-  try {
-    const { data: org } = await db
-      .from("organizations")
-      .select("name, slug, owner_user_id")
-      .eq("id", connection.organization_id)
-      .maybeSingle();
-    if (!org?.owner_user_id) return;
-    const { data: user } = await db.auth.admin.getUserById(org.owner_user_id as string);
-    const to = user?.user?.email;
-    if (!to) return;
-    const base = (process.env.NEXT_PUBLIC_APP_URL ?? "https://inboxy.braxentech.com").replace(/\/$/, "");
-    const label = LABEL[connection.channel] ?? "canal";
-    await sendEmail({
-      to,
-      subject: `Inboxy: o ${label} parou de responder`,
-      html:
-        `<p>O ${escapeHtml(label)} de ${escapeHtml((org.name as string) ?? (org.slug as string))} foi desconectado: ${escapeHtml(message)}</p>` +
-        `<p>Enquanto isso, a IA não responde por esse canal.</p>` +
-        `<p><a href="${escapeHtml(`${base}/${org.slug}/integrations`)}">Abrir Integrações e reconectar</a></p>`,
-    });
-  } catch (err) {
-    logger.warn("Channel credential alert e-mail failed", { connectionId: connection.id, error: String(err) });
-  }
+  await notifyChannelDisconnected(connection, message);
+}
+
+/** Bell + e-mail to the company's admins (and Braxen staff) that a channel stopped. One per connection per day. */
+export async function notifyChannelDisconnected(
+  connection: { id: string; organization_id: string; channel: string },
+  reason: string,
+): Promise<void> {
+  await emitNotification({
+    type: "channel_disconnected",
+    orgId: connection.organization_id,
+    key: `${connection.id}:${new Date().toISOString().slice(0, 10)}`,
+    data: { channel: connection.channel, connectionId: connection.id, reason },
+  });
 }

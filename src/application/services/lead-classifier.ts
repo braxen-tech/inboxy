@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseLeadClassification } from "@/lib/leads";
 import { BACKGROUND_AGENT_MODEL } from "@/lib/agent-models";
 import { logger } from "@/lib/logger";
+import { emitNotification } from "@/workflows/start";
 import { applyLeadClassification } from "./leads";
 
 /** Cheap platform model: the job runs once per conversation after it goes quiet. */
@@ -97,6 +98,15 @@ export async function classifyConversationLead(
     }
     await applyLeadClassification(db, contactId, parsed);
     logger.info("Lead classified", { ...ctx, status: parsed.status, interests: parsed.interests.length });
+    // Once per contact: the first time the AI sees buying intent.
+    if (parsed.status === "interessado") {
+      await emitNotification({
+        type: "lead_hot",
+        orgId: p.orgId,
+        key: contactId,
+        data: { contactId, conversationId: p.conversationId, summary: parsed.summary || null },
+      });
+    }
     return "classified";
   } catch (err) {
     logger.error("Lead classifier failed", { ...ctx, error: err instanceof Error ? err.message : String(err) });

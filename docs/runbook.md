@@ -135,7 +135,7 @@ O `watch` do Gmail dura 7 dias: o cron diário renova quando faltam menos de 3. 
 
 - A IA transfere com a tool `transfer_to_human` quando o cliente pede uma pessoa ou quando o prompt define o gatilho. Com `assignee_name` (ex.: "financeiro → Ana Silva" no prompt), atribui direto ao membro da equipe.
 - O prompt também pode definir o momento (antes ou depois de agendar, depois de enviar um link): a IA faz as ações que vêm antes, manda a mensagem pedida e transfere no mesmo turno.
-- **E-mail de handoff** (`src/application/services/handoff-notifications.ts`, via Resend): vai para o membro atribuído ou, sem atribuição, para toda a equipe; também quando o admin atribui a outra pessoa. Não repete se a conversa já estava aberta com a mesma pessoa. Sem `RESEND_API_KEY`/`RESEND_FROM_EMAIL` o envio é pulado com aviso no log.
+- **Aviso de handoff** (`src/application/services/handoff-notifications.ts`, pelo módulo de notificações): sino + e-mail para o membro atribuído ou, sem atribuição, para toda a equipe; também quando o admin atribui a outra pessoa. Não repete se a conversa já estava aberta com a mesma pessoa. A empresa pode desligar o e-mail em Configurações. Sem `RESEND_API_KEY`/`RESEND_FROM_EMAIL` o e-mail fica `skipped` em `notifications`.
 - Agente vê **Minhas** e **Não atribuídas** e clica em **Assumir**. Admin vê tudo e usa **Atribuir a**.
 - Responder pelo Inbox tira a conversa da IA (vira `open` e atribuída a quem respondeu). **Devolver para a IA** volta para `pending`. **Nota interna** nunca vai para o cliente nem para a IA.
 - **WhatsApp, Instagram e Messenger — janela de 24h:** depois de 24h sem mensagem do cliente, o envio é bloqueado (regra da Meta). E-mail não tem janela.
@@ -330,6 +330,24 @@ curl https://your-domain.vercel.app/api/health
 # Returns 200 { "status": "healthy", "checks": {...} } or 503 "degraded" (logged as a warning)
 ```
 Point an uptime monitor (e.g. Better Stack, UptimeRobot) at `/api/health` and alert on non-200.
+
+### Notificações (sino e e-mail)
+
+Módulo único: regras em `src/lib/notifications.ts`, entrega em `src/application/services/notifications.ts`, disparo com
+`emitNotification({ type, orgId, key, data })` (`src/workflows/start.ts`), que roda o workflow `notificationWorkflow`
+fora do request (se o workflow não iniciar, entrega na hora). Nunca lança erro para quem chamou.
+
+- **Quem recebe:** admins da empresa (dono e membros admin), no sino e por e-mail. Handoff: só quem recebeu a conversa.
+  Canal desconectado, falha da IA e problemas no plano também vão por e-mail para `PLATFORM_ADMIN_EMAILS`.
+- **Deduplicação:** uma linha por `dedupe_key` (`tipo:chave`), canal e destinatário (índice único). Retentativas da
+  Stripe ou do workflow não mandam de novo; um e-mail que falhou é tentado de novo na próxima execução do mesmo evento.
+- **Auditoria:** `select event_type, channel, status, error, recipient_email, created_at from notifications where
+  organization_id = '<org>' order by created_at desc;` — `payload` guarda só ids e valores (sem e-mail, telefone ou nome).
+- **Preferências:** Configurações → Avisos por e-mail (`organizations.notification_email_prefs`). Plano com problema
+  sempre vai por e-mail.
+- **Onde cada evento nasce:** webhook Stripe Connect (venda, reembolso, matrícula), webhook de cobranças do chat
+  (Asaas/Mercado Pago), webhook Stripe da assinatura (pagamento falhou, cancelada), `markChannelAuthFailed` e manutenção
+  diária de canais, checagem diária de domínios, classificador de leads, `escalateUnprocessedMessage` (falha da IA).
 
 ### Alerta diário por e-mail
 O cron diário (`/api/cron/workflows`) monta um resumo com a mesma fonte do painel **/admin → Saúde da operação** e

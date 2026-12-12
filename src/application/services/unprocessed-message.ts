@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { handoffConversationToHuman } from "@/application/services/conversation-handoff";
 import { logger } from "@/lib/logger";
+import { emitNotification } from "@/workflows/start";
 
 /**
  * Last resort when a message could not be processed after every retry (database down, bad config, a bug):
@@ -29,6 +30,12 @@ export async function escalateUnprocessedMessage(
       status: "replied",
       sender_type: "system",
       is_internal_note: true,
+    });
+    await emitNotification({
+      type: "ai_failure",
+      orgId: p.orgId,
+      key: p.messageId,
+      data: { conversationId: p.conversationId, messageId: p.messageId },
     });
   } catch (err) {
     logger.error("Could not escalate unprocessed message", { ...ctx, error: String(err), original: p.error });

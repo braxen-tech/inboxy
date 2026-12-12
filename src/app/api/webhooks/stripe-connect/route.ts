@@ -16,6 +16,7 @@ import { pickLocale } from "@/i18n/pick-locale";
 import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
+import { emitNotification } from "@/workflows/start";
 import { recordWebhookFailure, runWebhookEventOnce } from "@/application/services/webhook-events";
 import { syncOrgStripeLedger } from "@/application/services/payments-ledger";
 
@@ -119,7 +120,7 @@ async function handleConnectEvent(
     case "charge.refunded": {
       // The creator refunded the sale in their Stripe account: a full refund removes the access it granted.
       const charge = event.data.object as Stripe.Charge;
-      if (event.account && charge.refunded) await handleSaleRefunded(db, charge);
+      if (event.account && charge.refunded) await handleSaleRefunded(db, charge, event.account);
       break;
     }
 
@@ -182,6 +183,8 @@ async function handleCheckoutCompleted(
     );
   }
 
+  await notifySale(db, org.id as string, session, { productId, courseId, orderId });
+
   if (productId) {
     await handleDigitalPurchaseConfirmed(db, org, productId, buyerEmail, buyerName, session, paymentIntentId);
     await grantCheckoutExtras(db, org, buyerEmail, buyerName, session, paymentIntentId);
@@ -201,6 +204,40 @@ async function handleCheckoutCompleted(
   if (orderId) {
     await handleOrderConfirmed(db, org, orderId, session, paymentIntentId);
   }
+}
+
+/** Bell + e-mail to the company's admins: one per checkout session (Stripe retries send nothing new). */
+async function notifySale(
+  db: ReturnType<typeof getAdminClient>,
+  orgId: string,
+  session: Stripe.Checkout.Session,
+  ids: { productId?: string; courseId?: string; orderId?: string },
+) {
+  let itemTitle: string | null = null;
+  let kindLabel = "Pedido";
+  if (ids.productId) {
+    const { data } = await db.from("digital_products").select("title").eq("id", ids.productId).eq("organization_id", orgId).maybeSingle();
+    itemTitle = (data?.title as string | undefined) ?? null;
+    kindLabel = "Produto digital";
+  } else if (ids.courseId) {
+    const { data } = await db.from("courses").select("title").eq("id", ids.courseId).eq("organization_id", orgId).maybeSingle();
+    itemTitle = (data?.title as string | undefined) ?? null;
+    kindLabel = "Curso";
+  }
+  const extras = decodeExtras(session.metadata?.extras).length;
+  await emitNotification({
+    type: "sale_created",
+    orgId,
+    key: session.id,
+    data: {
+      sessionId: session.id,
+      itemTitle: itemTitle && extras ? `${itemTitle} + ${extras} ${extras === 1 ? "item" : "itens"}` : itemTitle,
+      kindLabel: session.mode === "subscription" ? `${kindLabel} (assinatura)` : kindLabel,
+      amountCents: session.amount_total ?? null,
+      currency: session.currency ?? "brl",
+      orderId: ids.orderId ?? null,
+    },
+  });
 }
 
 /**
@@ -404,6 +441,12 @@ async function handleCourseEnrollmentConfirmed(
   });
 
   logger.info("Course enrollment activated via Stripe", { enrollmentId: enrollment.id });
+  await emitNotification({
+    type: "enrollment_created",
+    orgId: org.id,
+    key: enrollment.id as string,
+    data: { enrollmentId: enrollment.id as string, courseId: course.id as string, courseTitle: course.title as string },
+  });
   captureServerEvent("course_enrollment_activated", { enrollment_id: enrollment.id, orgId: org.id });
 }
 
@@ -445,7 +488,7 @@ async function handleCourseSubscriptionCanceled(
   logger.warn("Stripe connect: no enrollment/purchase found for canceled subscription", { subId: sub.id });
 }
 
-async function handleSaleRefunded(db: ReturnType<typeof getAdminClient>, charge: Stripe.Charge) {
+async function handleSaleRefunded(db: ReturnType<typeof getAdminClient>, charge: Stripe.Charge, account: string) {
   const paymentIntentId = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
   if (!paymentIntentId) return;
 
@@ -465,6 +508,16 @@ async function handleSaleRefunded(db: ReturnType<typeof getAdminClient>, charge:
     enrollments: enrollments?.length ?? 0,
     purchases: purchases?.length ?? 0,
   });
+
+  const { data: org } = await db.from("organizations").select("id").eq("stripe_account_id", account).maybeSingle();
+  if (org) {
+    await emitNotification({
+      type: "sale_refunded",
+      orgId: org.id as string,
+      key: charge.id,
+      data: { chargeId: charge.id, amountCents: charge.amount_refunded, currency: charge.currency },
+    });
+  }
 }
 
 async function handleOrderConfirmed(
@@ -513,45 +566,14 @@ async function handleOrderConfirmed(
     ? `R$ ${(amountTotal / 100).toFixed(2).replace(".", ",")}`
     : "";
 
-  if (!order?.conversation_id) {
-    await notifyOrgOwnerOfStoreSale(db, org, { itemsSummary, totalFormatted });
-    return;
-  }
+  // No conversation (store checkout): the admins already got the sale notice (notifySale).
+  if (!order?.conversation_id) return;
 
   await triggerAgentAfterPayment(db, {
     orgId: org.id,
     conversationId: order.conversation_id,
     itemsSummary,
     totalFormatted,
-  });
-}
-
-async function notifyOrgOwnerOfStoreSale(
-  db: ReturnType<typeof getAdminClient>,
-  org: { id: string; name: string | null },
-  params: { itemsSummary: string; totalFormatted: string },
-) {
-  const { itemsSummary, totalFormatted } = params;
-
-  const { data: owner } = await db
-    .from("users")
-    .select("email, locale")
-    .eq("organization_id", org.id)
-    .eq("role", "org_owner")
-    .maybeSingle();
-
-  if (!owner?.email) return;
-  const t = await getTranslations({ locale: pickLocale(owner.locale as string | null, null), namespace: "purchaseEmail" });
-
-  await sendEmail({
-    to: owner.email,
-    subject: `${t("saleSubject")}${totalFormatted ? ` — ${totalFormatted}` : ""}`,
-    html: `
-      <p>${t("saleBody")}</p>
-      <p><strong>${t("items")}</strong> ${escapeHtml(itemsSummary || t("notInformed"))}</p>
-      ${totalFormatted ? `<p><strong>${t("amount")}</strong> ${totalFormatted}</p>` : ""}
-      <p>${t("saleNext")}</p>
-    `,
   });
 }
 

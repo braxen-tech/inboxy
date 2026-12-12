@@ -4053,5 +4053,33 @@
     "error_in_use_elsewhere": "Esse domínio já está em uso em outro serviço. Remova ele de lá e tente de novo.",
     "error_failed": "Não foi possível conectar agora. Tente de novo em instantes.",
     "error_locked": "O seu plano não inclui domínio próprio."
+  },
+  "notifications": {
+    "bell": "Notificações",
+    "bellUnread": "Notificações: {count, plural, one {# não lida} other {# não lidas}}",
+    "title": "Notificações",
+    "empty": "Nenhuma notificação por enquanto.",
+    "markAllRead": "Marcar todas como lidas",
+    "unread": "não lida",
+    "prefsTitle": "Avisos por e-mail",
+    "prefsDescription": "Todos os avisos aparecem no sino do topo. Escolha quais também chegam por e-mail para os administradores.",
+    "event_sale_created": "Venda nova",
+    "eventHelp_sale_created": "Pagamento confirmado na loja, em produto, curso ou cobrança pelo chat.",
+    "event_sale_refunded": "Reembolso",
+    "eventHelp_sale_refunded": "Uma venda foi reembolsada e o acesso foi removido.",
+    "event_enrollment_created": "Novo aluno",
+    "eventHelp_enrollment_created": "Alguém foi matriculado em um curso.",
+    "event_lead_hot": "Lead interessado",
+    "eventHelp_lead_hot": "A IA percebeu intenção de compra em uma conversa.",
+    "event_handoff_requested": "Conversa para atendimento humano",
+    "eventHelp_handoff_requested": "Vai para quem recebeu a conversa ou para a equipe toda.",
+    "event_channel_disconnected": "Canal desconectado",
+    "eventHelp_channel_disconnected": "WhatsApp, Instagram, Telegram ou Gmail parou de funcionar.",
+    "event_ai_failure": "Falha da IA",
+    "eventHelp_ai_failure": "A IA não conseguiu responder e a conversa foi para o Inbox.",
+    "event_domain_active": "Domínio ativo",
+    "eventHelp_domain_active": "Sua loja passou a abrir no seu domínio.",
+    "event_domain_error": "Domínio com erro",
+    "eventHelp_domain_error": "Sua loja parou de abrir no seu domínio."
   }
 }

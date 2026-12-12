@@ -9,6 +9,8 @@ import {
 } from "./followups";
 import { trialEmailsWorkflow } from "./trial-emails";
 import { broadcastHookToken, broadcastWorkflow } from "./broadcast";
+import { notificationWorkflow } from "./notifications";
+import type { NotificationEvent } from "@/lib/notifications";
 
 /** Fire-and-forget: lead tracking must never fail message processing. */
 export async function requestLeadClassification(orgId: string, conversationId: string): Promise<void> {
@@ -75,4 +77,34 @@ export async function startBroadcast(broadcastId: string, orgId: string): Promis
 /** A scheduled campaign was moved or canceled: wake its run so it reads the campaign again. */
 export async function wakeBroadcast(broadcastId: string, orgId: string): Promise<void> {
   await startOrWake(broadcastHookToken(broadcastId), () => start(broadcastWorkflow, [broadcastId, orgId]), { broadcastId });
+}
+
+/**
+ * Something important happened (sale, refund, disconnected channel...): notify the company's admins in the bell and by
+ * e-mail, out of the request. Never throws. If the workflow cannot start, delivers right here (still idempotent).
+ */
+export async function emitNotification(event: NotificationEvent): Promise<void> {
+  try {
+    await start(notificationWorkflow, [event]);
+    return;
+  } catch (err) {
+    logger.warn("Could not start notification workflow, delivering inline", {
+      orgId: event.orgId,
+      type: event.type,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+  try {
+    const [{ deliverNotification }, { getAdminClient }] = await Promise.all([
+      import("@/application/services/notifications"),
+      import("@/infrastructure/repositories/supabase-clients"),
+    ]);
+    await deliverNotification(getAdminClient(), event);
+  } catch (err) {
+    logger.error("Notification delivery failed", {
+      orgId: event.orgId,
+      type: event.type,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
 }

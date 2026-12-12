@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/send-email", () => ({ sendEmail: vi.fn(async () => undefined) }));
+vi.mock("@/workflows/start", () => ({ emitNotification: vi.fn(async () => undefined) }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
 import { channelAuthErrorMessage, markChannelAuthFailed } from "@/application/services/channel-auth-failure";
-import { sendEmail } from "@/lib/send-email";
+import { emitNotification } from "@/workflows/start";
 
 function fakeDb(changedRows: { id: string }[]) {
   const update = vi.fn();
@@ -30,18 +30,20 @@ function fakeDb(changedRows: { id: string }[]) {
 const conn = { id: "c1", organization_id: "o1", channel: "whatsapp_cloud" };
 
 describe("markChannelAuthFailed", () => {
-  it("marks the connection as error and e-mails the owner on the first failure", async () => {
+  it("marks the connection as error and notifies the admins on the first failure", async () => {
     const { db, update } = fakeDb([{ id: "c1" }]);
     await markChannelAuthFailed(db, conn, "Error validating access token");
     expect(update).toHaveBeenCalledWith({ status: "error", last_error: channelAuthErrorMessage("whatsapp_cloud") });
-    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "dono@example.com" }));
+    expect(emitNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "channel_disconnected", orgId: "o1", data: expect.objectContaining({ channel: "whatsapp_cloud" }) }),
+    );
   });
 
-  it("does not e-mail again when the connection was already in error", async () => {
-    vi.mocked(sendEmail).mockClear();
+  it("does not notify again when the connection was already in error", async () => {
+    vi.mocked(emitNotification).mockClear();
     const { db } = fakeDb([]);
     await markChannelAuthFailed(db, conn, "expired");
-    expect(sendEmail).not.toHaveBeenCalled();
+    expect(emitNotification).not.toHaveBeenCalled();
   });
 
   it("names the channel in the message", () => {

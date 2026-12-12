@@ -8,6 +8,7 @@ import { requireOrgAdminWithFeature, requireOrgMemberWithFeature } from "@/lib/a
 import { changePasswordSchema, orgSettingsSchema, profileNameSchema } from "@/lib/form-schemas";
 import { logger } from "@/lib/logger";
 import { hasPasswordLogin } from "@/application/services/account";
+import { sanitizeEmailPrefs } from "@/lib/notifications";
 
 type Result = { ok: true } | { error: string };
 
@@ -76,4 +77,23 @@ export async function saveOrgSettings(orgSlug: string, input: z.input<typeof org
     .update({ name: parsed.data.name, language: parsed.data.language })
     .eq("id", auth.org.id);
   return error ? { error: await msg("saveFailed") } : { ok: true };
+}
+
+const notificationPrefsSchema = z.record(z.string().max(60), z.boolean());
+
+/** Which notices also go by e-mail to the company's admins (the bell always shows them). */
+export async function saveNotificationPrefs(orgSlug: string, input: Record<string, boolean>): Promise<Result> {
+  const auth = await requireOrgAdminWithFeature(orgSlug);
+  if (!auth.ok) return { error: auth.error };
+  const parsed = notificationPrefsSchema.safeParse(input);
+  if (!parsed.success) return { error: await msg("invalid") };
+  const { error } = await getAdminClient()
+    .from("organizations")
+    .update({ notification_email_prefs: sanitizeEmailPrefs(parsed.data) })
+    .eq("id", auth.org.id);
+  if (error) {
+    logger.warn("saveNotificationPrefs failed", { orgId: auth.org.id, error: error.message });
+    return { error: await msg("saveFailed") };
+  }
+  return { ok: true };
 }

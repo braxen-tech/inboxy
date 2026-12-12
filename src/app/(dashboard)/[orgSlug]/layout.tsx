@@ -8,6 +8,7 @@ import { isPlatformAdminEmail } from "@/lib/authz";
 import { countUnassignedConversations } from "@/application/services/inbox";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getOnboardingState } from "@/application/services/onboarding";
+import { countUnreadNotifications } from "@/application/services/notifications";
 import { pendingRequiredSteps } from "@/lib/onboarding";
 import { trialDaysLeft } from "@/lib/plans";
 import { SuspendedNotice } from "@/components/dashboard/suspended-notice";
@@ -34,11 +35,12 @@ export default async function DashboardLayout({ children, params }: LayoutProps)
   }
 
   const atendimento = org.features.includes("whatsapp");
-  const [unassignedCount, setupPending] = await Promise.all([
+  const [unassignedCount, setupPending, unreadNotifications] = await Promise.all([
     countUnassignedConversations(org.id),
     atendimento && role === "admin"
       ? getOnboardingState(getAdminClient(), org.id, org.owner_user_id).then(pendingRequiredSteps)
       : Promise.resolve(0),
+    countUnreadNotifications(getAdminClient(), org.id, user.id).catch(() => 0),
   ]);
 
   return (
@@ -65,6 +67,7 @@ export default async function DashboardLayout({ children, params }: LayoutProps)
           trialDaysLeft={trialDaysLeft(org)}
           userName={(user.user_metadata?.full_name as string | undefined) ?? null}
           email={user.email ?? null}
+          unreadNotifications={unreadNotifications}
         >
           {children}
         </DashboardShell>

@@ -11,23 +11,37 @@ function getClient(): Resend | null {
 }
 
 export async function sendEmail(input: { to: string; subject: string; html: string }): Promise<void> {
+  await trySendEmail(input);
+}
+
+export type SendEmailResult = { ok: true; id: string | null } | { ok: false; skipped: boolean; error: string };
+
+/** Same as sendEmail, but says whether Resend accepted it (for the notifications audit trail). Never throws. */
+export async function trySendEmail(input: { to: string; subject: string; html: string }): Promise<SendEmailResult> {
   const resend = getClient();
   const from = process.env.RESEND_FROM_EMAIL?.trim();
 
   if (!resend || !from) {
     logger.warn("sendEmail: RESEND_API_KEY or RESEND_FROM_EMAIL not configured, skipping", { to: input.to });
-    return;
+    return { ok: false, skipped: true, error: "e-mail not configured" };
   }
 
-  const { error } = await resend.emails.send({
-    from,
-    to: input.to,
-    subject: input.subject,
-    html: input.html,
-  });
-
-  if (error) {
-    logger.error("sendEmail failed", { to: input.to, error: error.message });
+  try {
+    const { data, error } = await resend.emails.send({
+      from,
+      to: input.to,
+      subject: input.subject,
+      html: input.html,
+    });
+    if (error) {
+      logger.error("sendEmail failed", { to: input.to, error: error.message });
+      return { ok: false, skipped: false, error: error.message };
+    }
+    return { ok: true, id: data?.id ?? null };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    logger.error("sendEmail failed", { to: input.to, error: message });
+    return { ok: false, skipped: false, error: message };
   }
 }
 

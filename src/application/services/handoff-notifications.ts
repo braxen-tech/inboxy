@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { listTeamMembers } from "@/application/services/team";
-import { sendEmail } from "@/lib/send-email";
+import { emitNotification } from "@/workflows/start";
 import { handoffEmail, type HandoffTrigger } from "@/lib/handoff-email-content";
 import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
@@ -66,7 +66,7 @@ export interface NotifyHandoffParams {
 }
 
 /**
- * E-mails whoever must pick up the conversation: the assigned member, or the whole team when it lands in the
+ * Notifies (bell + e-mail) whoever must pick up the conversation: the assigned member, or the whole team when it lands in the
  * unassigned queue. Best effort: it never throws, so a mail failure never blocks the handoff.
  */
 export async function notifyHandoff(db: SupabaseClient, p: NotifyHandoffParams): Promise<void> {
@@ -106,7 +106,17 @@ export async function notifyHandoff(db: SupabaseClient, p: NotifyHandoffParams):
       conversationUrl: `${appBaseUrl()}/${org.slug}/inbox?c=${p.conversationId}`,
     });
 
-    await Promise.all(to.map((email) => sendEmail({ to: email, subject, html })));
+    const targets = p.assigneeUserId ? members.filter((m) => m.userId === p.assigneeUserId) : members;
+    // Bell for each of them; e-mail with the handoff template unless the company turned these e-mails off.
+    await emitNotification({
+      type: "handoff_requested",
+      orgId: p.orgId,
+      key: `${p.conversationId}:${p.assigneeUserId ?? "queue"}:${Math.floor(Date.now() / 60_000)}`,
+      data: { conversationId: p.conversationId, contactName, trigger: p.trigger },
+      userIds: targets.map((m) => m.userId),
+      excludeUserId: p.assignedByUserId ?? null,
+      email: { subject, html },
+    });
     captureServerEvent("handoff_email_sent", {
       orgId: p.orgId,
       conversationId: p.conversationId,

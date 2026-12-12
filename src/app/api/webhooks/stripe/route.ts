@@ -5,7 +5,7 @@ import { getStripe } from "@/infrastructure/adapters/stripe";
 import { PLANS } from "@/lib/plans";
 import { isStaleSubscriptionEvent, planFromSubscription, platformSubscriptionFields, isPlatformSubscription } from "@/lib/stripe-plan";
 import { sendTrialEndingEmail } from "@/application/services/trial-emails";
-import { scheduleTrialEmails } from "@/workflows/start";
+import { emitNotification, scheduleTrialEmails } from "@/workflows/start";
 import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
@@ -106,6 +106,7 @@ async function handleBillingEvent(db: Db, event: Stripe.Event) {
       await updateOrg(db, { column: "id", value: orgId }, { subscription_status: "canceled", message_quota: 0, subscription_cancel_at: null });
       logger.info("Stripe billing: subscription canceled", { orgId });
       captureServerEvent("platform_subscription_canceled", { orgId });
+      await emitNotification({ type: "plan_canceled", orgId, key: sub.id, data: { subscriptionId: sub.id } });
       break;
     }
 
@@ -140,6 +141,15 @@ async function handleBillingEvent(db: Db, event: Stripe.Event) {
       await updateOrg(db, { column: "stripe_customer_id", value: customerId }, { subscription_status: "past_due" });
       logger.warn("Stripe billing: payment failed", { customerId });
       captureServerEvent("platform_payment_failed", { customerId });
+      const { data: org } = await db.from("organizations").select("id").eq("stripe_customer_id", customerId).maybeSingle();
+      if (org) {
+        await emitNotification({
+          type: "plan_payment_failed",
+          orgId: org.id as string,
+          key: invoice.id ?? `${customerId}:${event.id}`,
+          data: { invoiceId: invoice.id ?? null, amountCents: invoice.amount_due, currency: invoice.currency, attempt: invoice.attempt_count },
+        });
+      }
       break;
     }
 

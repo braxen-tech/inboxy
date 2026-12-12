@@ -9,6 +9,7 @@ import {
   type VercelDomainState,
 } from "@/lib/custom-domain";
 import { VercelApiError, type VercelDomainsClient } from "@/infrastructure/adapters/vercel/domains-client";
+import { emitNotification } from "@/workflows/start";
 
 export interface StoreDomainRow {
   id: string;
@@ -124,7 +125,20 @@ export async function refreshStoreDomain(db: SupabaseClient, client: VercelDomai
     };
   }
   const { data } = await db.from("store_domains").update(patch).eq("id", row.id).select(COLUMNS).single();
-  return (data as StoreDomainRow | null) ?? row;
+  const next = (data as StoreDomainRow | null) ?? row;
+  await notifyDomainChange(row, next);
+  return next;
+}
+
+/** Tells the admins when the store starts (or stops) opening on its own domain. One notice per change per day. */
+async function notifyDomainChange(before: StoreDomainRow, after: StoreDomainRow): Promise<void> {
+  if (before.status === after.status || (after.status !== "active" && after.status !== "error")) return;
+  await emitNotification({
+    type: after.status === "active" ? "domain_active" : "domain_error",
+    orgId: after.organization_id,
+    key: `${after.id}:${after.status}:${new Date().toISOString().slice(0, 10)}`,
+    data: { domain: after.domain, domainId: after.id, reason: after.last_error ?? null },
+  });
 }
 
 export async function removeStoreDomain(db: SupabaseClient, client: VercelDomainsClient, orgId: string): Promise<void> {
