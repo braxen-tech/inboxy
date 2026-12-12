@@ -10,6 +10,7 @@ import {
 } from "@/lib/custom-domain";
 import { VercelApiError, type VercelDomainsClient } from "@/infrastructure/adapters/vercel/domains-client";
 import { emitNotification } from "@/workflows/start";
+import { logger } from "@/lib/logger";
 
 export interface StoreDomainRow {
   id: string;
@@ -83,10 +84,14 @@ export async function connectStoreDomain(
   try {
     state = await client.addDomain(domain);
   } catch (e) {
-    if (e instanceof VercelApiError && (e.status === 409 || e.status === 403)) return { ok: false, error: "in_use_elsewhere" };
-    if (e instanceof VercelApiError && e.status === 400) return { ok: false, error: "invalid" };
-    console.error("custom-domains: add failed", e);
-    return { ok: false, error: "failed" };
+    logger.warn("custom-domains: Vercel refused the domain", {
+      orgId,
+      domain,
+      status: e instanceof VercelApiError ? e.status : undefined,
+      code: e instanceof VercelApiError ? e.code : undefined,
+      error: e,
+    });
+    return { ok: false, error: addErrorFor(e) };
   }
   const config = await client.getConfig(domain).catch(() => null);
 
@@ -186,4 +191,16 @@ export async function findStoreByHost(db: SupabaseClient, host: string): Promise
   hostCache.set(host, { at: Date.now(), value });
   if (hostCache.size > 5000) hostCache.clear();
   return value;
+}
+
+/**
+ * What a refused add means for the company. 409, or a 403 about the domain itself, is a domain attached to another
+ * Vercel account; any other 401/403 is our token (wrong scope or team), which the company can't fix: "failed".
+ */
+export function addErrorFor(e: unknown): ConnectError {
+  if (!(e instanceof VercelApiError)) return "failed";
+  if (e.status === 409) return "in_use_elsewhere";
+  if (e.status === 403 && /domain/i.test(e.code)) return "in_use_elsewhere";
+  if (e.status === 400) return "invalid";
+  return "failed";
 }
