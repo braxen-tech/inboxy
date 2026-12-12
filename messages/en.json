@@ -866,7 +866,13 @@
     "collapse": "Collapse menu",
     "trialToday": "Your free trial ends today.",
     "trialDays": "Your free trial ends in {count, plural, one {# day} other {# days}}.",
-    "seeSubscription": "See subscription"
+    "seeSubscription": "See subscription",
+    "search": "Search",
+    "searchPlaceholder": "Search pages…",
+    "searchEmpty": "Nothing found.",
+    "accountMenu": "Account menu",
+    "profileAndSettings": "Profile and settings",
+    "stripeCatalog": "Stripe items"
   },
   "inbox": {
     "tab_mine": "Mine",

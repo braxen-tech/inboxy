@@ -1,12 +1,9 @@
 "use client";
 
-import { saveUserLocale } from "@/app/locale-actions";
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import posthog from "posthog-js";
-import { useLocale, useTranslations } from "next-intl";
-import { useTheme as useColorMode } from "next-themes";
+import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import {
   BarChart3,
   Bot,
@@ -16,11 +13,9 @@ import {
   CreditCard,
   GraduationCap,
   LayoutGrid,
-  LogOut,
 
   Menu,
   MessagesSquare,
-  Moon,
   Package,
   PanelLeftClose,
   PanelLeftOpen,
@@ -28,7 +23,6 @@ import {
   Settings,
   ShieldCheck,
   Store,
-  Sun,
   Tag,
   Users,
   UsersRound,
@@ -57,8 +51,8 @@ import Toolbar from "@mui/material/Toolbar";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { styled, type CSSObject, type Theme } from "@mui/material/styles";
-import { routing } from "@/i18n/routing";
 import { BRAND } from "@/theme/mui-theme";
+import { TopBarActions, resolveNavHref, type SearchEntry } from "@/components/dashboard/top-bar";
 
 const DRAWER_WIDTH = 256;
 const MINI_WIDTH = 72;
@@ -87,6 +81,8 @@ interface DashboardShellProps {
   isPlatformAdmin?: boolean;
   /** Whole days left in the free trial (null when not trialing). */
   trialDaysLeft?: number | null;
+  userName?: string | null;
+  email?: string | null;
   children: React.ReactNode;
 }
 
@@ -120,7 +116,6 @@ function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOp
         ...(has("digital_products") ? [{ href: "products", label: t("digitalProducts"), icon: Package }] : []),
         ...(has("courses") ? [{ href: "courses", label: t("courses"), icon: GraduationCap }] : []),
         ...(has("mentoring") ? [{ href: "mentoring", label: t("mentoring"), icon: Calendar }] : []),
-        ...(has("store") ? [{ href: "catalog", label: t("chatProducts"), icon: Tag }] : []),
       ]
     : [];
   const [firstProduct, ...moreProducts] = productPages;
@@ -452,60 +447,6 @@ function NavList({
   );
 }
 
-function FooterActions({ mini }: { mini: boolean }) {
-  const tCommon = useTranslations("common");
-  const tShell = useTranslations("shell");
-  const locale = useLocale();
-  const router = useRouter();
-  const [, startTransition] = useTransition();
-  const { resolvedTheme, setTheme } = useColorMode();
-  const isDark = resolvedTheme === "dark";
-
-  function signOut() {
-    if (process.env.NEXT_PUBLIC_POSTHOG_KEY) posthog.reset();
-    const form = document.createElement("form");
-    form.method = "POST";
-    form.action = "/api/auth/signout";
-    document.body.appendChild(form);
-    form.submit();
-  }
-
-  function cycleLocale() {
-    const locales = routing.locales as readonly string[];
-    const next = locales[(locales.indexOf(locale) + 1) % locales.length];
-    document.cookie = `NEXT_LOCALE=${next}; path=/; max-age=31536000; SameSite=Lax`;
-    startTransition(async () => {
-      await saveUserLocale(next);
-      router.refresh();
-    });
-  }
-
-  return (
-    <List>
-      <ListItem disablePadding sx={{ display: "block" }}>
-        <MiniTooltip mini={mini} title={tCommon("sair")}>
-          <ListItemButton onClick={signOut} sx={itemButtonSx(mini)} aria-label={mini ? tCommon("sair") : undefined}>
-            <ListItemIcon sx={itemIconSx(mini)}><LogOut size={20} aria-hidden /></ListItemIcon>
-            <ListItemText primary={tCommon("sair")} sx={{ opacity: mini ? 0 : 1 }} />
-          </ListItemButton>
-        </MiniTooltip>
-      </ListItem>
-      <Box sx={{ display: "flex", flexDirection: mini ? "column" : "row", alignItems: "center", gap: 0.5, px: mini ? 0 : 1.5 }}>
-        <Tooltip title={tShell("language")} placement={mini ? "right" : "top"}>
-          <IconButton size="small" onClick={cycleLocale} sx={{ fontSize: 12, fontWeight: 700, width: 34, height: 34 }}>
-            {locale.toUpperCase()}
-          </IconButton>
-        </Tooltip>
-        <Tooltip title={isDark ? tShell("lightTheme") : tShell("darkTheme")} placement={mini ? "right" : "top"}>
-          <IconButton size="small" onClick={() => setTheme(isDark ? "light" : "dark")}>
-            {isDark ? <Sun size={16} /> : <Moon size={16} />}
-          </IconButton>
-        </Tooltip>
-      </Box>
-    </List>
-  );
-}
-
 function DrawerContent({
   orgSlug,
   orgName,
@@ -603,8 +544,6 @@ function DrawerContent({
         )}
       </Box>
 
-      <Divider />
-      <FooterActions mini={mini} />
     </Box>
   );
 }
@@ -620,6 +559,8 @@ export function DashboardShell({
   setupPending = 0,
   isPlatformAdmin = false,
   trialDaysLeft = null,
+  userName = null,
+  email = null,
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
@@ -627,10 +568,19 @@ export function DashboardShell({
   const mini = useStored(MINI_KEY) === "1";
   const tNav = useTranslations("nav");
   const tShell = useTranslations("shell");
-  const tDash = useTranslations("dashboard");
   const nav: NavOptions = { role, isOwner, billingEnabled, features, unassignedCount, setupPending };
   // The Inbox is a two-pane workspace: let it use the full width.
   const fullWidth = isPathActive(pathname, `/${orgSlug}/inbox`);
+  const searchEntries: SearchEntry[] = buildNavGroups(tNav, nav).flatMap((g) =>
+    g.items.flatMap((i) => [
+      { href: resolveNavHref(orgSlug, i.href), label: i.overviewLabel ?? i.label, group: g.label, icon: i.icon },
+      ...(i.subItems ?? []).map((sub) => ({ href: resolveNavHref(orgSlug, sub.href), label: sub.label, group: i.label, icon: sub.icon })),
+    ]),
+  );
+  // Items registered straight in the creator's Stripe account: no menu entry anymore, still reachable by search.
+  if (features.includes("store") && role === "admin") {
+    searchEntries.push({ href: `/${orgSlug}/catalog`, label: tShell("stripeCatalog"), group: tNav("sales"), icon: Tag });
+  }
 
   return (
     <Box
@@ -691,9 +641,17 @@ export function DashboardShell({
               <Typography noWrap sx={{ fontWeight: 600 }}>Inboxy</Typography>
               <Typography noWrap variant="caption" color="text.secondary" component="p">{orgName}</Typography>
             </Box>
-            <Chip size="small" variant="outlined" label={role === "admin" ? tDash("roleAdmin") : tDash("roleAgent")} />
+            <TopBarActions orgSlug={orgSlug} userName={userName} email={email} entries={searchEntries} compact />
           </Toolbar>
         </AppBar>
+
+        {/* Desktop top bar: search and the account menu. */}
+        <Box
+          component="header"
+          sx={{ display: { xs: "none", lg: "flex" }, alignItems: "center", gap: 2, height: 60, flex: "none", px: 4, borderBottom: 1, borderColor: "divider", bgcolor: "background.default" }}
+        >
+          <TopBarActions orgSlug={orgSlug} userName={userName} email={email} entries={searchEntries} />
+        </Box>
 
         <Box component="main" sx={{ flex: 1, overflow: "auto" }}>
           {/* Not on the Inbox: its two panes are sized to the full viewport height. */}
@@ -715,7 +673,7 @@ export function DashboardShell({
           <Box
             sx={
               fullWidth
-                ? { width: "100%", height: { xs: "calc(100vh - 56px)", lg: "100vh" } }
+                ? { width: "100%", height: { xs: "calc(100vh - 56px)", lg: "calc(100vh - 60px)" } }
                 // Content uses the whole width next to the menu, so it grows when the menu collapses.
                 : { width: "100%", px: { xs: 2, sm: 3, lg: 4 }, py: { xs: 3, sm: 4 } }
             }

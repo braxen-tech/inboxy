@@ -63,6 +63,8 @@ export default async function DashboardLayout({ children, params }: LayoutProps)
           setupPending={setupPending}
           isPlatformAdmin={isPlatformAdminEmail(user.email)}
           trialDaysLeft={trialDaysLeft(org)}
+          userName={(user.user_metadata?.full_name as string | undefined) ?? null}
+          email={user.email ?? null}
         >
           {children}
         </DashboardShell>

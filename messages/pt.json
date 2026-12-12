@@ -866,7 +866,13 @@
     "collapse": "Recolher menu",
     "trialToday": "Seu teste grátis termina hoje.",
     "trialDays": "Seu teste grátis termina em {count, plural, one {# dia} other {# dias}}.",
-    "seeSubscription": "Ver assinatura"
+    "seeSubscription": "Ver assinatura",
+    "search": "Buscar",
+    "searchPlaceholder": "Buscar páginas…",
+    "searchEmpty": "Nada encontrado.",
+    "accountMenu": "Menu da conta",
+    "profileAndSettings": "Perfil e configurações",
+    "stripeCatalog": "Itens da Stripe"
   },
   "inbox": {
     "tab_mine": "Minhas",
