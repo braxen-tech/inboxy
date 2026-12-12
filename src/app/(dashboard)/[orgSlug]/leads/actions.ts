@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getLeadDetail, type LeadDetail } from "@/application/services/leads";
-import { requireOrgAdminWithFeature, requireOrgMemberWithFeature } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature, requireOrgPermission } from "@/lib/authz-server";
 import { moveLeadToStage, saveLeadStages } from "@/application/services/lead-stages";
 import { MAX_STAGES } from "@/lib/lead-stages";
 
@@ -22,7 +22,7 @@ export async function getLeadDetailAction(
 ): Promise<{ lead: LeadDetail } | { error: string }> {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) return { error: await e("invalidLead") };
-  const auth = await requireOrgMemberWithFeature(parsed.data.orgSlug, "leads");
+  const auth = await requireOrgPermission(parsed.data.orgSlug, "leads.read", "leads");
   if (!auth.ok) return { error: auth.error };
   const lead = await getLeadDetail(getAdminClient(), auth.org.id, parsed.data.contactId);
   if (!lead) return { error: await e("leadNotFound") };
@@ -31,11 +31,11 @@ export async function getLeadDetailAction(
 
 const moveSchema = z.object({ orgSlug: z.string().min(1), contactId: z.uuid(), stageId: z.uuid() });
 
-/** Any team member can move leads between columns. */
+/** Anyone with "leads.write" (admins and agents) can move leads between columns. */
 export async function moveLeadAction(raw: z.input<typeof moveSchema>): Promise<{ success: true } | { error: string }> {
   const parsed = moveSchema.safeParse(raw);
   if (!parsed.success) return { error: await e("invalidData") };
-  const auth = await requireOrgMemberWithFeature(parsed.data.orgSlug, "leads");
+  const auth = await requireOrgPermission(parsed.data.orgSlug, "leads.write", "leads");
   if (!auth.ok) return { error: auth.error };
   const r = await moveLeadToStage(getAdminClient(), auth.org.id, parsed.data.contactId, parsed.data.stageId);
   return r.ok ? { success: true } : { error: r.error };

@@ -129,7 +129,8 @@
     "statusActive": "Active",
     "statusPending": "Pending",
     "roleAdmin": "Admin",
-    "roleAgent": "Agent"
+    "roleAgent": "Agent",
+    "roleViewer": "Read-only"
   },
   "store": {
     "title": "My Store",
@@ -1583,7 +1584,11 @@
     "person": "Person",
     "invite": "Invite",
     "team": "Team",
-    "pendingInvites": "Pending invites"
+    "pendingInvites": "Pending invites",
+    "role_viewer": "Read-only",
+    "help_viewer": "View only: sees every Inbox conversation, can’t reply or change anything.",
+    "creatorHelp_viewer": "View only: sees Conversations, can’t reply or change anything.",
+    "adminsOwnerOnlyHint": "Only the owner can invite or change admins."
   },
   "planCards": {
     "included": "Included",
@@ -1631,7 +1636,8 @@
     "passwordsDonTMatch": "Passwords don’t match.",
     "eMail": "E-mail",
     "roleAdmin": "admin",
-    "roleAgent": "support agent"
+    "roleAgent": "support agent",
+    "roleViewer": "read-only member"
   },
   "discountErrors": {
     "invalidData": "Invalid data.",
@@ -1731,7 +1737,9 @@
     "couldnTChangeThe": "Couldn’t change the role.",
     "theCompanyOwnerCan": "The company owner can’t be removed.",
     "youCanTRemove": "You can’t remove yourself.",
-    "couldnTRemove": "Couldn’t remove."
+    "couldnTRemove": "Couldn’t remove.",
+    "noPermission": "You don’t have permission to manage the team.",
+    "adminsOwnerOnly": "Only the company owner can invite, change or remove admins."
   },
   "calendarErrors": {
     "invalidData": "Invalid data.",

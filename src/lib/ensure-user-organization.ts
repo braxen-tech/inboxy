@@ -89,6 +89,13 @@ export async function ensureUserOrganization(
     return { slug: existing.slug };
   }
 
+  // Invited team members and portal customers never get a company of their own (docs/adr/011-rbac.md).
+  const [{ count: memberships }, { data: profile }] = await Promise.all([
+    db.from("organization_members").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+    db.from("users").select("role").eq("id", user.id).maybeSingle(),
+  ]);
+  if ((memberships ?? 0) > 0 || profile?.role === "end_user") return null;
+
   const email = user.email ?? "user@example.com";
   const slug = await uniqueSlug(slugFromEmail(email));
   const name =
@@ -104,7 +111,7 @@ export async function ensureUserOrganization(
       owner_user_id: user.id,
       ...(isPilotMode() ? pilotSubscriptionFields() : {}),
     })
-    .select("slug")
+    .select("id, slug")
     .single();
 
   if (insertError) {
@@ -120,6 +127,13 @@ export async function ensureUserOrganization(
     logger.error("Failed to create user organization", { userId: user.id, error: insertError.message });
     return null;
   }
+
+  // The owner is also listed on the team (as admin), like every company since 00084.
+  const { error: memberError } = await db.from("organization_members").upsert(
+    { organization_id: created.id, user_id: user.id, role: "admin", display_name: name },
+    { onConflict: "organization_id,user_id" },
+  );
+  if (memberError) logger.warn("Could not add the owner to the team", { slug: created.slug, error: memberError.message });
 
   // Campaign that brought this signup (first touch). Best effort, separate from the insert: a missing column
   // (migration 00071 not applied yet) or any error here must never block the signup.

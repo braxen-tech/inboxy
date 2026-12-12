@@ -41,6 +41,17 @@ describe("decideDashboardAccess", () => {
     }
   });
 
+  it("read-only members reach the same screens as agents", () => {
+    expect(decideDashboardAccess({ orgSlug: "acme", section: "inbox", role: "viewer", features: atendimento })).toEqual({ kind: "allow" });
+    expect(decideDashboardAccess({ orgSlug: "acme", section: "settings", role: "viewer", features: atendimento })).toEqual({ kind: "allow" });
+    for (const section of ["team", "leads", "billing", "store", undefined]) {
+      expect(decideDashboardAccess({ orgSlug: "acme", section, role: "viewer", features: completo })).toEqual({
+        kind: "redirect",
+        to: "/acme/inbox",
+      });
+    }
+  });
+
   it("a screen opens when the plan has its feature, whoever the company is", () => {
     // Leads (with the Kanban) are on every plan, the creator ones included.
     expect(decideDashboardAccess({ orgSlug: "ju", section: "leads", role: "admin", features: vitrine })).toEqual({ kind: "allow" });

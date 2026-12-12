@@ -1,17 +1,18 @@
 import type { FeatureKey } from "@/lib/plan-features";
+import { can, type MemberRole, type Permission } from "@/lib/permissions";
+
+export type { MemberRole } from "@/lib/permissions";
 /**
  * Access rules shared by middleware, layouts and server actions (pure, no I/O).
  *
  * Who:
  * - platform admin (Braxen): e-mails in PLATFORM_ADMIN_EMAILS, manages companies at /admin
- * - company admin: owner or member with role "admin" — everything the company's plan includes
- * - agent: member with role "agent" — only the Inbox
+ * - company team: owner, admin, agent or viewer — what each may do is in src/lib/permissions.ts
+ * - customers (portal): public.users role "end_user", never members of a company
  *
  * What: the features of the company's plan plus the admin's exceptions (resolveEntitlements in plans.ts).
  * There is no "company" vs "creator" product: every screen is open to whoever has the feature.
  */
-
-export type MemberRole = "admin" | "agent";
 
 export function parseEmailList(value: string | undefined): Set<string> {
   return new Set(
@@ -51,8 +52,21 @@ export const SECTION_FEATURES: Record<string, readonly FeatureKey[]> = {
 /** Public creator routes whose second segment is the company slug. */
 export const CREATOR_PUBLIC_PREFIXES = ["s", "portal"] as const;
 
-/** Sections an agent may open. */
-export const AGENT_SECTIONS = new Set(["inbox", "settings"]);
+/**
+ * Permission each dashboard section needs. Sections not listed are company screens ("org.manage").
+ * Agents and viewers therefore only reach the Inbox and their own settings.
+ */
+export const SECTION_PERMISSIONS: Record<string, Permission> = {
+  inbox: "inbox.read",
+  settings: "profile.manage",
+};
+
+/** Sections an agent may open (kept for callers that list them). */
+export const AGENT_SECTIONS = new Set(Object.keys(SECTION_PERMISSIONS));
+
+export function sectionPermission(section: string | undefined): Permission {
+  return (section && SECTION_PERMISSIONS[section]) || "org.manage";
+}
 
 export function hasAnyFeature(features: readonly FeatureKey[], needed: readonly FeatureKey[]): boolean {
   return needed.length === 0 || needed.some((f) => features.includes(f));
@@ -60,7 +74,7 @@ export function hasAnyFeature(features: readonly FeatureKey[], needed: readonly 
 
 /** First screen of a company for this role: the Inbox when it serves customers on a channel, else the store. */
 export function homePathFor(orgSlug: string, role: MemberRole, features: readonly FeatureKey[] = []): string {
-  if (role === "agent" || features.includes("whatsapp") || !features.includes("creator_store")) return `/${orgSlug}/inbox`;
+  if (role !== "admin" || features.includes("whatsapp") || !features.includes("creator_store")) return `/${orgSlug}/inbox`;
   return `/${orgSlug}/store`;
 }
 
@@ -83,7 +97,7 @@ export function decideDashboardAccess(p: {
   if (!role) return { kind: "not_found" };
   const home = homePathFor(orgSlug, role, features);
 
-  if (role === "agent" && (!section || !AGENT_SECTIONS.has(section))) {
+  if (!can(role, sectionPermission(section))) {
     return { kind: "redirect", to: home };
   }
 
@@ -94,4 +108,25 @@ export function decideDashboardAccess(p: {
   }
 
   return { kind: "allow" };
+}
+
+/** Supabase sets banned_until when the platform suspends a user; a past date means the ban is over. */
+export function isUserBanned(user: { banned_until?: string | null } | null | undefined, now: Date = new Date()): boolean {
+  const until = user?.banned_until;
+  if (!until) return false;
+  const t = Date.parse(until);
+  return Number.isFinite(t) && t > now.getTime();
+}
+
+export type LandingTarget = "platform_admin" | "company" | "portal" | "provision";
+
+/**
+ * Where "/" sends a signed-in user. Team membership wins over being a customer somewhere: the same e-mail may be a
+ * student of one company and work at another, and must still reach the dashboard.
+ */
+export function decideLanding(p: { isPlatformAdmin: boolean; companyCount: number; isCustomer: boolean }): LandingTarget {
+  if (p.isPlatformAdmin) return "platform_admin";
+  if (p.companyCount > 0) return "company";
+  if (p.isCustomer) return "portal";
+  return "provision";
 }

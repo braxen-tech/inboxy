@@ -1,3 +1,4 @@
+import { recordAudit } from "@/application/services/audit";
 import { createHash, randomBytes } from "node:crypto";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import type { MemberRole } from "@/lib/authz";
@@ -29,6 +30,7 @@ export interface InviteRow {
   email: string;
   role: MemberRole;
   display_name: string | null;
+  invited_by: string | null;
   expires_at: string;
   accepted_at: string | null;
   revoked_at: string | null;
@@ -114,7 +116,8 @@ function escapeHtml(s: string): string {
 }
 
 export async function sendInviteEmail(p: { to: string; orgName: string; role: MemberRole; link: string }) {
-  const what = p.role === "admin" ? "administrar o atendimento" : "atender os clientes";
+  const what =
+    p.role === "admin" ? "administrar o atendimento" : p.role === "viewer" ? "acompanhar o atendimento (só leitura)" : "atender os clientes";
   await sendEmail({
     to: p.to,
     subject: `Convite para ${p.orgName} no Inboxy`,
@@ -193,6 +196,14 @@ export async function acceptInvite(
     .update({ accepted_at: new Date().toISOString(), accepted_by: user.id })
     .eq("id", invite.id);
 
+  await recordAudit(db, {
+    orgId: org.id,
+    actorId: user.id,
+    action: "member.joined",
+    targetUserId: user.id,
+    targetEmail: invite.email,
+    details: { role: org.owner_user_id === user.id ? "owner" : invite.role, invite_id: invite.id, invited_by: invite.invited_by },
+  });
   return { ok: true, slug: org.slug };
 }
 

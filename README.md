@@ -128,12 +128,18 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
 
 ### 8. Empresas, equipe e acesso
 - **Acesso:** qualquer empresa cria a conta sozinha em `/signup` (ou `/login?mode=signup`) e escolhe um plano com
-  cartão no onboarding. A equipe entra por convite da empresa, com papéis *admin* e *agente*.
-  O número de pessoas segue o plano (o dono conta).
+  cartão no onboarding. A equipe entra por convite da empresa, com papéis fixos: **dono**, **admin**, **agente** e
+  **leitura** (vê o Inbox todo, não responde). Só o dono convida ou altera admins e cuida da assinatura.
+  O número de pessoas segue o plano (o dono conta). O que cada papel pode fazer está num mapa único
+  (`src/lib/permissions.ts`); cada server action pede uma permissão com `requireOrgPermission`. Clientes da empresa
+  (alunos e compradores) usam só o portal e nunca são membros. Decisão: [ADR 011](docs/adr/011-rbac.md).
+- **Auditoria:** convites, entrada na equipe, troca de papel, remoção, suspensão e reativação ficam no `audit_log`,
+  que não aceita alteração nem exclusão.
 - **Módulos por empresa:** `atendimento` (tudo acima) e `criador` (loja, cursos e mentorias para influenciadores:
   catálogo, produtos digitais, cursos com vídeo Mux, aulas ao vivo LiveKit, clientes e broadcasts por e-mail).
 - **Master admin** (`/admin`, e-mails em `PLATFORM_ADMIN_EMAILS`): cria empresas, liga módulos, troca o plano,
-  abre exceções ao plano (veja seção 9), suspende e remove.
+  abre exceções ao plano (veja seção 9), suspende e remove. Em `/admin/users`: todas as pessoas (equipes, clientes e
+  convites) com empresa, papel, último acesso e status; suspender e reativar a conta, reenviar convite e ver o histórico.
 - **Formulários:** todos validam na tela e no servidor com o mesmo schema Zod (`src/lib/form-schemas.ts`,
   `src/lib/validation.ts`). Telefone, CPF/CNPJ (com dígito verificador), CEP e valores em R$ têm máscara
   (`src/lib/masks.ts`, componentes `MaskedTextField` e `MaskedInput`). Senha nova: mínimo de 8 caracteres.

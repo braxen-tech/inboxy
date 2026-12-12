@@ -54,7 +54,7 @@ export function AcceptInviteForm({
   token: string;
   orgName: string;
   email: string;
-  role: "admin" | "agent";
+  role: "admin" | "agent" | "viewer";
   suggestedName: string;
   loggedInEmail: string | null;
 }) {
@@ -67,7 +67,7 @@ export function AcceptInviteForm({
   const [error, setError] = useState<string | null>(null);
   const [needsLogin, setNeedsLogin] = useState(false);
 
-  const roleText = role === "admin" ? t("roleAdmin") : t("roleAgent");
+  const roleText = role === "admin" ? t("roleAdmin") : role === "viewer" ? t("roleViewer") : t("roleAgent");
   const loginHref = `/login?next=${encodeURIComponent(`/invite/${token}`)}`;
   const sameUser = loggedInEmail?.toLowerCase() === email.toLowerCase();
 

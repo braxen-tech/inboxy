@@ -37,12 +37,9 @@ export async function findPurchaseAccess(
   const email = normalizeBuyerEmail(session.customer_details?.email);
   if (!email) return null;
 
-  const { data: existing } = await db
-    .from("users")
-    .select("id")
-    .eq("email", email)
-    .eq("role", "end_user")
-    .maybeSingle();
+  // Any account can sign in to the portal: a team member of another company who buys here is still a customer.
+  // One public.users row per account, so one per e-mail.
+  const { data: existing } = await db.from("users").select("id").eq("email", email).maybeSingle();
 
   return { email, hasAccount: Boolean(existing) };
 }

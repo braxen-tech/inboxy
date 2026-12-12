@@ -2,7 +2,8 @@ import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgAdmin } from "@/lib/authz-server";
+import { requireOrgPermission } from "@/lib/authz-server";
+import { assignableRoles } from "@/lib/permissions";
 import { listPendingInvites, listTeamMembers } from "@/application/services/team";
 import { TeamManager } from "./team-manager";
 
@@ -17,7 +18,7 @@ interface Props {
 
 export default async function TeamPage({ params }: Props) {
   const { orgSlug } = await params;
-  const auth = await requireOrgAdmin(orgSlug);
+  const auth = await requireOrgPermission(orgSlug, "team.read");
   if (!auth.ok) notFound();
 
   const db = getAdminClient();
@@ -33,6 +34,7 @@ export default async function TeamPage({ params }: Props) {
       members={members}
       invites={invites}
       hasInbox={auth.org.features.includes("inbox")}
+      assignable={assignableRoles(auth.orgRole)}
     />
   );
 }

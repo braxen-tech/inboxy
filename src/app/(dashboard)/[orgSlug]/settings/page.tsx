@@ -4,7 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgMemberWithFeature } from "@/lib/authz-server";
+import { requireOrgPermission } from "@/lib/authz-server";
 import { hasPasswordLogin } from "@/application/services/account";
 import { AI_LANGUAGES } from "@/lib/form-schemas";
 import { emailEnabled, sanitizeEmailPrefs, TOGGLEABLE_EVENT_TYPES } from "@/lib/notifications";
@@ -22,7 +22,7 @@ interface Props {
 /** Personal account (everyone) and company settings (admins). */
 export default async function SettingsPage({ params }: Props) {
   const { orgSlug } = await params;
-  const auth = await requireOrgMemberWithFeature(orgSlug);
+  const auth = await requireOrgPermission(orgSlug, "profile.manage");
   if (!auth.ok) notFound();
   const db = getAdminClient();
   const [t, locale, { data: profile }, { data: org }, hasPassword] = await Promise.all([

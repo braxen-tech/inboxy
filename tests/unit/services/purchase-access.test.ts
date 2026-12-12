@@ -12,7 +12,11 @@ const tables: Record<string, Row[]> = {
     { id: "org-a", stripe_account_id: "acct_a" },
     { id: "org-none", stripe_account_id: null },
   ],
-  users: [{ id: "u1", email: "ana@example.com", role: "end_user" }],
+  // Ana is a customer; Bia works at another company (team account) and buys here too.
+  users: [
+    { id: "u1", email: "ana@example.com", role: "end_user" },
+    { id: "u2", email: "bia@example.com", role: "org_owner" },
+  ],
 };
 
 function fakeDb(): SupabaseClient {
@@ -77,6 +81,11 @@ describe("findPurchaseAccess", () => {
   it("knows a returning buyer", async () => {
     const { stripe } = fakeStripe({ status: "complete", customer_details: { email: "ana@example.com" } } as never);
     expect(await findPurchaseAccess(fakeDb(), stripe, "org-a", SESSION)).toEqual({ email: "ana@example.com", hasAccount: true });
+  });
+
+  it("a team member of another company who buys here signs in with the account they have", async () => {
+    const { stripe } = fakeStripe({ status: "complete", customer_details: { email: "bia@example.com" } } as never);
+    expect(await findPurchaseAccess(fakeDb(), stripe, "org-a", SESSION)).toEqual({ email: "bia@example.com", hasAccount: true });
   });
 
   it("ignores unpaid, unknown or foreign sessions", async () => {

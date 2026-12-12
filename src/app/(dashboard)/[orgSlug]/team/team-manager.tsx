@@ -22,6 +22,7 @@ import Typography from "@mui/material/Typography";
 import { Trash2, UserPlus, X } from "lucide-react";
 import type { PendingInvite, TeamMember } from "@/application/services/team";
 import { CopyField } from "@/components/mui/copy-field";
+import type { MemberRole } from "@/lib/permissions";
 import {
   changeMemberRoleAction,
   inviteMemberAction,
@@ -35,19 +36,29 @@ export function TeamManager({
   members,
   invites,
   hasInbox,
+  assignable,
 }: {
   orgSlug: string;
   currentUserId: string;
   members: TeamMember[];
   invites: PendingInvite[];
   hasInbox: boolean;
+  /** Roles the signed-in person may hand out (from permissions.ts); admins only for the owner. */
+  assignable: MemberRole[];
 }) {
   const t = useTranslations("team");
   const router = useRouter();
   const [pending, start] = useTransition();
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [role, setRole] = useState<"admin" | "agent">("agent");
+  const [role, setRole] = useState<MemberRole>("agent");
+  const canManage = assignable.length > 0;
+  const roleOptions = (current?: MemberRole) =>
+    (current && !assignable.includes(current) ? [current, ...assignable] : assignable).map((r) => (
+      <MenuItem key={r} value={r} disabled={!assignable.includes(r)}>
+        {t(`role_${r}`)}
+      </MenuItem>
+    ));
   const [error, setError] = useState<string | null>(null);
   const [lastLink, setLastLink] = useState<{ email: string; link: string } | null>(null);
 
@@ -105,11 +116,10 @@ export function TeamManager({
             label={t("role")}
             size="small"
             value={role}
-            onChange={(e) => setRole(e.target.value as "admin" | "agent")}
+            onChange={(e) => setRole(e.target.value as MemberRole)}
             helperText={t(hasInbox ? `help_${role}` : `creatorHelp_${role}`)}
           >
-            <MenuItem value="agent">{t("role_agent")}</MenuItem>
-            <MenuItem value="admin">{t("role_admin")}</MenuItem>
+            {roleOptions()}
           </TextField>
           <Button type="submit" variant="contained" color="secondary" disabled={pending} startIcon={<UserPlus size={16} />}>
             {pending ? "Enviando…" : t("invite")}
@@ -141,7 +151,8 @@ export function TeamManager({
           </TableHead>
           <TableBody>
             {members.map((m) => {
-              const locked = m.isOwner || m.userId === currentUserId;
+              // Admins are managed by the owner only; the owner and yourself are never changed here.
+              const locked = !canManage || m.isOwner || m.userId === currentUserId || !assignable.includes(m.role);
               return (
                 <TableRow key={m.userId}>
                   <TableCell>
@@ -161,10 +172,9 @@ export function TeamManager({
                         size="small"
                         value={m.role}
                         disabled={pending}
-                        onChange={(e) => run(() => changeMemberRoleAction(orgSlug, m.userId, e.target.value as "admin" | "agent"))}
+                        onChange={(e) => run(() => changeMemberRoleAction(orgSlug, m.userId, e.target.value as MemberRole))}
                       >
-                        <MenuItem value="agent">{t("role_agent")}</MenuItem>
-                        <MenuItem value="admin">{t("role_admin")}</MenuItem>
+                        {roleOptions(m.role)}
                       </TextField>
                     )}
                   </TableCell>
@@ -203,7 +213,7 @@ export function TeamManager({
                   <Tooltip title={t("cancelInvite")}>
                     <IconButton
                       aria-label={t("cancelInviteFor", { email: inv.email })}
-                      disabled={pending}
+                      disabled={pending || !assignable.includes(inv.role)}
                       onClick={() => run(() => revokeInviteAction(orgSlug, inv.id))}
                     >
                       <X size={16} />

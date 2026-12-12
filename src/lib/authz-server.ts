@@ -4,7 +4,15 @@ import {
   getAdminClient,
   getServerClientFromCookies,
 } from "@/infrastructure/repositories/supabase-clients";
-import { isPlatformAdminEmail, type MemberRole } from "@/lib/authz";
+import { isPlatformAdminEmail, isUserBanned } from "@/lib/authz";
+import {
+  can,
+  effectiveRole,
+  memberRoleOf,
+  type MemberRole,
+  type OrgRole,
+  type Permission,
+} from "@/lib/permissions";
 import type { FeatureKey } from "@/lib/plan-features";
 import { resolveEntitlements } from "@/lib/plans";
 
@@ -24,7 +32,10 @@ export interface OrgSummary {
 export interface OrgAccess {
   user: User;
   org: OrgSummary;
+  /** Stored role as screens see it (the owner is "admin"). */
   role: MemberRole;
+  /** Effective role, including "owner". Check permissions with `can(orgRole, ...)`. */
+  orgRole: OrgRole;
   isOwner: boolean;
 }
 
@@ -51,7 +62,7 @@ export async function resolveMemberRole(
     .eq("organization_id", orgId)
     .eq("user_id", userId)
     .maybeSingle();
-  return (data?.role as MemberRole | undefined) ?? null;
+  return effectiveRole(data?.role as string | undefined, false) as MemberRole | null;
 }
 
 export function featuresOf(org: { subscription_plan?: string | null; feature_overrides?: unknown }): FeatureKey[] {
@@ -73,52 +84,58 @@ export async function getActiveOrgBySlug(orgSlug: string): Promise<OrgSummary | 
 /** Current user's access to the org, or null (not logged in, not a member, removed company). */
 export async function getOrgAccess(orgSlug: string): Promise<OrgAccess | null> {
   const user = await getSessionUser();
-  if (!user) return null;
+  if (!user || isUserBanned(user)) return null;
   const org = await getActiveOrgBySlug(orgSlug);
   if (!org) return null;
-  const role = await resolveMemberRole(org.id, org.owner_user_id, user.id);
-  if (!role) return null;
-  return { user, org, role, isOwner: org.owner_user_id === user.id };
+  const isOwner = org.owner_user_id === user.id;
+  const stored = isOwner ? "admin" : await resolveMemberRole(org.id, org.owner_user_id, user.id);
+  const orgRole = effectiveRole(stored, isOwner);
+  if (!orgRole) return null;
+  return { user, org, role: memberRoleOf(orgRole), orgRole, isOwner };
 }
 
-async function requireOrg(orgSlug: string, adminOnly: boolean): Promise<AuthzResult<OrgAccess>> {
+const NO_PERMISSION = "Você não tem permissão para fazer isso. Peça a um administrador da empresa.";
+const LOCKED = "Recurso não incluído no seu plano. Veja os planos em Assinatura.";
+
+/**
+ * The guard every server action and dashboard route starts with: signed-in, on the company's team, company active,
+ * the role grants `permission`, and (when given) the plan includes one of `features`.
+ */
+export async function requireOrgPermission(
+  orgSlug: string,
+  permission: Permission,
+  ...features: FeatureKey[]
+): Promise<AuthzResult<OrgAccess>> {
   const access = await getOrgAccess(orgSlug);
   if (!access) return { ok: false, error: "Sem acesso a esta empresa." };
   if (access.org.suspended_at) return { ok: false, error: "Empresa suspensa. Fale com o suporte da Inboxy." };
-  if (adminOnly && access.role !== "admin") {
-    return { ok: false, error: "Apenas administradores podem fazer isso." };
+  if (!can(access.orgRole, permission)) {
+    return { ok: false, error: permission === "org.manage" ? "Apenas administradores podem fazer isso." : NO_PERMISSION };
+  }
+  if (features.length && !features.some((f) => access.org.features.includes(f))) {
+    return { ok: false, error: LOCKED };
   }
   return { ok: true, ...access };
 }
 
-/** Any member (admin or agent) of an active company. */
+/** Anyone on the company's team (any role). Prefer a specific permission with requireOrgPermission. */
 export function requireOrgMember(orgSlug: string) {
-  return requireOrg(orgSlug, false);
+  return requireOrgPermission(orgSlug, "org.access");
 }
 
-/** Owner or admin member of an active company. */
+/** Owner or admin: the company screens ("org.manage"). */
 export function requireOrgAdmin(orgSlug: string) {
-  return requireOrg(orgSlug, true);
+  return requireOrgPermission(orgSlug, "org.manage");
 }
 
-const LOCKED = "Recurso não incluído no seu plano. Veja os planos em Assinatura.";
-
-/** Admin of an active company whose plan includes one of the features. */
-export async function requireOrgAdminWithFeature(orgSlug: string, ...features: FeatureKey[]) {
-  const res = await requireOrg(orgSlug, true);
-  if (res.ok && features.length && !features.some((f) => res.org.features.includes(f))) {
-    return { ok: false as const, error: LOCKED };
-  }
-  return res;
+/** Owner or admin of a company whose plan includes one of the features. */
+export function requireOrgAdminWithFeature(orgSlug: string, ...features: FeatureKey[]) {
+  return requireOrgPermission(orgSlug, "org.manage", ...features);
 }
 
-/** Any member of an active company whose plan includes one of the features. */
-export async function requireOrgMemberWithFeature(orgSlug: string, ...features: FeatureKey[]) {
-  const res = await requireOrg(orgSlug, false);
-  if (res.ok && features.length && !features.some((f) => res.org.features.includes(f))) {
-    return { ok: false as const, error: LOCKED };
-  }
-  return res;
+/** Anyone on the team of a company whose plan includes one of the features. */
+export function requireOrgMemberWithFeature(orgSlug: string, ...features: FeatureKey[]) {
+  return requireOrgPermission(orgSlug, "org.access", ...features);
 }
 
 /** Same as requireOrgAdmin, but also checks the org id the client sent. */
@@ -131,7 +148,7 @@ export async function requireOrgAdminById(orgSlug: string, orgId: string) {
 /** Braxen staff (PLATFORM_ADMIN_EMAILS). */
 export async function requirePlatformAdmin(): Promise<AuthzResult<{ user: User }>> {
   const user = await getSessionUser();
-  if (!user || !isPlatformAdminEmail(user.email)) return { ok: false, error: "Acesso restrito." };
+  if (!user || isUserBanned(user) || !isPlatformAdminEmail(user.email)) return { ok: false, error: "Acesso restrito." };
   return { ok: true, user };
 }
 

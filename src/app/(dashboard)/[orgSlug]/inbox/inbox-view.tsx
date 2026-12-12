@@ -1,5 +1,6 @@
 "use client";
 
+import { can, type MemberRole } from "@/lib/permissions";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -112,7 +113,7 @@ function initials(name: string): string {
 
 export function InboxView(props: {
   orgSlug: string;
-  role: "admin" | "agent";
+  role: MemberRole;
   currentUserId: string;
   tabs: InboxTab[];
   initialTab: InboxTab;
@@ -330,7 +331,7 @@ export function InboxView(props: {
 
 function ThreadPane(props: {
   orgSlug: string;
-  role: "admin" | "agent";
+  role: MemberRole;
   currentUserId: string;
   conversationId: string;
   members: Member[];
@@ -429,7 +430,8 @@ function ThreadPane(props: {
   const windowClosed =
     ["whatsapp_cloud", "instagram", "messenger"].includes(thread.channel ?? "") &&
     (!thread.lastInboundAt || now - new Date(thread.lastInboundAt).getTime() > WINDOW_MS);
-  const canReply = thread.status !== "closed" && (role === "admin" || mine || thread.assignedTo === null);
+  const canReply =
+    thread.status !== "closed" && can(role, "inbox.reply") && (can(role, "inbox.reply_any") || mine || thread.assignedTo === null);
 
   function act(fn: () => Promise<{ error?: string } | { success: true }>, after?: () => void) {
     setError(null);
@@ -468,13 +470,13 @@ function ThreadPane(props: {
         </Box>
 
         <Stack direction="row" spacing={1} sx={{ mt: 1.5, flexWrap: "wrap", rowGap: 1 }}>
-          {thread.status !== "closed" && !mine && (role === "admin" || thread.assignedTo === null) && (
+          {thread.status !== "closed" && !mine && can(role, "inbox.reply") && (can(role, "inbox.reply_any") || thread.assignedTo === null) && (
             <Button size="small" variant="contained" color="secondary" startIcon={<Hand size={14} />} disabled={pending}
               onClick={() => act(() => conversationAction(orgSlug, conversationId, "claim"))}>
               {tx("takeOver")}
             </Button>
           )}
-          {role === "admin" && thread.status !== "closed" && (
+          {can(role, "inbox.assign") && thread.status !== "closed" && (
             <TextField
               select
               size="small"

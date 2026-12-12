@@ -29,6 +29,19 @@ describe("inbox visibility", () => {
     expect(canViewConversation({ status: "closed", assigned_to: null }, "agent", me)).toBe(false);
   });
 
+  it("viewers see every conversation and tab but act on none", () => {
+    for (const c of [
+      { status: "pending", assigned_to: null },
+      { status: "open", assigned_to: null },
+      { status: "open", assigned_to: me },
+    ]) {
+      expect(canViewConversation(c, "viewer", me)).toBe(true);
+      expect(canActOnConversation(c, "viewer", me)).toBe(false);
+    }
+    expect(tabsFor("viewer")).toEqual(tabsFor("admin"));
+    expect(normalizeTab(undefined, "viewer")).toBe("unassigned");
+  });
+
   it("agents cannot open admin-only tabs", () => {
     expect(tabsFor("agent")).toEqual(["mine", "unassigned"]);
     expect(normalizeTab("all", "agent")).toBe("mine");

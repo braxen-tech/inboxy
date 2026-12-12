@@ -18,6 +18,7 @@ function dbReturning(tables: Record<string, unknown>) {
       is: () => b,
       update: (p: unknown) => ((op = "update"), (payload = p), b),
       upsert: (p: unknown) => ((op = "upsert"), (payload = p), b),
+      insert: (p: unknown) => ((op = "insert"), (payload = p), b),
       maybeSingle: async () => ({ data: tables[table] ?? null, error: null }),
       then: (res: (v: unknown) => unknown) => {
         writes.push({ table, op, payload });
@@ -86,6 +87,11 @@ describe("invites", () => {
     expect(res).toEqual({ ok: true, slug: "clinica" });
     expect(writes.find((w) => w.table === "organization_members")?.payload).toMatchObject({ user_id: "u-ana", role: "agent" });
     expect(writes.find((w) => w.table === "organization_invites")?.payload).toMatchObject({ accepted_by: "u-ana" });
+    expect(writes.find((w) => w.table === "audit_log")?.payload).toMatchObject({
+      organization_id: "org-1",
+      action: "member.joined",
+      details: { role: "agent", target_user_id: "u-ana", target_email: "ana@clinica.com" },
+    });
   });
 
   it("the owner always stays admin", async () => {

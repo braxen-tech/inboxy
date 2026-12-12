@@ -2,7 +2,7 @@ import { channelFromIdentifier } from "@/lib/leads";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { isAgentContextMessage } from "@/lib/agent-context-message";
-import type { MemberRole } from "@/lib/authz";
+import { can, type MemberRole } from "@/lib/permissions";
 import {
   CONVERSATIONS_PAGE,
   MESSAGES_PAGE,
@@ -16,7 +16,8 @@ import {
  * - pending  = the AI is handling it
  * - open     = human queue (assigned_to null = "Não atribuídas")
  * - closed   = resolved
- * Agents see their own open conversations and the unassigned queue. Admins see everything.
+ * Agents see their own open conversations and the unassigned queue. Admins see everything; read-only members
+ * ("viewer") see everything but act on nothing. Rules come from src/lib/permissions.ts.
  */
 
 export type InboxTab = "mine" | "unassigned" | "ai" | "all" | "resolved";
@@ -25,12 +26,12 @@ export const AGENT_TABS: readonly InboxTab[] = ["mine", "unassigned"];
 export const ADMIN_TABS: readonly InboxTab[] = ["mine", "unassigned", "ai", "all", "resolved"];
 
 export function tabsFor(role: MemberRole): readonly InboxTab[] {
-  return role === "admin" ? ADMIN_TABS : AGENT_TABS;
+  return can(role, "inbox.read_all") ? ADMIN_TABS : AGENT_TABS;
 }
 
 export function normalizeTab(tab: string | undefined, role: MemberRole): InboxTab {
   const tabs = tabsFor(role);
-  return tabs.includes(tab as InboxTab) ? (tab as InboxTab) : role === "admin" ? "unassigned" : "mine";
+  return tabs.includes(tab as InboxTab) ? (tab as InboxTab) : can(role, "inbox.read_all") ? "unassigned" : "mine";
 }
 
 export interface ConversationAccessFields {
@@ -40,13 +41,15 @@ export interface ConversationAccessFields {
 
 /** Can this member open the conversation? */
 export function canViewConversation(c: ConversationAccessFields, role: MemberRole, userId: string): boolean {
-  if (role === "admin") return true;
+  if (!can(role, "inbox.read")) return false;
+  if (can(role, "inbox.read_all")) return true;
   return c.assigned_to === userId || (c.status === "open" && c.assigned_to === null);
 }
 
 /** Can this member reply / add notes / resolve / return to AI? */
 export function canActOnConversation(c: ConversationAccessFields, role: MemberRole, userId: string): boolean {
-  if (role === "admin") return true;
+  if (!can(role, "inbox.reply")) return false;
+  if (can(role, "inbox.reply_any")) return true;
   return c.assigned_to === userId || (c.status === "open" && c.assigned_to === null);
 }
 
@@ -75,7 +78,7 @@ export async function listInboxConversations(
   p: { orgId: string; userId: string; role: MemberRole; tab: InboxTab; search?: string; cursor?: Cursor | null },
 ): Promise<InboxPage> {
   // Agents never get admin-only tabs, even if the client asks.
-  if (p.role !== "admin" && !AGENT_TABS.includes(p.tab)) return { items: [], nextCursor: null };
+  if (!can(p.role, "inbox.read_all") && !AGENT_TABS.includes(p.tab)) return { items: [], nextCursor: null };
 
   const pattern = p.search ? searchPattern(p.search) : null;
   let q = db

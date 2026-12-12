@@ -20,7 +20,7 @@ import {
 } from "@/application/services/chat-payments";
 import { canActOnConversation } from "@/application/services/inbox";
 import { hasFeature } from "@/lib/plans";
-import { requireOrgAdminWithFeature, requireOrgMemberWithFeature } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature, requireOrgPermission } from "@/lib/authz-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 
 /** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
@@ -101,7 +101,7 @@ export async function disconnectPaymentsAction(orgSlug: string, connectionId: st
 // --- Cobrar pelo Inbox (qualquer membro com acesso à conversa) ---
 
 async function requireConversation(orgSlug: string, conversationId: string) {
-  const auth = await requireOrgMemberWithFeature(orgSlug, "chat_payments");
+  const auth = await requireOrgPermission(orgSlug, "payments.charge", "chat_payments");
   if (!auth.ok) return { error: auth.error } as const;
   if (!z.uuid().safeParse(conversationId).success) return { error: "invalidConversation" } as const;
   const db = getAdminClient();

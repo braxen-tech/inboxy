@@ -7,7 +7,8 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { notifyHandoff } from "@/application/services/handoff-notifications";
 import { AesSecretStore } from "@/infrastructure/crypto/aes-secret-store";
 import { createMessagingChannel } from "@/infrastructure/adapters/messaging-channel-factory";
-import { requireOrgMember } from "@/lib/authz-server";
+import { requireOrgPermission } from "@/lib/authz-server";
+import { can } from "@/lib/permissions";
 import {
   canActOnConversation,
   canViewConversation,
@@ -30,9 +31,9 @@ async function e(key: string): Promise<string> {
   return t.has(key) ? t(key) : t("invalidData");
 }
 
-/** Every Inbox action: any member (companies and creator stores both have an Inbox). */
+/** Reading the Inbox: every role that has "inbox.read" (conversation-level rules in the inbox service). */
 function requireInbox(orgSlug: string) {
-  return requireOrgMember(orgSlug);
+  return requireOrgPermission(orgSlug, "inbox.read");
 }
 
 /** One page of a tab. Without `cursor`: the newest page (also used by the 5s poll). */
@@ -92,7 +93,7 @@ export async function getThreadAction(
 
 /** Loads the conversation and checks the caller may act on it. */
 async function loadForAction(orgSlug: string, conversationId: string) {
-  const auth = await requireInbox(orgSlug);
+  const auth = await requireOrgPermission(orgSlug, "inbox.reply");
   if (!auth.ok) return { error: auth.error } as const;
   if (!z.uuid().safeParse(conversationId).success) return { error: await e("invalid") } as const;
 
@@ -194,7 +195,7 @@ export async function conversationAction(orgSlug: string, conversationId: string
   let patch: Record<string, unknown>;
   switch (action) {
     case "claim":
-      if (conv.assigned_to && conv.assigned_to !== auth.user.id && auth.role !== "admin") {
+      if (conv.assigned_to && conv.assigned_to !== auth.user.id && !can(auth.orgRole, "inbox.reply_any")) {
         return { error: await e("taken") };
       }
       patch = { status: "open", assigned_to: auth.user.id };
@@ -230,11 +231,12 @@ export async function assignConversationAction(orgSlug: string, conversationId: 
   const ctx = await loadForAction(orgSlug, conversationId);
   if ("error" in ctx) return { error: ctx.error };
   const { auth, db, conv } = ctx;
-  if (auth.role !== "admin") return { error: await e("adminsOnly") };
+  if (!can(auth.orgRole, "inbox.assign")) return { error: await e("adminsOnly") };
 
   if (userId) {
     const members = await listTeamMembers(db, auth.org.id, auth.org.owner_user_id);
-    if (!members.some((m) => m.userId === userId)) return { error: await e("notMember") };
+    // Read-only members cannot reply, so they cannot hold a conversation either.
+    if (!members.some((m) => m.userId === userId && can(m.role, "inbox.reply"))) return { error: await e("notMember") };
   }
 
   const { error } = await db
@@ -260,5 +262,7 @@ export async function listAssigneesAction(orgSlug: string) {
   const auth = await requireInbox(orgSlug);
   if (!auth.ok) return { error: auth.error };
   const members = await listTeamMembers(getAdminClient(), auth.org.id, auth.org.owner_user_id);
-  return { members: members.map((m) => ({ id: m.userId, name: m.displayName, role: m.role })) };
+  return {
+    members: members.filter((m) => can(m.role, "inbox.reply")).map((m) => ({ id: m.userId, name: m.displayName, role: m.role })),
+  };
 }

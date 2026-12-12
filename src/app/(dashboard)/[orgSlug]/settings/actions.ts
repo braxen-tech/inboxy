@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod/v4";
 import { getAdminClient, getServerClientFromCookies } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgAdminWithFeature, requireOrgMemberWithFeature } from "@/lib/authz-server";
+import { requireOrgAdminWithFeature, requireOrgPermission } from "@/lib/authz-server";
 import { changePasswordSchema, orgSettingsSchema, profileNameSchema } from "@/lib/form-schemas";
 import { logger } from "@/lib/logger";
 import { hasPasswordLogin } from "@/application/services/account";
@@ -18,7 +18,7 @@ async function msg(key: string): Promise<string> {
 }
 
 export async function saveProfileName(orgSlug: string, input: z.input<typeof profileNameSchema>): Promise<Result> {
-  const auth = await requireOrgMemberWithFeature(orgSlug);
+  const auth = await requireOrgPermission(orgSlug, "profile.manage");
   if (!auth.ok) return { error: auth.error };
   const parsed = profileNameSchema.safeParse(input);
   if (!parsed.success) return { error: await msg(parsed.error.issues[0]?.message ?? "invalid") };
@@ -32,7 +32,7 @@ export async function saveProfileName(orgSlug: string, input: z.input<typeof pro
 }
 
 export async function changePassword(orgSlug: string, input: z.input<typeof changePasswordSchema>): Promise<Result> {
-  const auth = await requireOrgMemberWithFeature(orgSlug);
+  const auth = await requireOrgPermission(orgSlug, "profile.manage");
   if (!auth.ok) return { error: auth.error };
   const parsed = changePasswordSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? (await msg("invalid")) };
@@ -60,7 +60,7 @@ export async function changePassword(orgSlug: string, input: z.input<typeof chan
 
 /** Ends every session of this user except the current browser. */
 export async function signOutOtherDevices(orgSlug: string): Promise<Result> {
-  const auth = await requireOrgMemberWithFeature(orgSlug);
+  const auth = await requireOrgPermission(orgSlug, "profile.manage");
   if (!auth.ok) return { error: auth.error };
   const supabase = await getServerClientFromCookies();
   const { error } = await supabase.auth.signOut({ scope: "others" });

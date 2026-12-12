@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -105,7 +106,15 @@ export function CompaniesAdmin({
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
       <Box sx={{ borderBottom: 1, borderColor: "divider", bgcolor: "background.paper" }}>
         <Box sx={{ maxWidth: 1200, mx: "auto", px: { xs: 2, sm: 3 }, py: 2, display: "flex", alignItems: "center", gap: 2 }}>
-          <Typography sx={{ fontWeight: 800, flex: 1 }}>Inboxy · Master admin</Typography>
+          <Typography sx={{ fontWeight: 800 }}>Inboxy · Master admin</Typography>
+          <Stack direction="row" spacing={1} sx={{ flex: 1 }}>
+            <Button component={Link} href="/admin" size="small" variant="contained" color="secondary">
+              Empresas
+            </Button>
+            <Button component={Link} href="/admin/users" size="small">
+              Usuários
+            </Button>
+          </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ display: { xs: "none", sm: "block" } }}>
             {adminEmail}
           </Typography>

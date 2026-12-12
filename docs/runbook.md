@@ -90,9 +90,26 @@ Três níveis:
 
 | Quem | Como entra | O que vê |
 |------|-----------|----------|
-| **Master admin (Braxen)** | e-mail listado em `PLATFORM_ADMIN_EMAILS` (Vercel) | `/admin`: tabela de empresas, convidar, módulos/plano, exceções ao plano, suspender, remover |
-| **Admin da empresa** | convite do master admin (ou dono legado) | tudo que os módulos da empresa permitem + Equipe |
-| **Agente** | convite do admin em **Equipe** | só o **Inbox** |
+| **Master admin (Braxen)** | e-mail listado em `PLATFORM_ADMIN_EMAILS` (Vercel) | `/admin`: empresas (convidar, plano, exceções, suspender, remover) e `/admin/users` (pessoas, suspender conta, reenviar convite, histórico) |
+| **Dono da empresa** | cadastro em `/signup` ou convite do master admin (`organizations.owner_user_id`) | tudo do plano + assinatura + convidar e alterar admins |
+| **Admin da empresa** | convite do dono em **Equipe** | tudo do plano + convidar e alterar agentes e leitura (não mexe em admins nem na assinatura) |
+| **Agente** | convite em **Equipe** | só o **Inbox** (próprias conversas e fila), leads e cobrança no chat |
+| **Leitura** | convite em **Equipe** | só o **Inbox**, todas as conversas, sem responder nem alterar |
+| **Cliente (aluno/comprador)** | cadastro no portal `/portal/<empresa>` ou link da compra | só o portal; nunca é membro de empresa |
+
+Permissões de cada papel: `src/lib/permissions.ts` ([ADR 011](adr/011-rbac.md)). No banco, as políticas RLS usam
+`private.is_org_member` e `private.is_org_admin` (migração `00084`), que contam o dono e ignoram empresas suspensas.
+
+**Pessoas (`/admin/users`):**
+- **Suspender** uma conta bloqueia o login em todas as empresas e no portal (ban no Supabase Auth). A sessão aberta
+  para no próximo clique (o painel confere `banned_until`). Não dá para suspender a si mesmo nem outro e-mail de
+  `PLATFORM_ADMIN_EMAILS`. **Reativar** tira o ban.
+- **Reenviar convite** gera um link novo (o anterior para de funcionar) e mostra o link para copiar.
+- **Histórico:** clique na seta da linha. Vem do `audit_log` (`user_id` = quem fez, `details.target_user_id` = com quem).
+- Consultar a trilha direto no banco:
+  `select created_at, action, user_id, details from audit_log where details->>'target_user_id' = '<id>' or user_id = '<id>' order by created_at desc;`
+- **`audit_log` só aceita INSERT** (gatilho `audit_log_append_only`). Para uma limpeza por retenção, com o OK do
+  responsável: `alter table audit_log disable trigger audit_log_append_only;` → `delete ...` → `enable trigger`.
 
 - Cadastro aberto: qualquer empresa cria a conta em `/signup`; o primeiro login cria a empresa (`ensureUserOrganization`) e o onboarding pede o plano com cartão. O `/admin` só gerencia empresas existentes (e ainda pode convidar uma empresa).
 - Convites: link `/invite/<token>` (vale 7 dias, guardado só como hash), enviado via Resend (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`). A tela também mostra o link para copiar caso o e-mail não chegue.

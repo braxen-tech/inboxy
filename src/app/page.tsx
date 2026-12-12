@@ -10,7 +10,7 @@ import { ensureUserOrganization } from "@/lib/ensure-user-organization";
 import { getOrgBySlug } from "@/lib/get-org";
 import { billingGatePath, needsBillingSetup } from "@/lib/billing-setup";
 import { listUserOrgs } from "@/lib/authz-server";
-import { homePathFor, isPlatformAdminEmail } from "@/lib/authz";
+import { decideLanding, homePathFor, isPlatformAdminEmail } from "@/lib/authz";
 
 function NoCompany({ email }: { email: string | undefined }) {
   const t = useTranslations("noCompany");
@@ -33,29 +33,32 @@ export default async function HomePage() {
     return <BusinessLanding />;
   }
 
-  // Portal customers (creator product) go to their portal; with creator features off they have no access.
-  // RLS only lets org admins read `organizations`, so use the admin client for this narrow lookup.
+  // Customers (portal) and team members are separate: users.role "end_user" only marks a customer account, and a
+  // membership anywhere wins (the same e-mail may be a student of one company and work at another).
+  // RLS hides `organizations` from customers, so use the admin client for this narrow lookup.
   const { data: profile } = await getAdminClient()
     .from("users")
     .select("role, organizations:organization_id (slug)")
     .eq("id", user.id)
     .maybeSingle();
+  const isCustomer = profile?.role === "end_user";
 
-  if (profile?.role === "end_user") {
-    const org = Array.isArray(profile.organizations) ? profile.organizations[0] : profile.organizations;
+  let orgs = await listUserOrgs(user.id);
+  const landing = decideLanding({ isPlatformAdmin: isPlatformAdminEmail(user.email), companyCount: orgs.length, isCustomer });
+
+  // Braxen staff always land on the platform admin (they can still open a company they belong to).
+  if (landing === "platform_admin") redirect("/admin");
+
+  if (landing === "portal") {
+    const org = Array.isArray(profile?.organizations) ? profile.organizations[0] : profile?.organizations;
     if (org?.slug) {
       redirect(`/portal/${org.slug}/library`);
     }
     return <NoCompany email={user.email} />;
   }
 
-  // Braxen staff always land on the platform admin (they can still open a company they belong to).
-  if (isPlatformAdminEmail(user.email)) redirect("/admin");
-
-  let orgs = await listUserOrgs(user.id);
-
   // Any company can sign up on its own: the first login creates its organization (it then picks a plan).
-  if (orgs.length === 0) {
+  if (landing === "provision") {
     const jar = await cookies();
     const signupPlan = jar.get(SIGNUP_PLAN_COOKIE)?.value;
     const created = await ensureUserOrganization(user, { signupPlan, attribution: jar.get(ATTRIBUTION_COOKIE)?.value });
@@ -70,8 +73,9 @@ export default async function HomePage() {
   const target = orgs.find((o) => o.role === "admin") ?? orgs[0]!;
 
   if (target.role === "admin") {
-    await ensureUserOrganization(user);
     const fullOrg = await getOrgBySlug(target.slug);
+    // Owners only: keeps legacy accounts' pilot subscription in sync (invited admins own nothing).
+    if (fullOrg?.owner_user_id === user.id) await ensureUserOrganization(user);
     // Signup isn't finished until the company is described and a plan (with its trial) is chosen.
     if (fullOrg && fullOrg.owner_user_id === user.id && needsBillingSetup(fullOrg)) {
       redirect(billingGatePath(target.slug, fullOrg));

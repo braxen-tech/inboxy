@@ -2,7 +2,8 @@ import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { requireOrgMember } from "@/lib/authz-server";
+import { requireOrgPermission } from "@/lib/authz-server";
+import { can } from "@/lib/permissions";
 import { listInboxConversations, normalizeTab, tabsFor } from "@/application/services/inbox";
 import { listTeamMembers } from "@/application/services/team";
 import { InboxView } from "./inbox-view";
@@ -20,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function InboxPage({ params, searchParams }: Props) {
   const { orgSlug } = await params;
   const { tab: rawTab, c } = await searchParams;
-  const auth = await requireOrgMember(orgSlug);
+  const auth = await requireOrgPermission(orgSlug, "inbox.read");
   if (!auth.ok) notFound();
 
   const db = getAdminClient();
@@ -41,7 +42,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
       initialCursor={firstPage.nextCursor}
       initialConversationId={c ?? null}
       members={members.map((m) => ({ id: m.userId, name: m.displayName }))}
-      canCharge={auth.org.features.includes("chat_payments")}
+      canCharge={auth.org.features.includes("chat_payments") && can(auth.orgRole, "payments.charge")}
     />
   );
 }

@@ -129,7 +129,8 @@
     "statusActive": "Ativo",
     "statusPending": "Pendente",
     "roleAdmin": "Admin",
-    "roleAgent": "Agente"
+    "roleAgent": "Agente",
+    "roleViewer": "Leitura"
   },
   "store": {
     "title": "Minha Loja",
@@ -1583,7 +1584,11 @@
     "person": "Pessoa",
     "invite": "Convidar",
     "team": "Equipe",
-    "pendingInvites": "Convites pendentes"
+    "pendingInvites": "Convites pendentes",
+    "role_viewer": "Leitura",
+    "help_viewer": "Só consulta: vê todas as conversas do Inbox, sem responder nem mudar nada.",
+    "creatorHelp_viewer": "Só consulta: vê as Conversas, sem responder nem mudar nada.",
+    "adminsOwnerOnlyHint": "Só o dono pode convidar ou alterar administradores."
   },
   "planCards": {
     "included": "Incluído",
@@ -1631,7 +1636,8 @@
     "passwordsDonTMatch": "As senhas não conferem.",
     "eMail": "E-mail",
     "roleAdmin": "administrador(a)",
-    "roleAgent": "agente de atendimento"
+    "roleAgent": "agente de atendimento",
+    "roleViewer": "leitura (só consulta)"
   },
   "discountErrors": {
     "invalidData": "Dados inválidos.",
@@ -1731,7 +1737,9 @@
     "couldnTChangeThe": "Não foi possível alterar o papel.",
     "theCompanyOwnerCan": "O dono da empresa não pode ser removido.",
     "youCanTRemove": "Você não pode remover a si mesmo.",
-    "couldnTRemove": "Não foi possível remover."
+    "couldnTRemove": "Não foi possível remover.",
+    "noPermission": "Você não tem permissão para gerenciar a equipe.",
+    "adminsOwnerOnly": "Só o dono da empresa pode convidar, alterar ou remover administradores."
   },
   "calendarErrors": {
     "invalidData": "Dados inválidos.",
