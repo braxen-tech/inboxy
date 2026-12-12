@@ -10,7 +10,6 @@ export const revalidate = 60;
 
 interface PageProps {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ cancelado?: string }>;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -36,9 +35,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function StorePublicPage({ params, searchParams }: PageProps) {
+export default async function StorePublicPage({ params }: PageProps) {
   const { slug } = await params;
-  const { cancelado } = await searchParams;
   const store = await getStorefront(getAdminClient(), slug);
   if (!store) notFound();
 
@@ -55,7 +53,7 @@ export default async function StorePublicPage({ params, searchParams }: PageProp
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <StoreAnalytics orgId={store.org.id} orgSlug={store.org.slug} />
-      <CreatorHome store={store} cancelled={cancelado === "1"} />
+      <CreatorHome store={store} />
     </>
   );
 }

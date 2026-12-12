@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { Storefront } from "@/application/services/storefront";
 import type { StoreOffer } from "@/lib/store-page-offers";
 import { TEMPLATE_TRAITS } from "@/lib/store-theme";
 import { videoEmbedUrl, type SectionOf, type StorePageSection } from "@/lib/store-page";
+import { CancelledNotice } from "./cancelled-notice";
 import { CreatorSiteShell } from "./creator-site-shell";
 import { EmailCaptureForm } from "./email-capture-form";
 import { Hero3D } from "./hero-3d";
@@ -16,7 +17,7 @@ import { StoreBanner } from "@/components/store/store-banner";
  * carries data attributes the editor uses to select and edit in place, and empty sections show a hint instead of
  * disappearing, so the creator can click them.
  */
-export function CreatorHome({ store, cancelled, edit = false }: { store: Storefront; cancelled?: boolean; edit?: boolean }) {
+export function CreatorHome({ store, edit = false }: { store: Storefront; edit?: boolean }) {
   const t = useTranslations("storeSite");
   const { theme, page, org, displayName } = store;
   const visible = page.sections.filter((s) => !s.hidden);
@@ -75,10 +76,10 @@ export function CreatorHome({ store, cancelled, edit = false }: { store: Storefr
         ) : null
       }
     >
-      {cancelled && (
-        <div className="cs-notice" role="status">
-          {t("paymentCancelled")}
-        </div>
+      {!edit && (
+        <Suspense fallback={null}>
+          <CancelledNotice />
+        </Suspense>
       )}
       {visible.map((s) => (
         <Section key={s.id} section={s} ctx={ctx} />
