@@ -79,6 +79,18 @@ export class StripePaymentAdapter implements PaymentGateway {
         success_url: input.successUrl ?? `${appUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: input.cancelUrl ?? `${appUrl}/checkout/cancelled`,
         metadata: { ...metadata, kind: "creator_sale" },
+        ...(input.branding
+          ? {
+              branding_settings: {
+                ...(input.branding.displayName ? { display_name: input.branding.displayName } : {}),
+                ...(input.branding.backgroundColor ? { background_color: input.branding.backgroundColor } : {}),
+                ...(input.branding.buttonColor ? { button_color: input.branding.buttonColor } : {}),
+                ...(input.branding.fontFamily ? { font_family: input.branding.fontFamily } : {}),
+                ...(input.branding.borderStyle ? { border_style: input.branding.borderStyle } : {}),
+                ...(input.branding.iconUrl ? { icon: { type: "url" as const, url: input.branding.iconUrl } } : {}),
+              },
+            }
+          : {}),
         ...(discountPromoCodeId
           ? { discounts: [{ promotion_code: discountPromoCodeId }] }
           : allowPromoCodes

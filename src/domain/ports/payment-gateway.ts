@@ -27,6 +27,15 @@ export interface CheckoutInput {
   /** Where Stripe sends the buyer back. `{CHECKOUT_SESSION_ID}` is filled in by Stripe. Defaults to /checkout/*. */
   successUrl?: string;
   cancelUrl?: string;
+  /** The store's look on the hosted payment page (colors, font, corners, photo). */
+  branding?: {
+    displayName?: string;
+    backgroundColor?: string;
+    buttonColor?: string;
+    fontFamily?: string;
+    borderStyle?: "rectangular" | "rounded" | "pill";
+    iconUrl?: string;
+  };
 }
 
 export interface CheckoutResult {
