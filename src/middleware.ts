@@ -15,7 +15,7 @@ import {
 import { creatorMarketingEnabled } from "@/lib/features";
 import { isPlanId, resolveEntitlements } from "@/lib/plans";
 import { isPlatformHost, platformStoreRedirect, requestHost, routeCustomHost } from "@/lib/custom-domain";
-import { findStoreByHost } from "@/application/services/custom-domains";
+import { findStoreByHost } from "@/application/services/store-host-lookup";
 import { siteUrl } from "@/lib/site-url";
 import {
   getAuthCallbackRedirectTarget,
