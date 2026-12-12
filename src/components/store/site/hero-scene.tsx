@@ -4,7 +4,7 @@ import { useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Float, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
-import type { SiteTemplate } from "@/lib/store-theme";
+import { TEMPLATE_TRAITS, type SiteTemplate } from "@/lib/store-theme";
 
 /**
  * The hero's 3D piece. Loaded only on desktop, only when visible and never with prefers-reduced-motion
@@ -117,9 +117,10 @@ function Blocks({ color, offset }: { color: string; offset: [number, number, num
 }
 
 export default function HeroScene({ template, color, withPhoto }: { template: SiteTemplate; color: string; withPhoto: boolean }) {
+  const scene = TEMPLATE_TRAITS[template].scene3d;
   // With a portrait on the right, the object peeks out from the photo's lower-left corner instead of hiding behind it.
-  const offset: [number, number, number] = withPhoto ? (template === "editorial" ? [0.1, -1.35, 0] : [-0.6, -1.25, 0]) : [0, 0, 0];
-  const ortho = template === "noite";
+  const offset: [number, number, number] = withPhoto ? (scene === "sculpture" ? [0.1, -1.35, 0] : [-0.6, -1.25, 0]) : [0, 0, 0];
+  const ortho = scene === "glow";
   return (
     <Canvas
       dpr={[1, 1.75]}
@@ -127,12 +128,12 @@ export default function HeroScene({ template, color, withPhoto }: { template: Si
       camera={ortho ? { position: [0, 0, 5], fov: 50 } : { position: [0, 0, 6], fov: 40 }}
       style={{ pointerEvents: "none" }}
     >
-      <ambientLight intensity={template === "estudio" ? 0.8 : 0.5} />
+      <ambientLight intensity={scene === "blocks" ? 0.8 : 0.5} />
       <directionalLight position={[4, 5, 6]} intensity={2.2} />
       <directionalLight position={[-5, -2, -4]} intensity={0.8} color="#b9c4ff" />
-      {template === "editorial" && <Sculpture color={color} offset={offset} />}
-      {template === "noite" && <Glow color={color} />}
-      {template === "estudio" && <Blocks color={color} offset={offset} />}
+      {scene === "sculpture" && <Sculpture color={color} offset={offset} />}
+      {scene === "glow" && <Glow color={color} />}
+      {scene === "blocks" && <Blocks color={color} offset={offset} />}
     </Canvas>
   );
 }

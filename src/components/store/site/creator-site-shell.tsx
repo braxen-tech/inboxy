@@ -68,7 +68,7 @@ export function CreatorSiteShell({
   return (
     <div ref={ref} className={`cs cs--${theme.template}${theme.colorScheme === "dark" ? " cs--dark" : ""}`} style={style}>
       {TEMPLATE_TRAITS[theme.template].grain && <div className="cs-grain" aria-hidden />}
-      {theme.template === "noite" && <div className="cs-aurora" aria-hidden />}
+      {TEMPLATE_TRAITS[theme.template].aurora && <div className="cs-aurora" aria-hidden />}
       {/* Template backdrop (grid, moving gradient…); hidden unless the template styles it. */}
       <div className="cs-backdrop" aria-hidden />
       {banner}

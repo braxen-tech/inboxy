@@ -14,7 +14,7 @@ export function Hero3D({ template, color, withPhoto = false }: { template: SiteT
   const ref = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(false);
 
-  const enabled = TEMPLATE_TRAITS[template].hero3d;
+  const enabled = TEMPLATE_TRAITS[template].scene3d !== null;
   useEffect(() => {
     if (!enabled) return;
     const ok =

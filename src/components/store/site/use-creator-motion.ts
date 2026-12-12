@@ -4,7 +4,7 @@ import { useEffect, type RefObject } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
-import type { SiteTemplate } from "@/lib/store-theme";
+import { TEMPLATE_TRAITS, type SiteTemplate } from "@/lib/store-theme";
 
 /**
  * Scroll motion of the creator's site. Shared effects run on every template; each template adds its signature:
@@ -13,6 +13,7 @@ import type { SiteTemplate } from "@/lib/store-theme";
  */
 export function useCreatorMotion(rootRef: RefObject<HTMLDivElement | null>, template: SiteTemplate, still = false) {
   useEffect(() => {
+    const fx = TEMPLATE_TRAITS[template].motion;
     const root = rootRef.current;
     if (!root) return;
     const $$ = <T extends Element = HTMLElement>(s: string) => Array.from(root.querySelectorAll<T>(s));
@@ -83,7 +84,7 @@ export function useCreatorMotion(rootRef: RefObject<HTMLDivElement | null>, temp
         opacity: 0,
         duration: 0.9,
         ease: "expo.out",
-        stagger: template === "editorial" ? 0.018 : 0.012,
+        stagger: fx.revealStagger === "slow" ? 0.018 : 0.012,
         delay: 0.1,
       });
       gsap.from(".cs-hero [data-rise]", { y: 24, opacity: 0, duration: 0.9, ease: "expo.out", stagger: 0.08, delay: 0.35 });
@@ -134,7 +135,7 @@ export function useCreatorMotion(rootRef: RefObject<HTMLDivElement | null>, temp
       });
 
       // Noite: offers slide horizontally while the section stays pinned.
-      if (template === "noite" && desktop) {
+      if (fx.pinnedOffers && desktop) {
         const track = root.querySelector<HTMLElement>(".cs-hscroll__track");
         const wrap = root.querySelector<HTMLElement>(".cs-hscroll");
         if (track && wrap && track.scrollWidth > window.innerWidth) {
@@ -154,7 +155,7 @@ export function useCreatorMotion(rootRef: RefObject<HTMLDivElement | null>, temp
       }
 
       // Estúdio: each offer card sticks and shrinks as the next one arrives.
-      if (template === "estudio") {
+      if (fx.stackedCards) {
         const cards = $$(".cs-stack__card");
         cards.forEach((card, i) => {
           if (i === cards.length - 1) return;
@@ -186,7 +187,7 @@ export function useCreatorMotion(rootRef: RefObject<HTMLDivElement | null>, temp
       root.style.setProperty("--mx", `${(e.clientX / window.innerWidth) * 100}%`);
       root.style.setProperty("--my", `${(e.clientY / window.innerHeight) * 100}%`);
     };
-    if (template === "noite") window.addEventListener("pointermove", onMove, { passive: true });
+    if (fx.pointerGlow) window.addEventListener("pointermove", onMove, { passive: true });
 
     const refresh = () => ScrollTrigger.refresh();
     window.addEventListener("load", refresh);
