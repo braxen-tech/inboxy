@@ -92,6 +92,17 @@ export function receivedCents(rows: Pick<LedgerPayment, "status" | "gross_cents"
   );
 }
 
+/** What lands in the account: received minus the gateway's and the platform's fees (Stripe reports both together). */
+export function netReceivedCents(
+  rows: Pick<LedgerPayment, "status" | "gross_cents" | "refunded_cents" | "fee_cents">[],
+): number {
+  return rows.reduce(
+    (acc, r) =>
+      r.status === "failed" ? acc : acc + Math.max(0, r.gross_cents - r.refunded_cents) - (r.fee_cents ?? 0),
+    0,
+  );
+}
+
 /** Ledger rows that count as a sale in the period (not failed, not fully refunded). */
 export function countedSales(rows: Pick<LedgerPayment, "status">[]): number {
   return rows.filter((r) => r.status !== "failed" && r.status !== "refunded").length;

@@ -798,6 +798,7 @@
     "aiShare": "{pct}% de todas as respostas",
     "appointments": "Horários marcados",
     "received": "Recebido",
+    "paymentsGross": "Líquido de {count, plural, one {# pagamento} other {# pagamentos}} · {gross} bruto",
     "openCharges": "{amount} em {count, plural, one {# cobrança} other {# cobranças}} sem pagamento",
     "payments": "{count, plural, one {# pagamento} other {# pagamentos}}",
     "home": "Início",

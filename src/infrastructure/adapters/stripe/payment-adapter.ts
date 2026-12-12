@@ -74,6 +74,8 @@ export class StripePaymentAdapter implements PaymentGateway {
           : {
               payment_intent_data: {
                 ...(feeAmount > 0 ? { application_fee_amount: feeAmount } : {}),
+                // On the charge too, so the payments ledger knows where the sale came from.
+                metadata: { ...metadata, kind: "creator_sale" },
               },
             }),
         success_url: input.successUrl ?? `${appUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,

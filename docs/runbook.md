@@ -568,5 +568,5 @@ O gateway é a fonte de verdade; a tabela `payments` espelha as cobranças dele 
   de cada conta; a primeira visita à home de uma empresa sem linhas traz o último ano.
 - Asaas e Mercado Pago: `applyPaymentEvent` grava a cobrança do chat quando é paga ou reembolsada.
 
-"Recebido" na home = bruto − reembolsos das cobranças não falhas no período. Se um número parecer errado, compare
+"Recebido" na home = bruto − reembolsos − taxas (Stripe + plataforma) das cobranças não falhas no período, o mesmo líquido que o saldo do Financeiro; o bruto aparece embaixo. Se um número parecer errado, compare
 com o painel do gateway e rode o cron: ele corrige a partir do gateway.

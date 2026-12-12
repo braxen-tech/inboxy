@@ -328,7 +328,9 @@ export function HomeView({ orgSlug, orgName, data }: { orgSlug: string; orgName:
           detail={
             data.openCharges.count > 0
               ? t("openCharges", { amount: brl(data.openCharges.cents), count: data.openCharges.count })
-              : t("payments", { count: data.paidOrders })
+              : data.grossRevenueCents > data.revenueCents.value
+                ? t("paymentsGross", { count: data.paidOrders, gross: brl(data.grossRevenueCents) })
+                : t("payments", { count: data.paidOrders })
           }
           comparison={data.revenueCents}
           days={days}

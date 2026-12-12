@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   countedSales,
+  netReceivedCents,
   ledgerStatus,
   receivedCents,
   sourceFromMetadata,
@@ -68,5 +69,14 @@ describe("payments ledger", () => {
     ];
     expect(receivedCents(rows)).toBe(1600);
     expect(countedSales(rows)).toBe(2);
+  });
+
+  it("subtracts fees for the net amount", () => {
+    const rows = [
+      { status: "paid" as const, gross_cents: 1999, refunded_cents: 0, fee_cents: 319 },
+      { status: "paid" as const, gross_cents: 999, refunded_cents: 0, fee_cents: null },
+      { status: "failed" as const, gross_cents: 500, refunded_cents: 0, fee_cents: 50 },
+    ];
+    expect(netReceivedCents(rows)).toBe(1680 + 999);
   });
 });

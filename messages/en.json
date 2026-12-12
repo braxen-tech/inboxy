@@ -798,6 +798,7 @@
     "aiShare": "{pct}% of all replies",
     "appointments": "Appointments booked",
     "received": "Received",
+    "paymentsGross": "Net of {count, plural, one {# payment} other {# payments}} · {gross} gross",
     "openCharges": "{amount} in {count, plural, one {# unpaid charge} other {# unpaid charges}}",
     "payments": "{count, plural, one {# payment} other {# payments}}",
     "home": "Home",
