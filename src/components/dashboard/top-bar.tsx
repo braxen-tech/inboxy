@@ -13,6 +13,7 @@ import Dialog from "@mui/material/Dialog";
 import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
 import InputBase from "@mui/material/InputBase";
+import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
@@ -89,7 +90,7 @@ function CommandPalette({ open, onClose, entries }: { open: boolean; onClose: ()
           </Typography>
         )}
         {results.map((e, i) => (
-          <MenuItem key={e.href} selected={i === active} onMouseEnter={() => setActive(i)} onClick={() => go(e)} role="option" aria-selected={i === active}>
+          <ListItemButton key={e.href} selected={i === active} onMouseEnter={() => setActive(i)} onClick={() => go(e)} role="option" aria-selected={i === active}>
             <ListItemIcon>
               <e.icon size={18} />
             </ListItemIcon>
@@ -101,7 +102,7 @@ function CommandPalette({ open, onClose, entries }: { open: boolean; onClose: ()
             <Typography variant="caption" color="text.secondary">
               {e.group}
             </Typography>
-          </MenuItem>
+          </ListItemButton>
         ))}
       </Box>
     </Dialog>
