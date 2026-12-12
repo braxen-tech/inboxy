@@ -17,6 +17,7 @@ import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 import { recordWebhookFailure, runWebhookEventOnce } from "@/application/services/webhook-events";
+import { syncOrgStripeLedger } from "@/application/services/payments-ledger";
 
 export async function POST(request: Request) {
   scheduleTelemetryFlush();
@@ -53,10 +54,36 @@ export async function POST(request: Request) {
   return NextResponse.json({ status: "ok" });
 }
 
+/**
+ * Mirrors the account's recent charges into the payments ledger. Best effort: the daily reconciliation catches
+ * anything this misses, so it never fails the webhook.
+ */
+async function syncLedgerForAccount(db: ReturnType<typeof getAdminClient>, account: string | undefined) {
+  if (!account) return;
+  try {
+    const { data: org } = await db.from("organizations").select("id").eq("stripe_account_id", account).maybeSingle();
+    if (!org) return;
+    await syncOrgStripeLedger(db, getStripe(), { id: org.id as string, stripeAccountId: account });
+  } catch (error) {
+    logger.warn("payments ledger: Stripe sync after webhook failed", { account, error: String(error) });
+  }
+}
+
+const LEDGER_EVENTS = new Set([
+  "checkout.session.completed",
+  "checkout.session.async_payment_succeeded",
+  "charge.succeeded",
+  "charge.refunded",
+  "charge.dispute.created",
+  "charge.dispute.closed",
+  "invoice.paid",
+]);
+
 async function handleConnectEvent(
   db: ReturnType<typeof getAdminClient>,
   event: Stripe.Event,
 ) {
+  if (LEDGER_EVENTS.has(event.type)) await syncLedgerForAccount(db, event.account);
   switch (event.type) {
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;

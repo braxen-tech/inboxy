@@ -558,3 +558,15 @@ curl https://whatsapp-ai-agent-git-staging-tiago-rochas-projects-16ddf7f9.vercel
   do cache.
 - Conferir: duas mensagens seguidas na mesma conversa (com menos de 5 minutos entre elas) → a segunda deve ter
   `cacheReadTokens` > 0.
+
+## Registro de pagamentos (`payments`)
+
+O gateway é a fonte de verdade; a tabela `payments` espelha as cobranças dele (uma linha por cobrança, chave
+`provider + external_id`). Quem grava:
+- Stripe: o webhook `/api/webhooks/stripe-connect` relê as cobranças recentes da conta conectada a cada
+  `checkout.session.*`, `charge.*` e `invoice.paid`; o cron diário (`/api/cron/workflows`) relê os últimos 35 dias
+  de cada conta; a primeira visita à home de uma empresa sem linhas traz o último ano.
+- Asaas e Mercado Pago: `applyPaymentEvent` grava a cobrança do chat quando é paga ou reembolsada.
+
+"Recebido" na home = bruto − reembolsos das cobranças não falhas no período. Se um número parecer errado, compare
+com o painel do gateway e rode o cron: ele corrige a partir do gateway.

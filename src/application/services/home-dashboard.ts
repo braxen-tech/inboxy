@@ -14,6 +14,7 @@ import {
   type HomePeriod,
 } from "@/lib/home-metrics";
 import { logger } from "@/lib/logger";
+import { countedSales, receivedCents, type LedgerPayment } from "@/lib/payments-ledger";
 
 const DEFAULT_TIME_ZONE = "America/Sao_Paulo";
 /** Upper bound on rows read for sums and charts; far above what a small business produces in 30 days. */
@@ -91,17 +92,17 @@ export async function getHomeDashboard(
     return n ?? 0;
   };
 
+  // Money received comes from the payments ledger, which mirrors the gateways (the source of truth).
   const paidOrders = async (range: Range) => {
     const { data, error } = await db
-      .from("orders")
-      .select("total_amount")
+      .from("payments")
+      .select("status, gross_cents, refunded_cents")
       .eq("organization_id", orgId)
-      .eq("status", "paid")
       .gte("paid_at", range.from.toISOString())
       .lt("paid_at", range.to.toISOString())
       .limit(ROW_CAP);
-    logError("paid orders", orgId, error);
-    return (data ?? []) as { total_amount: number | null }[];
+    logError("payments", orgId, error);
+    return (data ?? []) as Pick<LedgerPayment, "status" | "gross_cents" | "refunded_cents">[];
   };
 
   const aiFilter = { direction: "outbound", sender_type: "ai" };
@@ -189,8 +190,8 @@ export async function getHomeDashboard(
     humanReplies: humanNow,
     aiShare: aiReplyShare(aiNow, humanNow),
     appointments: compare(appointmentsNow, appointmentsBefore),
-    revenueCents: compare(sumCents(paidNow), sumCents(paidBefore)),
-    paidOrders: paidNow.length,
+    revenueCents: compare(receivedCents(paidNow), receivedCents(paidBefore)),
+    paidOrders: countedSales(paidNow),
     openCharges: { count: openCharges.length, cents: sumCents(openCharges) },
     newLeads: compare(leadsNow, leadsBefore),
     dailyConversations: dailyCounts(conversationDates, days, now, timeZone),

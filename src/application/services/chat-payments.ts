@@ -19,6 +19,7 @@ import { getAppUrl } from "@/lib/app-url";
 import { isBotQueueStatus } from "@/lib/conversation-status";
 import { logger } from "@/lib/logger";
 import { refreshLeadFromOrders } from "./leads";
+import { providerChargeToPayment, upsertPayments } from "./payments-ledger";
 import { recordWebhookFailure, runWebhookEventOnce } from "./webhook-events";
 
 export interface ChatPaymentsDeps {
@@ -251,7 +252,7 @@ export async function listConversationOrders(db: SupabaseClient, orgId: string, 
  */
 export async function applyPaymentEvent(
   db: SupabaseClient,
-  conn: { id: string; organization_id: string },
+  conn: { id: string; organization_id: string; provider?: string },
   event: PaymentWebhookEvent,
 ): Promise<"processed" | "duplicate" | "unknown_order"> {
   const ctx = { orgId: conn.organization_id, connectionId: conn.id, eventId: event.eventId };
@@ -282,6 +283,9 @@ export async function applyPaymentEvent(
       .eq("id", order.id);
     if (error) throw new Error(`Order status update failed: ${error.message}`);
     logger.info("Chat charge status updated", { ...ctx, orderId: order.id, status: newStatus });
+    await recordChatChargeInLedger(db, conn, order, event).catch((e) =>
+      logger.warn("payments ledger: chat charge not recorded", { ...ctx, error: e instanceof Error ? e.message : String(e) }),
+    );
     if (order.contact_id) {
       await refreshLeadFromOrders(db, order.contact_id as string).catch((e) =>
         logger.warn("refreshLeadFromOrders failed", { ...ctx, error: e instanceof Error ? e.message : String(e) }),
@@ -303,6 +307,39 @@ export async function applyPaymentEvent(
     }
   });
   return run.status === "duplicate" ? "duplicate" : "processed";
+}
+
+/** Mirrors a paid or refunded chat charge (Asaas, Mercado Pago) into the payments ledger. */
+async function recordChatChargeInLedger(
+  db: SupabaseClient,
+  conn: { organization_id: string; provider?: string },
+  order: { id: unknown; total_amount: unknown; description: unknown },
+  event: PaymentWebhookEvent,
+) {
+  const provider = conn.provider === "asaas" ? "asaas" : conn.provider === "mercadopago" ? "mercado_pago" : null;
+  if (!provider) return; // Stripe charges reach the ledger through the Stripe sync.
+  const externalId = event.externalChargeId ?? `order:${order.id as string}`;
+  if (event.status === "refunded") {
+    const amount = (order.total_amount as number | null) ?? 0;
+    await db
+      .from("payments")
+      .update({ status: "refunded", refunded_cents: amount, updated_at: new Date().toISOString() })
+      .eq("provider", provider)
+      .eq("external_id", externalId);
+    return;
+  }
+  if (event.status !== "paid") return;
+  await upsertPayments(db, [
+    providerChargeToPayment({
+      orgId: conn.organization_id,
+      provider,
+      externalId,
+      orderId: order.id as string,
+      amountCents: event.paidAmountCents ?? ((order.total_amount as number | null) ?? 0),
+      status: "paid",
+      description: (order.description as string | null) ?? null,
+    }),
+  ]);
 }
 
 async function notifyConversationOfPayment(

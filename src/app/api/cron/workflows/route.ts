@@ -10,6 +10,8 @@ import { buildOpsAlert } from "@/lib/ops-alert";
 import { parseEmailList } from "@/lib/authz";
 import { sendEmail } from "@/lib/send-email";
 import { chargePreviousMonth, collectVideoUsage } from "@/application/services/usage-billing";
+import { reconcileStripeLedgers } from "@/application/services/payments-ledger";
+import { getStripe } from "@/infrastructure/adapters/stripe";
 
 /** E-mails Braxen staff when channels broke, customers went unanswered or webhooks failed. */
 async function sendOpsAlert(): Promise<boolean> {
@@ -57,6 +59,13 @@ export async function GET(request: NextRequest) {
   } catch (err) {
     logger.error("cron: usage billing failed", { error: String(err) });
   }
+  // Payments ledger: re-read each connected Stripe account so a lost webhook can't hide a sale.
+  let ledger: { orgs: number; charges: number } | null = null;
+  try {
+    ledger = await reconcileStripeLedgers(getAdminClient(), getStripe());
+  } catch (err) {
+    logger.error("cron: payments ledger reconcile failed", { error: String(err) });
+  }
   let alerted = false;
   try {
     alerted = await sendOpsAlert();
@@ -65,7 +74,7 @@ export async function GET(request: NextRequest) {
   }
   try {
     await runFollowupDispatchJobSafe();
-    return NextResponse.json({ ok: true, channels, alerted, usage });
+    return NextResponse.json({ ok: true, channels, alerted, usage, ledger });
   } catch (err) {
     logger.error("cron: follow-up sweep failed", { error: String(err) });
     return NextResponse.json({ ok: false }, { status: 500 });
