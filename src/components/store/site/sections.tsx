@@ -93,8 +93,8 @@ export function FaqSection({ items }: { items: StoreSections["faq"] }) {
         {items.map((f, i) => (
           <details key={i} className="cs-faq__item cs-reveal">
             <summary>
-              {f.question}
-              <span aria-hidden>+</span>
+              <span className="cs-faq__q">{f.question}</span>
+              <span className="cs-faq__icon" aria-hidden>+</span>
             </summary>
             <p>{f.answer}</p>
           </details>
