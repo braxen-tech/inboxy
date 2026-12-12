@@ -22,7 +22,7 @@ export interface CheckoutInput {
   mode?: "payment" | "subscription";
   /** Pre-apply this Stripe PromotionCode ID (from connected account) — mutually exclusive with allowPromoCodes */
   discountPromoCodeId?: string;
-  /** Show native promo code field in Stripe Checkout */
+  /** Show Stripe Checkout's coupon field (default: on, unless a code is already applied) */
   allowPromoCodes?: boolean;
   /** Where Stripe sends the buyer back. `{CHECKOUT_SESSION_ID}` is filled in by Stripe. Defaults to /checkout/*. */
   successUrl?: string;

@@ -93,7 +93,7 @@ export class StripePaymentAdapter implements PaymentGateway {
           : {}),
         ...(discountPromoCodeId
           ? { discounts: [{ promotion_code: discountPromoCodeId }] }
-          : allowPromoCodes
+          : (allowPromoCodes ?? true)
             ? { allow_promotion_codes: true }
             : {}),
       }, { stripeAccount: stripeAccountId });
