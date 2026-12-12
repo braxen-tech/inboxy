@@ -14,7 +14,10 @@ export async function sendEmail(input: { to: string; subject: string; html: stri
   await trySendEmail(input);
 }
 
-export type SendEmailResult = { ok: true; id: string | null } | { ok: false; skipped: boolean; error: string };
+export type SendEmailResult =
+  | { ok: true; id: string | null }
+  /** `code`: Resend's error name (e.g. rate_limit_exceeded); null for network failures. */
+  | { ok: false; skipped: boolean; error: string; code?: string | null };
 
 /** Same as sendEmail, but says whether Resend accepted it (for the notifications audit trail). Never throws. */
 export async function trySendEmail(input: { to: string; subject: string; html: string }): Promise<SendEmailResult> {
@@ -35,13 +38,13 @@ export async function trySendEmail(input: { to: string; subject: string; html: s
     });
     if (error) {
       logger.error("sendEmail failed", { to: input.to, error: error.message });
-      return { ok: false, skipped: false, error: error.message };
+      return { ok: false, skipped: false, error: error.message, code: (error as { name?: string }).name ?? null };
     }
     return { ok: true, id: data?.id ?? null };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     logger.error("sendEmail failed", { to: input.to, error: message });
-    return { ok: false, skipped: false, error: message };
+    return { ok: false, skipped: false, error: message, code: null };
   }
 }
 

@@ -13,6 +13,7 @@ import { chargePreviousMonth, collectVideoUsage } from "@/application/services/u
 import { reconcileStripeLedgers } from "@/application/services/payments-ledger";
 import { getStripe } from "@/infrastructure/adapters/stripe";
 import { recheckStoreDomains } from "@/application/services/custom-domains";
+import { purgeOldNotifications } from "@/application/services/notifications";
 import { VercelDomainsClient, vercelDomainsConfig } from "@/infrastructure/adapters/vercel/domains-client";
 import { captureServerException } from "@/lib/posthog-server";
 import { flushPostHogTelemetry } from "@/lib/posthog-telemetry";
@@ -69,7 +70,7 @@ export async function GET(request: NextRequest) {
   const key = process.env.ENCRYPTION_KEY?.trim() ?? "";
   const vercelDomains = vercelDomainsConfig();
 
-  const [channels, usage, ledger, domains, followups] = await Promise.all([
+  const [channels, usage, ledger, domains, followups, notifications] = await Promise.all([
     isValidEncryptionKeyHex(key)
       ? task("channels", () => runChannelMaintenance(getAdminClient(), new AesSecretStore(key)))
       : Promise.resolve(null),
@@ -87,10 +88,11 @@ export async function GET(request: NextRequest) {
       ? task("domains", () => recheckStoreDomains(getAdminClient(), new VercelDomainsClient(vercelDomains)))
       : Promise.resolve(null),
     task("followups", () => runFollowupDispatchJobSafe()),
+    task("notifications", () => purgeOldNotifications(getAdminClient())),
   ]);
   const alert = await task("ops_alert", sendOpsAlert);
 
-  const tasks = { channels, usage, ledger, domains, followups, alert };
+  const tasks = { channels, usage, ledger, domains, followups, notifications, alert };
   const failed = Object.entries(tasks)
     .filter(([, t]) => t && !t.ok)
     .map(([name]) => name);

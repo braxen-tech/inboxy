@@ -275,3 +275,63 @@ export function notificationEmail(
       footer,
   };
 }
+
+// --- Delivery at scale: retries, bursts and digests ---
+
+/** E-mail attempts per notice (the first one included) before it stays `failed`. */
+export const EMAIL_MAX_ATTEMPTS = 6;
+
+/**
+ * Resend errors worth retrying: rate limits, its own outages, network failures (no code). Bad addresses, validation
+ * errors and missing configuration are final.
+ */
+export function isTransientEmailError(code: string | null | undefined): boolean {
+  if (!code) return true;
+  return ["rate_limit_exceeded", "internal_server_error", "application_error", "concurrent_idempotent_requests"].includes(code);
+}
+
+/** Exponential backoff with a cap: 30 s, 1 min, 2 min, 4 min, 8 min, then 15 min. */
+export function emailRetryDelayMs(attempt: number): number {
+  return Math.min(30_000 * 2 ** Math.max(0, attempt - 1), 15 * 60_000);
+}
+
+/** E-mails of the same kind a recipient gets per hour from one company; beyond that, one summary at the end of the hour. */
+export const EMAIL_BURST_LIMIT = 5;
+export const DIGEST_WINDOW_MS = 60 * 60_000;
+
+/**
+ * `sentInWindow` = e-mails of this kind already sent (or on the way) to this recipient in the last hour;
+ * `heldInBucket` = ones already held back this hour. The first one held back schedules the hour's digest.
+ */
+export function burstDecision(sentInWindow: number, heldInBucket = 0): { send: boolean; startsDigest: boolean } {
+  if (sentInWindow < EMAIL_BURST_LIMIT) return { send: true, startsDigest: false };
+  return { send: false, startsDigest: heldInBucket === 0 };
+}
+
+/** Start of the hour the event falls in: the digest covers it and goes out when it ends. */
+export function digestBucket(at: Date): string {
+  return new Date(Math.floor(at.getTime() / DIGEST_WINDOW_MS) * DIGEST_WINDOW_MS).toISOString();
+}
+
+const DIGEST_NOUN: Partial<Record<NotificationEventType, [string, string]>> = {
+  sale_created: ["venda nova", "vendas novas"],
+  sale_refunded: ["reembolso", "reembolsos"],
+  enrollment_created: ["aluno novo", "alunos novos"],
+  lead_hot: ["lead interessado", "leads interessados"],
+  handoff_requested: ["conversa para você", "conversas para você"],
+  ai_failure: ["falha da IA", "falhas da IA"],
+};
+
+/** The summary e-mail for the notices held back during a burst. */
+export function renderDigest(type: NotificationEventType, count: number, orgSlug: string): NotificationContent {
+  const [one, many] = DIGEST_NOUN[type] ?? ["aviso", "avisos"];
+  const link = renderNotification({ type, data: {} }, orgSlug).link;
+  return {
+    title: `Mais ${count} ${count === 1 ? one : many} na última hora`,
+    body: `Para não lotar sua caixa, juntamos ${count === 1 ? "este aviso" : "estes avisos"} num resumo. Todos estão no sino do Inboxy.`,
+    link,
+  };
+}
+
+/** Notices kept this long once read (unread ones and the audit of failures stay until read or this old twice over). */
+export const NOTIFICATION_RETENTION_DAYS = 90;

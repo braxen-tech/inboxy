@@ -24,6 +24,7 @@ import Typography from "@mui/material/Typography";
 import { styled, type CSSObject, type Theme } from "@mui/material/styles";
 import { BRAND } from "@/theme/mui-theme";
 import { TopBarActions, resolveNavHref, type SearchEntry } from "@/components/dashboard/top-bar";
+import type { BellRealtime } from "@/components/notifications/notification-bell";
 
 const DRAWER_WIDTH = 256;
 const MINI_WIDTH = 72;
@@ -56,6 +57,7 @@ interface DashboardShellProps {
   email?: string | null;
   /** Unread notices in the bell. */
   unreadNotifications?: number;
+  notificationsRealtime?: BellRealtime | null;
   children: React.ReactNode;
 }
 
@@ -536,6 +538,7 @@ export function DashboardShell({
   userName = null,
   email = null,
   unreadNotifications = 0,
+  notificationsRealtime = null,
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
@@ -616,7 +619,7 @@ export function DashboardShell({
               <Typography noWrap sx={{ fontWeight: 600 }}>Inboxy</Typography>
               <Typography noWrap variant="caption" color="text.secondary" component="p">{orgName}</Typography>
             </Box>
-            <TopBarActions orgSlug={orgSlug} userName={userName} email={email} entries={searchEntries} unreadNotifications={unreadNotifications} compact />
+            <TopBarActions orgSlug={orgSlug} userName={userName} email={email} entries={searchEntries} unreadNotifications={unreadNotifications} notificationsRealtime={notificationsRealtime} compact />
           </Toolbar>
         </AppBar>
 
@@ -625,7 +628,7 @@ export function DashboardShell({
           component="header"
           sx={{ display: { xs: "none", lg: "flex" }, alignItems: "center", gap: 2, height: 60, flex: "none", px: 4, borderBottom: 1, borderColor: "divider", bgcolor: "background.default" }}
         >
-          <TopBarActions orgSlug={orgSlug} userName={userName} email={email} entries={searchEntries} unreadNotifications={unreadNotifications} />
+          <TopBarActions orgSlug={orgSlug} userName={userName} email={email} entries={searchEntries} unreadNotifications={unreadNotifications} notificationsRealtime={notificationsRealtime} />
         </Box>
 
         <Box component="main" sx={{ flex: 1, overflow: "auto" }}>

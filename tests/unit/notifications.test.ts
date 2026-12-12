@@ -8,6 +8,11 @@ import {
   sanitizeEmailPrefs,
   summarizePayload,
   TOGGLEABLE_EVENT_TYPES,
+  burstDecision,
+  digestBucket,
+  emailRetryDelayMs,
+  isTransientEmailError,
+  renderDigest,
   type Member,
 } from "@/lib/notifications";
 
@@ -138,5 +143,33 @@ describe("notificationEmail", () => {
 describe("dedupeKey", () => {
   it("is the event type plus its key", () => {
     expect(dedupeKey({ type: "sale_created", key: "cs_123" })).toBe("sale_created:cs_123");
+  });
+});
+
+describe("scaling rules", () => {
+  it("retries only temporary e-mail failures", () => {
+    expect(isTransientEmailError("rate_limit_exceeded")).toBe(true);
+    expect(isTransientEmailError("internal_server_error")).toBe(true);
+    expect(isTransientEmailError(null)).toBe(true); // network
+    expect(isTransientEmailError("validation_error")).toBe(false);
+  });
+
+  it("backs off exponentially up to 15 minutes", () => {
+    expect([1, 2, 3, 10].map(emailRetryDelayMs)).toEqual([30_000, 60_000, 120_000, 900_000]);
+  });
+
+  it("sends up to the burst limit, then holds back and starts one digest", () => {
+    expect(burstDecision(4, 0)).toEqual({ send: true, startsDigest: false });
+    expect(burstDecision(5, 0)).toEqual({ send: false, startsDigest: true });
+    expect(burstDecision(5, 1)).toEqual({ send: false, startsDigest: false });
+  });
+
+  it("buckets by the hour", () => {
+    expect(digestBucket(new Date("2026-12-12T14:37:12Z"))).toBe("2026-12-12T14:00:00.000Z");
+  });
+
+  it("digest says how many and links to the right page", () => {
+    expect(renderDigest("sale_created", 3, "loja")).toMatchObject({ title: "Mais 3 vendas novas na última hora", link: "/loja/finances" });
+    expect(renderDigest("lead_hot", 1, "loja").title).toBe("Mais 1 lead interessado na última hora");
   });
 });

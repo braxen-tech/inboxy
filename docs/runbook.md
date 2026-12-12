@@ -341,6 +341,16 @@ fora do request (se o workflow não iniciar, entrega na hora). Nunca lança erro
   Canal desconectado, falha da IA e problemas no plano também vão por e-mail para `PLATFORM_ADMIN_EMAILS`.
 - **Deduplicação:** uma linha por `dedupe_key` (`tipo:chave`), canal e destinatário (índice único). Retentativas da
   Stripe ou do workflow não mandam de novo; um e-mail que falhou é tentado de novo na próxima execução do mesmo evento.
+- **Escala:** o workflow grava os avisos do sino e depois manda cada e-mail na sua própria etapa (em paralelo). Falha
+  passageira do Resend (limite de envio, instabilidade, rede) tenta de novo só aquele e-mail, esperando 30 s, 1, 2, 4 e
+  8 min (até 6 tentativas, coluna `attempts`). Endereço inválido não é tentado de novo.
+- **Rajadas:** mais de 5 e-mails do mesmo tipo para a mesma pessoa em 1 hora → os seguintes ficam `skipped` com erro
+  `throttled` (continuam no sino) e sai um resumo ao fim da hora ("Mais N vendas novas na última hora", linha
+  `event_type = 'digest'`). Avisos do plano nunca são retidos.
+- **Sino ao vivo:** Supabase Realtime na tabela `notifications` (RLS: só as linhas da própria pessoa); consulta a cada
+  5 min como reserva.
+- **Limpeza:** o cron diário (tarefa `notifications`) apaga avisos lidos e e-mails com mais de 90 dias, e tudo com mais
+  de 180.
 - **Auditoria:** `select event_type, channel, status, error, recipient_email, created_at from notifications where
   organization_id = '<org>' order by created_at desc;` — `payload` guarda só ids e valores (sem e-mail, telefone ou nome).
 - **Preferências:** Configurações → Avisos por e-mail (`organizations.notification_email_prefs`). Plano com problema

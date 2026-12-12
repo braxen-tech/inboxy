@@ -68,6 +68,11 @@ export default async function DashboardLayout({ children, params }: LayoutProps)
           userName={(user.user_metadata?.full_name as string | undefined) ?? null}
           email={user.email ?? null}
           unreadNotifications={unreadNotifications}
+          notificationsRealtime={
+            process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+              ? { url: process.env.NEXT_PUBLIC_SUPABASE_URL, anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, userId: user.id, orgId: org.id }
+              : null
+          }
         >
           {children}
         </DashboardShell>

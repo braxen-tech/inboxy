@@ -20,7 +20,7 @@ import MenuItem from "@mui/material/MenuItem";
 import Typography from "@mui/material/Typography";
 import { saveUserLocale } from "@/app/locale-actions";
 import { routing } from "@/i18n/routing";
-import { NotificationBell } from "@/components/notifications/notification-bell";
+import { NotificationBell, type BellRealtime } from "@/components/notifications/notification-bell";
 
 export type SearchEntry = { href: string; label: string; group: string; icon: React.ComponentType<{ className?: string; size?: number }> };
 
@@ -121,6 +121,7 @@ export function TopBarActions({
   entries,
   compact = false,
   unreadNotifications = 0,
+  notificationsRealtime = null,
 }: {
   orgSlug: string;
   userName?: string | null;
@@ -128,6 +129,8 @@ export function TopBarActions({
   entries: SearchEntry[];
   /** Bell badge on first paint (the bell refreshes it). */
   unreadNotifications?: number;
+  /** Live bell (Supabase Realtime). */
+  notificationsRealtime?: BellRealtime | null;
   /** Mobile: search as an icon instead of a box. */
   compact?: boolean;
 }) {
@@ -208,7 +211,7 @@ export function TopBarActions({
       )}
       {!compact && <Box sx={{ flex: 1 }} />}
 
-      <NotificationBell orgSlug={orgSlug} initialUnread={unreadNotifications} />
+      <NotificationBell orgSlug={orgSlug} initialUnread={unreadNotifications} realtime={notificationsRealtime} />
 
       <IconButton aria-label={t("accountMenu")} onClick={(e) => setMenuAnchor(e.currentTarget)} sx={{ p: 0.5 }}>
         <Avatar sx={{ width: 32, height: 32, fontSize: 13, fontWeight: 700, bgcolor: "primary.main" }}>{initials(userName, email)}</Avatar>
