@@ -30,6 +30,7 @@ export interface ShellNavLink {
 export function CreatorSiteShell({
   theme,
   orgSlug,
+  homeHref,
   displayName,
   photoUrl,
   nav,
@@ -43,6 +44,8 @@ export function CreatorSiteShell({
 }: {
   theme: StoreTheme;
   orgSlug: string;
+  /** The store's home: "/" on its own domain, /s/{slug} otherwise. */
+  homeHref?: string;
   displayName: string;
   photoUrl: string | null;
   nav: ShellNavLink[];
@@ -74,7 +77,7 @@ export function CreatorSiteShell({
       {banner}
 
       <header className="cs-nav">
-        <Link href={`/s/${orgSlug}`} className="cs-nav__brand">
+        <Link href={homeHref ?? `/s/${orgSlug}`} className="cs-nav__brand">
           {photoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={photoUrl} alt="" className="cs-nav__avatar" />

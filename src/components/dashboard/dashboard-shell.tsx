@@ -4,36 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import {
-  BarChart3,
-  Bot,
-  Calendar,
-  ChevronDown,
-  ChevronUp,
-  CreditCard,
-  GraduationCap,
-  LayoutGrid,
-
-  Menu,
-  MessagesSquare,
-  Package,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plug,
-  Settings,
-  ShieldCheck,
-  Store,
-  Tag,
-  Users,
-  UsersRound,
-  Wallet,
-  X,
-  Contact,
-  ListChecks,
-  House,
-  Gauge,
-  TicketPercent,
-} from "lucide-react";
+import { BarChart3, Bot, Calendar, ChevronDown, ChevronUp, CreditCard, GraduationCap, LayoutGrid, Menu, MessagesSquare, Package, PanelLeftClose, PanelLeftOpen, Plug, Settings, ShieldCheck, Store, Tag, Users, UsersRound, Wallet, X, Contact, ListChecks, House, Gauge, TicketPercent, Globe } from "lucide-react";
 import AppBar from "@mui/material/AppBar";
 import Badge from "@mui/material/Badge";
 import Box from "@mui/material/Box";
@@ -168,6 +139,7 @@ function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOp
             subItems: [
               { href: "/editor/{org}", label: t("editPage"), icon: LayoutGrid },
               { href: "store/analytics", label: t("analytics"), icon: BarChart3 },
+              { href: "store/domain", label: t("customDomain"), icon: Globe },
             ],
           },
       ],

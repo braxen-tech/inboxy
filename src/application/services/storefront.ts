@@ -10,6 +10,9 @@ import {
   type LegacyBlock,
   type StorePage,
 } from "@/lib/store-page";
+import { hasFeature } from "@/lib/plans";
+import { storeBasePath, storePublicUrl } from "@/lib/custom-domain";
+import { siteUrl } from "@/lib/site-url";
 import {
   resolvePageOffers,
   type CatalogItem,
@@ -38,7 +41,17 @@ export interface StoreBannerData {
 }
 
 export interface Storefront {
-  org: { id: string; slug: string; name: string };
+  org: {
+    id: string;
+    slug: string;
+    name: string;
+    /** Prefix for links inside the store: "" on the company's own domain, /s/{slug} otherwise. */
+    base?: string;
+    /** Absolute address of the store's home, for canonical and share links. */
+    url?: string;
+    /** The company's own domain, when it is active. */
+    domain?: string | null;
+  };
   page: StorePage;
   /** Cards of each visible offers section (section id → cards). */
   offersBySection: Record<string, StoreOffer[]>;
@@ -147,11 +160,38 @@ export function buildStorefront(
   };
 }
 
+/** The store's own domain counts only while it is active and the plan still includes it. */
+function storeOrgLinks(org: {
+  id: string;
+  slug: string;
+  name: string;
+  subscription_plan?: string | null;
+  feature_overrides?: unknown;
+  store_domains?: unknown;
+}): Storefront["org"] {
+  const linked = (Array.isArray(org.store_domains) ? org.store_domains[0] : org.store_domains) as
+    | { domain?: string; status?: string }
+    | null
+    | undefined;
+  const domain =
+    linked?.status === "active" && linked.domain && hasFeature({ subscription_plan: org.subscription_plan ?? null, feature_overrides: org.feature_overrides }, "custom_domain")
+      ? linked.domain
+      : null;
+  return {
+    id: org.id,
+    slug: org.slug,
+    name: org.name,
+    domain,
+    base: storeBasePath(org.slug, domain),
+    url: storePublicUrl(org.slug, domain, siteUrl()),
+  };
+}
+
 export async function getStorefront(db: SupabaseClient, slug: string): Promise<Storefront | null> {
   const { data: org } = await db
     .from("organizations")
     .select(
-      "id, slug, name, store_enabled, store_display_name, store_bio, store_photo_url, store_theme, store_sections, store_page, store_chat_enabled",
+      "id, slug, name, store_enabled, store_display_name, store_bio, store_photo_url, store_theme, store_sections, store_page, store_chat_enabled, subscription_plan, feature_overrides, store_domains(domain, status)",
     )
     .eq("slug", slug)
     .eq("store_enabled", true)
@@ -187,7 +227,7 @@ export async function getStorefront(db: SupabaseClient, slug: string): Promise<S
   const chatOn = (page.assistant.enabled || !!org.store_chat_enabled) && web?.status === "active" && !!webKey;
   return buildStorefront(
     {
-      org: { id: org.id, slug: org.slug, name: org.name },
+      org: storeOrgLinks(org),
       banner: bannerRow ?? null,
       bannerPromoCodeId,
       chatWidgetKey: chatOn ? webKey : null,

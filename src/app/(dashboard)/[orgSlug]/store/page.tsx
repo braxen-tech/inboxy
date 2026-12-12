@@ -11,6 +11,8 @@ import { pageChecklist, parseStorePage } from "@/lib/store-page";
 import { resolvePageOffers } from "@/lib/store-page-offers";
 import { loadOfferCatalog, loadStorePage } from "@/application/services/storefront";
 import { siteUrl } from "@/lib/site-url";
+import { storePublicUrl } from "@/lib/custom-domain";
+import { activeStoreDomain } from "@/application/services/custom-domains";
 import { CopyStoreLink, StoreStats } from "./overview-client";
 import { StoreToggleButton } from "./store-toggle-button";
 
@@ -58,7 +60,8 @@ export default async function StoreOverviewPage({ params }: Props) {
     { id: "stripe", label: "", done: org.stripe_account_status === "active", href: `/${orgSlug}/integrations` },
   ];
   const pending = checklist.filter((c) => !c.done);
-  const url = `${siteUrl()}/s/${org.slug}`;
+  const ownDomain = auth.org.features.includes("custom_domain") ? await activeStoreDomain(db, org.id) : null;
+  const url = storePublicUrl(org.slug, ownDomain, siteUrl());
 
   return (
     <div className="space-y-6">
@@ -89,7 +92,7 @@ export default async function StoreOverviewPage({ params }: Props) {
           <code className="min-w-0 flex-1 truncate text-sm">{url}</code>
           <CopyStoreLink url={url} />
           {org.store_enabled && (
-            <a href={`/s/${org.slug}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 px-2 text-sm font-medium text-primary hover:underline">
+            <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 px-2 text-sm font-medium text-primary hover:underline">
               Abrir <ExternalLink className="size-3.5" />
             </a>
           )}

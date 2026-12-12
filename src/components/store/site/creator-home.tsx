@@ -60,6 +60,7 @@ export function CreatorHome({ store, cancelled, edit = false }: { store: Storefr
     <CreatorSiteShell
       theme={theme}
       orgSlug={org.slug}
+      homeHref={org.base === "" ? "/" : org.base}
       displayName={displayName}
       photoUrl={store.photoUrl}
       nav={nav}
@@ -317,6 +318,7 @@ function OffersSection({ s, ctx }: { s: SectionOf<"offers">; ctx: Ctx }) {
                 key={o.id}
                 offer={o}
                 orgSlug={store.org.slug}
+                base={store.org.base}
                 index={i}
                 className={`${wrap.card}${o.highlight ? " cs-card--highlight" : ""}`}
                 promoCodeId={store.bannerPromoCodeId}

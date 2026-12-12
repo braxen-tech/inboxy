@@ -12,6 +12,8 @@ import { sendEmail } from "@/lib/send-email";
 import { chargePreviousMonth, collectVideoUsage } from "@/application/services/usage-billing";
 import { reconcileStripeLedgers } from "@/application/services/payments-ledger";
 import { getStripe } from "@/infrastructure/adapters/stripe";
+import { recheckStoreDomains } from "@/application/services/custom-domains";
+import { VercelDomainsClient, vercelDomainsConfig } from "@/infrastructure/adapters/vercel/domains-client";
 
 /** E-mails Braxen staff when channels broke, customers went unanswered or webhooks failed. */
 async function sendOpsAlert(): Promise<boolean> {
@@ -66,6 +68,17 @@ export async function GET(request: NextRequest) {
   } catch (err) {
     logger.error("cron: payments ledger reconcile failed", { error: String(err) });
   }
+
+  // Custom domains: pick up DNS changes the company made (or undid) since the last check.
+  let domains: Awaited<ReturnType<typeof recheckStoreDomains>> | null = null;
+  const vercelDomains = vercelDomainsConfig();
+  if (vercelDomains) {
+    try {
+      domains = await recheckStoreDomains(getAdminClient(), new VercelDomainsClient(vercelDomains));
+    } catch (err) {
+      logger.error("cron: custom domain recheck failed", { error: String(err) });
+    }
+  }
   let alerted = false;
   try {
     alerted = await sendOpsAlert();
@@ -74,7 +87,7 @@ export async function GET(request: NextRequest) {
   }
   try {
     await runFollowupDispatchJobSafe();
-    return NextResponse.json({ ok: true, channels, alerted, usage, ledger });
+    return NextResponse.json({ ok: true, channels, alerted, usage, ledger, domains });
   } catch (err) {
     logger.error("cron: follow-up sweep failed", { error: String(err) });
     return NextResponse.json({ ok: false }, { status: 500 });

@@ -26,10 +26,13 @@ export type OfferAction =
   | { kind: "buy"; blockId: string }
   | { kind: "none" };
 
-/** Where a card leads: products and courses open their sales page; bookings and links go out; the rest buys. */
-export function offerAction(orgSlug: string, o: StoreOffer): OfferAction {
-  if (o.course_id) return { kind: "page", href: `/s/${orgSlug}/c/${o.course_id}` };
-  if (o.digital_product_id) return { kind: "page", href: `/s/${orgSlug}/p/${o.digital_product_id}` };
+/**
+ * Where a card leads: products and courses open their sales page; bookings and links go out; the rest buys.
+ * `base` is "" when the store is served from the company's own domain.
+ */
+export function offerAction(orgSlug: string, o: StoreOffer, base = `/s/${orgSlug}`): OfferAction {
+  if (o.course_id) return { kind: "page", href: `${base}/c/${o.course_id}` };
+  if (o.digital_product_id) return { kind: "page", href: `${base}/p/${o.digital_product_id}` };
   if (o.external_url) return { kind: "external", href: o.external_url };
   if (o.type === "product" && o.price_brl && o.price_brl > 0) return { kind: "buy", blockId: o.id };
   return { kind: "none" };

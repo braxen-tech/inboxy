@@ -50,4 +50,10 @@ describe("store checkout", () => {
       cancelUrl: "https://app.test/s/mari?cancelado=1",
     });
   });
+  it("sends buyers back to the store's own domain when it has one", () => {
+    expect(storeReturnUrls("mari", "https://app.test/", "loja.mari.com")).toEqual({
+      successUrl: "https://loja.mari.com/obrigado?session_id={CHECKOUT_SESSION_ID}",
+      cancelUrl: "https://loja.mari.com/?cancelado=1",
+    });
+  });
 });

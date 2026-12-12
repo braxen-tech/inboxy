@@ -38,8 +38,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title,
     description,
-    alternates: { canonical: `/s/${slug}/c/${courseId}` },
-    openGraph: { title, description, type: "website", ...(data.course.imageUrl ? { images: [data.course.imageUrl] } : {}) },
+    alternates: { canonical: `${data.store.org.url ?? `/s/${slug}`}/c/${courseId}` },
+    openGraph: { title, description, type: "website", url: `${data.store.org.url ?? `/s/${slug}`}/c/${courseId}`, ...(data.course.imageUrl ? { images: [data.course.imageUrl] } : {}) },
     twitter: { card: "summary_large_image", title, description },
   };
 }

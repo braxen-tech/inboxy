@@ -14,15 +14,18 @@ export function OfferCard({
   index,
   className = "cs-card",
   promoCodeId,
+  base,
 }: {
   offer: StoreOffer;
   orgSlug: string;
+  /** Link prefix: "" on the company's own domain. */
+  base?: string;
   index: number;
   className?: string;
   promoCodeId?: string;
 }) {
   const kind = offerKind(offer);
-  const action = offerAction(orgSlug, offer);
+  const action = offerAction(orgSlug, offer, base);
   const t = useTranslations("storeSite");
   const cta = offerCta(offer, action, t);
   const number = String(index + 1).padStart(2, "0");

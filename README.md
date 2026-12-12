@@ -159,7 +159,7 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
   | Plano | Preço/mês | Respostas de IA | Usuários | O que inclui |
   |---|---|---|---|---|
   | Vitrine (`creator_store`) | R$ 29 | 300 | 1 | Página da loja (link na bio), chat do site, Inbox, base de conhecimento, Leads |
-  | Vendas (`creator_courses`) | R$ 79 | 1.000 | 2 | Vitrine + produtos digitais, mentorias, e-mails para a base |
+  | Vendas (`creator_courses`) | R$ 79 | 1.000 | 2 | Vitrine + produtos digitais, mentorias, e-mails para a base, domínio próprio |
   | Atendimento (`starter`) | R$ 197 | 1.000 | 2 | Canais (WhatsApp, Instagram, Telegram...), Inbox, Google Agenda, base de conhecimento, follow-up, Leads |
   | Completo (`professional`) | R$ 397 | 2.500 | 5 | Tudo: + cursos, aulas ao vivo, cobrança pelo chat, loja no chat, API/MCP. R$ 30/mês de vídeo incluso |
   | Negócio (`business`) | R$ 797 | 5.000 | 15 | Tudo + suporte prioritário e onboarding assistido. R$ 100/mês de vídeo incluso |
@@ -201,7 +201,11 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
   reordenar, desfazer, rascunho salvo sozinho (`organizations.store_page_draft`) e botão Publicar
   (`organizations.store_page`). Loja sem página publicada continua lendo o formato antigo (`store_blocks`,
   `store_sections`). Ofertas usam sempre o preço do catálogo. E-mails da captura ficam em `store_subscribers`
-  (Minha Loja → Visão geral, com CSV). Venda de produto `/s/{slug}/p/{id}`; venda de curso
+  (Minha Loja → Visão geral, com CSV). **Domínio próprio** (`custom_domain`, planos com vendas; Minha página → Domínio próprio): a empresa
+  conecta `loja.suamarca.com.br`, o domínio é adicionado ao projeto da Vercel pela API e a tela mostra os registros
+  DNS (A no domínio raiz, CNAME no subdomínio e o TXT quando a Vercel pede). Quando fica ativo, a loja é servida da
+  raiz desse domínio (o `middleware` reescreve `/` → `/s/{slug}`), `/s/{slug}` redireciona para ele (308), canonical,
+  sitemap, `robots.txt` e a volta do checkout usam o domínio. Tabela `store_domains`; o cron diário reconfere. Venda de produto `/s/{slug}/p/{id}`; venda de curso
   `/s/{slug}/c/{id}` com grade e aula grátis; `/s/{slug}/obrigado` depois do pagamento; `?cancelado=1` quando o
   comprador desiste. O chat do site (`/widget.js`) aparece quando a loja liga o chat e o canal web está ativo.
 
@@ -300,6 +304,7 @@ Por funcionalidade:
 | `ADMIN_SECRET` | Header `x-admin-secret` da API `/api/admin/organizations` |
 | `META_GRAPH_API_VERSION` | Opcional: versão da Graph API da Meta. Token, app secret e verify token do WhatsApp são **por conexão**, informados no card do canal em Integrações, e não variáveis de ambiente. |
 | `NEXT_PUBLIC_POSTHOG_*`, `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID` | Observabilidade |
+| `VERCEL_DOMAINS_TOKEN`, `VERCEL_DOMAINS_PROJECT_ID`, `VERCEL_DOMAINS_TEAM_ID`, `VERCEL_DOMAINS_GIT_BRANCH` | Domínio próprio das lojas: token da Vercel com acesso ao time, ID do projeto e do time. `VERCEL_DOMAINS_GIT_BRANCH` só no staging (`staging`), para os domínios de teste apontarem para essa branch. Sem token e projeto, a tela de domínio avisa que não está disponível |
 | `MUX_*`, `LIVEKIT_*` | Módulo Criador (vídeo). `MUX_WEBHOOK_SECRET` é obrigatório: sem ele o webhook do Mux recusa tudo |
 | `DEPLOYMENT_ENV`, `NEXT_PUBLIC_DEPLOYMENT_ENV` | Rótulo do ambiente nos logs |
 | `RESEND_WEBHOOK_SECRET`, `UNSUBSCRIBE_SIGNING_SECRET` | **Futuras:** campanhas por e-mail (etapa 2 de Leads) |

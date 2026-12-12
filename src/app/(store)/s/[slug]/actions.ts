@@ -10,6 +10,7 @@ import { checkoutBrandingFromStore } from "@/lib/checkout-branding";
 import { parseStorePage } from "@/lib/store-page";
 import { parseStoreTheme } from "@/lib/store-theme";
 import { recurringFor, storeReturnUrls } from "@/lib/store-checkout";
+import { hasFeature } from "@/lib/plans";
 import { billingInterval, encodeExtras, MAX_CHECKOUT_EXTRAS, pickSelected, type BillingInterval, type ExtraKind } from "@/lib/checkout-extras";
 import { getCheckoutExtras } from "@/application/services/checkout-extras";
 
@@ -51,7 +52,7 @@ async function getActiveStripeOrg(orgSlug: string) {
 
   const { data: org } = await db
     .from("organizations")
-    .select("id, name, stripe_account_id, stripe_account_status, store_page, store_theme, store_display_name, store_photo_url")
+    .select("id, name, stripe_account_id, stripe_account_status, store_page, store_theme, store_display_name, store_photo_url, subscription_plan, feature_overrides, store_domains(domain, status)")
     .eq("slug", orgSlug)
     .eq("store_enabled", true)
     .maybeSingle();
@@ -82,7 +83,9 @@ async function getActiveStripeOrg(orgSlug: string) {
     displayName: page?.profile.displayName || (org.store_display_name as string | null) || (org.name as string | null),
     photoUrl: page?.profile.photoUrl ?? (org.store_photo_url as string | null),
   });
-  return { org: { ...org, branding } } as const;
+  const linked = (Array.isArray(org.store_domains) ? org.store_domains[0] : org.store_domains) as { domain?: string; status?: string } | null;
+  const activeDomain = linked?.status === "active" && hasFeature(org, "custom_domain") ? (linked.domain ?? null) : null;
+  return { org: { ...org, branding, activeDomain } } as const;
 }
 
 const stripe = new StripePaymentAdapter();
@@ -138,7 +141,7 @@ export async function createDirectCheckout(orgSlug: string, blockId: string) {
     stripeAccountId: org.stripe_account_id,
     lineItems: [{ productId: block.id, productName: block.title ?? "Produto", quantity: 1, unitAmountBrl: block.price_brl }],
     metadata: { orgId: org.id, orderId: order.id, locale: await getLocale() },
-    ...storeReturnUrls(orgSlug),
+    ...storeReturnUrls(orgSlug, undefined, org.activeDomain),
     branding: org.branding,
   });
 
@@ -192,7 +195,7 @@ export async function createDigitalProductCheckout(orgSlug: string, productId: s
     ],
     metadata: { orgId: org.id, productId: product.id, locale: await getLocale(), ...(extras.length ? { extras: encodeExtras(extras) } : {}) },
     mode: product.payment_type === "recurring" || extras.some((x) => x.interval) ? "subscription" : "payment",
-    ...storeReturnUrls(orgSlug),
+    ...storeReturnUrls(orgSlug, undefined, org.activeDomain),
     branding: org.branding,
     ...(discountPromoCodeId ? { discountPromoCodeId } : {}),
   });
@@ -237,7 +240,7 @@ export async function createCourseCheckout(orgSlug: string, courseId: string, di
     ],
     metadata: { orgId: org.id, courseId: course.id, locale: await getLocale(), ...(extras.length ? { extras: encodeExtras(extras) } : {}) },
     mode: course.payment_type === "recurring" || extras.some((x) => x.interval) ? "subscription" : "payment",
-    ...storeReturnUrls(orgSlug),
+    ...storeReturnUrls(orgSlug, undefined, org.activeDomain),
     branding: org.branding,
     ...(discountPromoCodeId ? { discountPromoCodeId } : {}),
   });

@@ -14,6 +14,9 @@ import {
 } from "@/lib/authz";
 import { creatorMarketingEnabled } from "@/lib/features";
 import { isPlanId, resolveEntitlements } from "@/lib/plans";
+import { isPlatformHost, platformStoreRedirect, requestHost, routeCustomHost } from "@/lib/custom-domain";
+import { findStoreByHost } from "@/application/services/custom-domains";
+import { siteUrl } from "@/lib/site-url";
 import {
   getAuthCallbackRedirectTarget,
   isAuthPublicPath,
@@ -51,8 +54,54 @@ function withAttribution(res: NextResponse, request: NextRequest): NextResponse 
   return res;
 }
 
+/** Copies the query string of the request onto a target URL. */
+function withSearch(target: URL, request: NextRequest): URL {
+  target.search = request.nextUrl.search;
+  return target;
+}
+
+/**
+ * A request on a company's own domain: the store is served from the root of that domain. Returns null when
+ * the host is not a store domain, so the normal app handles it.
+ */
+async function routeStoreDomain(request: NextRequest, host: string): Promise<NextResponse | null> {
+  let store: Awaited<ReturnType<typeof findStoreByHost>> = null;
+  try {
+    store = await findStoreByHost(getAdminClient(), host);
+  } catch {
+    return null;
+  }
+  if (!store) return null;
+
+  const appUrl = siteUrl();
+  const { org, slug } = store;
+  const features = [...resolveEntitlements(org).features];
+  if (org.deleted_at || org.suspended_at || !org.store_enabled || !hasAnyFeature(features, ["custom_domain"])) {
+    // Plan without the domain, or store off: the platform address decides what to show.
+    return NextResponse.redirect(new URL(`/s/${slug}`, appUrl));
+  }
+
+  const route = routeCustomHost(request.nextUrl.pathname, slug, request.method);
+  switch (route.kind) {
+    case "pass":
+      return NextResponse.next();
+    case "platform":
+      return NextResponse.redirect(withSearch(new URL(route.path, appUrl), request));
+    case "redirect":
+      return NextResponse.redirect(withSearch(new URL(route.path, request.url), request), 308);
+    case "rewrite":
+      return NextResponse.rewrite(withSearch(new URL(route.path, request.url), request));
+  }
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  const host = requestHost(request.headers.get("host"));
+  if (!isPlatformHost(host)) {
+    const routed = await routeStoreDomain(request, host);
+    if (routed) return routed;
+  }
 
   // Creator marketing page is off unless explicitly enabled.
   if (pathname === "/creators" && !creatorMarketingEnabled()) {
@@ -68,11 +117,20 @@ export async function middleware(request: NextRequest) {
     try {
       const { data: org } = await getAdminClient()
         .from("organizations")
-        .select("subscription_plan, feature_overrides, suspended_at, deleted_at")
+        .select("subscription_plan, feature_overrides, suspended_at, deleted_at, store_enabled, store_domains(domain, status)")
         .eq("slug", publicSegments[1]!)
         .maybeSingle();
-      if (!org || org.deleted_at || org.suspended_at || !hasAnyFeature([...resolveEntitlements(org).features], ["creator_store", "digital_products", "courses", "mentoring"])) {
+      const features = org ? [...resolveEntitlements(org).features] : [];
+      if (!org || org.deleted_at || org.suspended_at || !hasAnyFeature(features, ["creator_store", "digital_products", "courses", "mentoring"])) {
         return NextResponse.redirect(new URL("/", request.url));
+      }
+      // A store with its own active domain is indexed and shared there only.
+      const linked = Array.isArray(org.store_domains) ? org.store_domains[0] : org.store_domains;
+      if (publicSegments[0] === "s" && linked?.status === "active" && org.store_enabled && hasAnyFeature(features, ["custom_domain"])) {
+        const rest = platformStoreRedirect(pathname, publicSegments[1]!, request.method);
+        if (rest !== null) {
+          return NextResponse.redirect(withSearch(new URL(rest, `https://${linked.domain}`), request), 308);
+        }
       }
     } catch {
       // On lookup failure, let the page decide (it 404s unknown stores).

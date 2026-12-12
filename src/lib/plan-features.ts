@@ -71,6 +71,12 @@ export const FEATURES = {
     hint: "Seu site com templates profissionais, cupons e o chat da IA.",
     enforcement: "screen",
   },
+  custom_domain: {
+    label: "Domínio próprio",
+    section: "Loja e cursos",
+    hint: "Sua página no seu endereço, como loja.suamarca.com.br, com HTTPS.",
+    enforcement: "screen",
+  },
   digital_products: { label: "Produtos digitais", section: "Loja e cursos", hint: "E-books, planilhas, presets e arquivos até 100 MB.", enforcement: "screen" },
   mentoring: { label: "Mentorias e agendamentos", section: "Loja e cursos", enforcement: "screen" },
   broadcasts: { label: "E-mail para a sua base", section: "Loja e cursos", enforcement: "screen" },

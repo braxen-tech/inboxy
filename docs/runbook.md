@@ -570,3 +570,20 @@ O gateway é a fonte de verdade; a tabela `payments` espelha as cobranças dele 
 
 "Recebido" na home = bruto − reembolsos − taxas (Stripe + plataforma) das cobranças não falhas no período, o mesmo líquido que o saldo do Financeiro; o bruto aparece embaixo. Se um número parecer errado, compare
 com o painel do gateway e rode o cron: ele corrige a partir do gateway.
+
+## Domínio próprio das lojas (`store_domains`)
+
+- **Como funciona:** a empresa digita o domínio em Minha página → Domínio próprio. O app chama a API da Vercel
+  (`POST /v10/projects/{id}/domains`) e guarda em `store_domains` os registros DNS que a empresa precisa criar.
+  "Verificar agora" e o cron diário (`/api/cron/workflows`, campo `domains`) chamam `verify` e `config` da Vercel; o
+  status vira `active` quando a Vercel diz `verified` e `misconfigured: false` (HTTPS emitido).
+- **Variáveis:** `VERCEL_DOMAINS_TOKEN` (token da conta com acesso ao time), `VERCEL_DOMAINS_PROJECT_ID`,
+  `VERCEL_DOMAINS_TEAM_ID`. No staging, `VERCEL_DOMAINS_GIT_BRANCH=staging`.
+- **Roteamento:** `src/middleware.ts` → `routeStoreDomain`. Host que não é da plataforma e está em `store_domains`
+  serve a loja da raiz; `/portal`, `/login` e o painel voltam para o domínio da Inboxy. Cache do host por 1 minuto
+  por instância (trocar ou remover domínio leva até 1 minuto para valer).
+- **Domínio "em uso em outro serviço":** a Vercel recusou (409/403) porque o domínio está em outro projeto ou conta.
+  A empresa precisa remover de lá. Se for nosso próprio projeto antigo, remova no painel da Vercel.
+- **Empresa perdeu o plano:** o domínio para de servir a loja (redireciona para `/s/{slug}`) e o registro fica até a
+  empresa remover. Para limpar à mão: remova o domínio no painel da Vercel e apague a linha de `store_domains`.
+

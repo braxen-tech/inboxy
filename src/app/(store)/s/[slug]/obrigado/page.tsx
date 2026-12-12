@@ -68,7 +68,7 @@ export default async function ThankYouPage({ params, searchParams }: Props) {
           <Link href={accessHref} className="cs-btn cs-btn--primary cs-btn--lg">
             {cta} <span className="cs-btn__arrow" aria-hidden>→</span>
           </Link>
-          <Link href={`/s/${store.org.slug}`} className="cs-btn cs-btn--ghost cs-btn--lg">
+          <Link href={store.org.base === "" ? "/" : `/s/${store.org.slug}`} className="cs-btn cs-btn--ghost cs-btn--lg">
             {t("backToStore")}
           </Link>
         </div>

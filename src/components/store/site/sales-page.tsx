@@ -49,13 +49,14 @@ export function SalesPage({
     { href: "#detalhes", label: t("navDetails") },
     ...(sections.about.text ? [{ href: "#sobre", label: t("navAbout") }] : []),
     ...(sections.faq.length ? [{ href: "#perguntas", label: t("navFaq") }] : []),
-    { href: `/s/${org.slug}`, label: t("allProducts") },
+    { href: org.base === "" ? "/" : (org.base ?? `/s/${org.slug}`), label: t("allProducts") },
   ];
 
   return (
     <CreatorSiteShell
       theme={store.theme}
       orgSlug={org.slug}
+      homeHref={org.base === "" ? "/" : org.base}
       displayName={displayName}
       photoUrl={store.photoUrl}
       nav={nav}

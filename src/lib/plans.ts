@@ -71,7 +71,7 @@ const SERVICE: FeatureKey[] = [
 /** Public page with the AI chat and lead capture. */
 const PAGE: FeatureKey[] = ["creator_store", "web_chat", "inbox", "handoff", "knowledge_base", "leads"];
 /** Selling online from the page. */
-const SALES: FeatureKey[] = [...PAGE, "digital_products", "mentoring", "broadcasts"];
+const SALES: FeatureKey[] = [...PAGE, "digital_products", "mentoring", "broadcasts", "custom_domain"];
 const EVERYTHING: FeatureKey[] = [...new Set<FeatureKey>([...SERVICE, ...SALES, "courses", "live_lessons", "chat_payments", "store", "api_mcp"])];
 
 export const PLANS: Record<PlanId, PlanDefinition> = {
