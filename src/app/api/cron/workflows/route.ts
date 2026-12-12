@@ -17,8 +17,8 @@ import { VercelDomainsClient, vercelDomainsConfig } from "@/infrastructure/adapt
 import { captureServerException } from "@/lib/posthog-server";
 import { flushPostHogTelemetry } from "@/lib/posthog-telemetry";
 
-/** All daily tasks share one invocation: give it the full Fluid compute window instead of the default. */
-export const maxDuration = 800;
+/** All daily tasks share one invocation: the most the plan allows (Hobby caps functions at 300 s). */
+export const maxDuration = 300;
 
 /** E-mails Braxen staff when channels broke, customers went unanswered or webhooks failed. */
 async function sendOpsAlert(): Promise<boolean> {
