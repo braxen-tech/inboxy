@@ -1,5 +1,4 @@
 /** Daily e-mail to Braxen staff (PLATFORM_ADMIN_EMAILS) when the operation needs attention. */
-import { escapeHtml } from "@/lib/escape-html";
 
 export const OPS_ALERT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -11,7 +10,8 @@ export interface OpsAlertInput {
 
 export interface OpsAlert {
   subject: string;
-  html: string;
+  /** View data of the e-mail (rendered by src/emails/builders.tsx). */
+  props: { channels: string[]; unanswered: string[]; failures: string[]; adminUrl: string };
 }
 
 /**
@@ -34,29 +34,14 @@ export function buildOpsAlert(input: OpsAlertInput, now: Date = new Date(), appU
   if (unanswered.length) parts.push(`${unanswered.length} sem resposta`);
   if (failures.length) parts.push(`${failures.length} ${failures.length === 1 ? "falha" : "falhas"}`);
 
-  const org = (name: string | null) => escapeHtml(name ?? "—");
-  const list = (items: string[]) => `<ul>${items.slice(0, 20).map((i) => `<li>${i}</li>`).join("")}</ul>`;
-
-  const sections: string[] = [];
-  if (channels.length) {
-    sections.push(
-      `<h3>Canais com erro</h3>` +
-        list(channels.map((c) => `${org(c.orgName)}: ${escapeHtml(c.channel)} — ${escapeHtml((c.lastError ?? "").slice(0, 200))}`)),
-    );
-  }
-  if (unanswered.length) {
-    sections.push(`<h3>Clientes sem resposta</h3>` + list(unanswered.map((u) => org(u.orgName))));
-  }
-  if (failures.length) {
-    sections.push(
-      `<h3>Falhas</h3>` +
-        list(failures.map((f) => `${escapeHtml(f.source)} (${org(f.orgName)}): ${escapeHtml(f.error.slice(0, 200))}`)),
-    );
-  }
-
-  const link = appUrl ? `<p><a href="${escapeHtml(appUrl)}/admin">Abrir o painel de saúde da operação</a></p>` : "";
+  const org = (name: string | null) => name ?? "—";
   return {
     subject: `Inboxy: ${parts.join(", ")}`,
-    html: `<p>Resumo das últimas 24 horas.</p>${sections.join("")}${link}`,
+    props: {
+      channels: channels.map((c) => `${org(c.orgName)}: ${c.channel} — ${(c.lastError ?? "").slice(0, 200)}`),
+      unanswered: unanswered.map((u) => org(u.orgName)),
+      failures: failures.map((f) => `${f.source} (${org(f.orgName)}): ${f.error.slice(0, 200)}`),
+      adminUrl: appUrl ? `${appUrl.replace(/\/$/, "")}/admin` : "",
+    },
   };
 }

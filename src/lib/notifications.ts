@@ -2,7 +2,6 @@
  * Notifications (pure rules, no I/O): which events exist, who hears about each one, by which channel, and what the
  * notice says. The service (`src/application/services/notifications.ts`) does the I/O.
  */
-import { escapeHtml } from "@/lib/escape-html";
 
 /** Who hears about an event by default. "members" = only the members the event names (e.g. a handoff). */
 type Audience = "admins" | "members";
@@ -51,7 +50,7 @@ export interface NotificationEvent {
   /** A member who caused the event (e.g. assigned to themselves): not notified. */
   excludeUserId?: string | null;
   /** Ready-made e-mail (keeps an existing template); otherwise built from the notice. */
-  email?: { subject: string; html: string };
+  email?: { subject: string; html: string; text?: string };
 }
 
 export function dedupeKey(event: Pick<NotificationEvent, "type" | "key">): string {
@@ -256,23 +255,34 @@ export function renderNotification(event: Pick<NotificationEvent, "type" | "data
   }
 }
 
-/** E-mail built from the notice. Braxen staff see which company it is about. */
-export function notificationEmail(
+/** Notices about something broken or at risk: the e-mail puts the message in a red box. */
+export const URGENT_EVENT_TYPES: ReadonlySet<NotificationEventType> = new Set<NotificationEventType>([
+  "channel_disconnected",
+  "ai_failure",
+  "domain_error",
+  "plan_payment_failed",
+  "plan_canceled",
+]);
+
+/** Subject and view data of the e-mail built from a notice (rendered by src/emails/builders.tsx). Braxen staff see which company it is about. */
+export function notificationEmailParts(
+  event: Pick<NotificationEvent, "type">,
   content: NotificationContent,
   opts: { appUrl: string; orgName: string; platform: boolean },
-): { subject: string; html: string } {
+) {
   const url = `${opts.appUrl.replace(/\/$/, "")}${content.link}`;
   const subject = opts.platform ? `[${opts.orgName}] ${content.title}` : `Inboxy: ${content.title}`;
-  const footer = opts.platform
-    ? ""
-    : `<p style="color:#666;font-size:12px">Você recebe este aviso como administrador de ${escapeHtml(opts.orgName)}. Escolha quais avisos chegam por e-mail em Configurações.</p>`;
   return {
     subject,
-    html:
-      `<p><strong>${escapeHtml(content.title)}</strong></p>` +
-      `<p>${escapeHtml(content.body)}</p>` +
-      `<p><a href="${escapeHtml(url)}">Abrir no Inboxy</a></p>` +
-      footer,
+    props: {
+      title: content.title,
+      body: content.body,
+      url,
+      orgName: opts.orgName,
+      platform: opts.platform,
+      tone: URGENT_EVENT_TYPES.has(event.type) ? ("danger" as const) : ("highlight" as const),
+      preferencesUrl: `${opts.appUrl.replace(/\/$/, "")}${content.link.split("/").slice(0, 2).join("/")}/settings`,
+    },
   };
 }
 

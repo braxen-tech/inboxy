@@ -9,7 +9,9 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "email:dev": "email dev --dir src/emails/preview --port 3010",
+    "email:build-auth": "esbuild scripts/build-supabase-email-templates.ts --bundle --platform=node --format=cjs --jsx=automatic --packages=external --log-level=warning --outfile=node_modules/.cache/build-auth-emails.cjs && node node_modules/.cache/build-auth-emails.cjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.78",
@@ -36,6 +38,7 @@
     "@opentelemetry/sdk-logs": "^0.218.0",
     "@opentelemetry/sdk-node": "^0.218.0",
     "@posthog/ai": "^7.20.14",
+    "@react-email/render": "^2.3.2",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@stripe/connect-js": "^3.4.6",
@@ -64,6 +67,7 @@
     "react": "19.2.4",
     "react-day-picker": "^9.14.0",
     "react-dom": "19.2.4",
+    "react-email": "^6.11.20",
     "resend": "^6.24.0",
     "shadcn": "^4.7.0",
     "stripe": "^22.6.2",
@@ -83,6 +87,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.187.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.5.0",
     "tailwindcss": "^4",

@@ -4,6 +4,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import type { MemberRole } from "@/lib/authz";
 import { getAppUrl } from "@/lib/app-url";
 import { sendEmail } from "@/lib/send-email";
+import { inviteEmail } from "@/emails/builders";
 import { canAddMember, getPlan, resolveEntitlements } from "@/lib/plans";
 import { logger } from "@/lib/logger";
 
@@ -111,23 +112,11 @@ export async function createInvite(
   return { ok: true, token, link: inviteLink(token), inviteId: data.id as string };
 }
 
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-}
-
 export async function sendInviteEmail(p: { to: string; orgName: string; role: MemberRole; link: string }) {
   const what =
     p.role === "admin" ? "administrar o atendimento" : p.role === "viewer" ? "acompanhar o atendimento (só leitura)" : "atender os clientes";
-  await sendEmail({
-    to: p.to,
-    subject: `Convite para ${p.orgName} no Inboxy`,
-    html: `
-      <p>Olá!</p>
-      <p>Você foi convidado(a) para ${what} de <strong>${escapeHtml(p.orgName)}</strong> no Inboxy.</p>
-      <p><a href="${p.link}" style="display:inline-block;padding:10px 18px;background:#2340ff;color:#fff;border-radius:8px;text-decoration:none">Aceitar convite</a></p>
-      <p style="color:#666;font-size:13px">O link vale por ${INVITE_TTL_DAYS} dias. Se você não esperava este convite, ignore este e-mail.</p>
-    `,
-  });
+  const mail = await inviteEmail({ orgName: p.orgName, what, link: p.link, ttlDays: INVITE_TTL_DAYS });
+  await sendEmail({ to: p.to, ...mail });
 }
 
 export type InviteLookup =

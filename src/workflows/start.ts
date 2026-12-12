@@ -9,6 +9,8 @@ import {
 } from "./followups";
 import { trialEmailsWorkflow } from "./trial-emails";
 import { broadcastHookToken, broadcastWorkflow } from "./broadcast";
+import { liveNoticeWorkflow } from "./live-notice";
+import type { LiveNoticeRequest } from "@/application/services/live-notice";
 import { notificationWorkflow } from "./notifications";
 import type { NotificationEvent } from "@/lib/notifications";
 
@@ -66,6 +68,15 @@ export async function scheduleTrialEmails(orgId: string, trialStartedAtMs: numbe
     await start(trialEmailsWorkflow, [orgId, trialStartedAtMs]);
   } catch (err) {
     logger.warn("Could not start trial e-mails", { orgId, error: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+/** A live lesson was scheduled: e-mail the course's students in the background. Never throws (the schedule already saved). */
+export async function startLiveNotice(req: LiveNoticeRequest): Promise<void> {
+  try {
+    await start(liveNoticeWorkflow, [req]);
+  } catch (err) {
+    logger.warn("Could not start live notice", { lessonId: req.lessonId, error: err instanceof Error ? err.message : String(err) });
   }
 }
 

@@ -1,8 +1,8 @@
+import { notificationEmail } from "@/emails/builders";
 import { describe, expect, it } from "vitest";
 import {
   dedupeKey,
   emailEnabled,
-  notificationEmail,
   planDeliveries,
   renderNotification,
   sanitizeEmailPrefs,
@@ -127,16 +127,17 @@ describe("renderNotification", () => {
 describe("notificationEmail", () => {
   const content = { title: "Nova venda <b>", body: "R$ 1,00", link: "/e/finances" };
 
-  it("escapes the content and links to the panel", () => {
-    const m = notificationEmail(content, { appUrl: "https://app.test/", orgName: "Empresa", platform: false });
+  it("escapes the content and links to the panel", async () => {
+    const m = await notificationEmail({ type: "sale_created" }, content, { appUrl: "https://app.test/", orgName: "Empresa", platform: false });
     expect(m.subject).toBe("Inboxy: Nova venda <b>");
     expect(m.html).toContain("Nova venda &lt;b&gt;");
     expect(m.html).toContain('href="https://app.test/e/finances"');
-    expect(m.html).toContain("Configurações");
+    expect(m.html).toContain("https://app.test/e/settings");
+    expect(m.text).toContain("Nova venda <b>");
   });
 
-  it("Braxen staff see which company it is about", () => {
-    expect(notificationEmail(content, { appUrl: "https://app.test", orgName: "Empresa", platform: true }).subject).toBe("[Empresa] Nova venda <b>");
+  it("Braxen staff see which company it is about", async () => {
+    expect((await notificationEmail({ type: "sale_created" }, content, { appUrl: "https://app.test", orgName: "Empresa", platform: true })).subject).toBe("[Empresa] Nova venda <b>");
   });
 });
 

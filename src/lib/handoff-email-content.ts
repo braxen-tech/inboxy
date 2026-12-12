@@ -1,5 +1,5 @@
 /**
- * Handoff notification e-mail (pure: subject + HTML). Sent by src/application/services/handoff-notifications.ts
+ * Handoff notification e-mail (pure: subject + view data). Sent by src/application/services/handoff-notifications.ts
  * when a conversation moves from the AI to a person, or when an admin assigns it to a member.
  */
 
@@ -37,10 +37,6 @@ const CHANNEL_LABELS: Record<string, string> = {
   whatsapp_cloud: "WhatsApp",
 };
 
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-}
-
 export function handoffReasonText(trigger: HandoffTrigger, reason?: string | null, assignedByName?: string | null): string {
   switch (trigger) {
     case "ai_tool":
@@ -61,26 +57,22 @@ export function handoffReasonText(trigger: HandoffTrigger, reason?: string | nul
   }
 }
 
-export function handoffEmail(input: HandoffEmailInput): { subject: string; html: string } {
+/** Subject and view data of the handoff e-mail (rendered by src/emails/builders.tsx). */
+export function handoffEmailParts(input: HandoffEmailInput) {
   const contact = input.contactName.trim() || "Cliente";
   const channel = input.channel ? (CHANNEL_LABELS[input.channel] ?? input.channel) : null;
   const subject = input.assignedToRecipient
     ? `Novo atendimento para você: ${contact}`
     : `Cliente aguardando atendimento: ${contact}`;
-
-  const lines = [
-    escapeHtml(handoffReasonText(input.trigger, input.reason, input.assignedByName)),
-    `<b>Cliente:</b> ${escapeHtml(contact)}${channel ? ` (${escapeHtml(channel)})` : ""}`,
-    input.assignedToRecipient
-      ? "A conversa está em <b>Minhas</b> no Inbox. A IA não responde mais nela até alguém devolver para a IA."
-      : "A conversa está em <b>Não atribuídas</b> no Inbox. Quem assumir primeiro fica com ela. A IA não responde mais nela até alguém devolver para a IA.",
-  ];
-  const body = lines.map((p) => `<p style="margin:0 0 14px;line-height:1.5">${p}</p>`).join("");
-
-  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1f2933;max-width:560px">
-<h2 style="font-size:20px;margin:0 0 16px">${escapeHtml(input.companyName)}: ${input.assignedToRecipient ? "novo atendimento para você" : "cliente aguardando atendimento"}</h2>${body}
-<p style="margin:24px 0"><a href="${escapeHtml(input.conversationUrl)}" style="background:#4f46e5;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">Abrir conversa</a></p>
-<p style="color:#6b7280;font-size:13px;margin-top:32px">Inboxy · Você recebe este e-mail porque faz parte da equipe de atendimento.</p></div>`;
-
-  return { subject, html };
+  return {
+    subject,
+    props: {
+      companyName: input.companyName,
+      contactName: contact,
+      channelLabel: channel,
+      reasonText: handoffReasonText(input.trigger, input.reason, input.assignedByName),
+      assignedToRecipient: input.assignedToRecipient,
+      conversationUrl: input.conversationUrl,
+    },
+  };
 }

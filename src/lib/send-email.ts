@@ -10,7 +10,7 @@ function getClient(): Resend | null {
   return client;
 }
 
-export async function sendEmail(input: { to: string; subject: string; html: string }): Promise<void> {
+export async function sendEmail(input: { to: string; subject: string; html: string; text?: string }): Promise<void> {
   await trySendEmail(input);
 }
 
@@ -20,7 +20,7 @@ export type SendEmailResult =
   | { ok: false; skipped: boolean; error: string; code?: string | null };
 
 /** Same as sendEmail, but says whether Resend accepted it (for the notifications audit trail). Never throws. */
-export async function trySendEmail(input: { to: string; subject: string; html: string }): Promise<SendEmailResult> {
+export async function trySendEmail(input: { to: string; subject: string; html: string; text?: string }): Promise<SendEmailResult> {
   const resend = getClient();
   const from = process.env.RESEND_FROM_EMAIL?.trim();
 
@@ -35,6 +35,7 @@ export async function trySendEmail(input: { to: string; subject: string; html: s
       to: input.to,
       subject: input.subject,
       html: input.html,
+      ...(input.text ? { text: input.text } : {}),
     });
     if (error) {
       logger.error("sendEmail failed", { to: input.to, error: error.message });
@@ -56,6 +57,7 @@ export async function sendAudienceEmail(input: {
   to: string;
   subject: string;
   html: string;
+  text?: string;
   fromName: string;
   replyTo?: string | null;
   unsubscribeUrl: string;
@@ -74,6 +76,7 @@ export async function sendAudienceEmail(input: {
     to: input.to,
     subject: input.subject,
     html: input.html,
+    ...(input.text ? { text: input.text } : {}),
     ...(input.replyTo ? { replyTo: input.replyTo } : {}),
     headers: {
       "List-Unsubscribe": `<${input.unsubscribeUrl}>`,
@@ -85,4 +88,41 @@ export async function sendAudienceEmail(input: {
     return false;
   }
   return true;
+}
+
+export interface BatchEmail {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+}
+
+/** Resend's batch endpoint takes up to 100 messages per call. */
+export const EMAIL_BATCH_SIZE = 100;
+
+/**
+ * Sends many e-mails from one sender with the batch endpoint (one request per 100, so a class of students stays far under the
+ * rate limit). `idempotencyKey` makes a retried step send nothing twice: each chunk gets `${key}:${index}`.
+ * Throws on a failed chunk so the caller's step retries; returns how many were accepted.
+ */
+export async function sendEmailBatch(input: { fromName: string; emails: BatchEmail[]; idempotencyKey: string }): Promise<number> {
+  const resend = getClient();
+  const fromAddress = process.env.RESEND_FROM_EMAIL?.trim();
+  if (!resend || !fromAddress) {
+    logger.warn("sendEmailBatch: RESEND_API_KEY or RESEND_FROM_EMAIL not configured, skipping", { count: input.emails.length });
+    return 0;
+  }
+  const address = /<([^>]+)>/.exec(fromAddress)?.[1] ?? fromAddress;
+  const name = input.fromName.replace(/["<>\r\n]/g, "").trim().slice(0, 60) || "Inboxy";
+  let accepted = 0;
+  for (let i = 0; i < input.emails.length; i += EMAIL_BATCH_SIZE) {
+    const chunk = input.emails.slice(i, i + EMAIL_BATCH_SIZE);
+    const { error } = await resend.batch.send(
+      chunk.map((m) => ({ from: `${name} <${address}>`, to: m.to, subject: m.subject, html: m.html, ...(m.text ? { text: m.text } : {}) })),
+      { idempotencyKey: `${input.idempotencyKey}:${i / EMAIL_BATCH_SIZE}` },
+    );
+    if (error) throw new Error(`batch ${i / EMAIL_BATCH_SIZE} failed: ${error.message}`);
+    accepted += chunk.length;
+  }
+  return accepted;
 }

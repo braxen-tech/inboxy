@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { opsAlertEmail } from "@/emails/builders";
 import { buildOpsAlert } from "@/lib/ops-alert";
 
 const now = new Date("2026-12-05T12:00:00Z");
@@ -22,7 +23,7 @@ describe("buildOpsAlert", () => {
     expect(alert).toBeNull();
   });
 
-  it("always reports broken channels and summarizes counts in the subject", () => {
+  it("always reports broken channels and summarizes counts in the subject", async () => {
     const alert = buildOpsAlert(
       {
         failures: [{ source: "gmail", error: "boom", orgName: "Loja", createdAt: recent }],
@@ -33,16 +34,19 @@ describe("buildOpsAlert", () => {
       "https://app.example",
     );
     expect(alert?.subject).toBe("Inboxy: 1 canal com erro, 1 sem resposta, 1 falha");
-    expect(alert?.html).toContain("token expired");
-    expect(alert?.html).toContain("https://app.example/admin");
+    const mail = await opsAlertEmail(alert!);
+    expect(mail.html).toContain("token expired");
+    expect(mail.html).toContain("https://app.example/admin");
+    expect(mail.text).toContain("token expired");
   });
 
-  it("escapes company names and errors", () => {
+  it("escapes company names and errors", async () => {
     const alert = buildOpsAlert(
       { failures: [], unanswered: [], channelErrors: [{ channel: "email", orgName: "<b>x</b>", lastError: "<script>" }] },
       now,
     );
-    expect(alert?.html).not.toContain("<script>");
-    expect(alert?.html).toContain("&lt;b&gt;x&lt;/b&gt;");
+    const mail = await opsAlertEmail(alert!);
+    expect(mail.html).not.toContain("<script>");
+    expect(mail.html).toContain("&lt;b&gt;x&lt;/b&gt;");
   });
 });

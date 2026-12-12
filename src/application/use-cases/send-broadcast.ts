@@ -1,14 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadPeople } from "@/application/services/audience";
-import {
-  audienceRecipients,
-  featuredItemHtml,
-  firstName,
-  isAudience,
-  textToEmailHtml,
-  wrapAudienceEmail,
-  type FeaturedItem,
-} from "@/lib/audience";
+import { audienceRecipients, isAudience, type FeaturedItem } from "@/lib/audience";
+import { broadcastEmail } from "@/emails/builders";
 import { unsubscribeToken } from "@/lib/unsubscribe-token";
 import { sendAudienceEmail } from "@/lib/send-email";
 import { logger } from "@/lib/logger";
@@ -48,7 +41,8 @@ export async function loadFeaturedItem(db: SupabaseClient, orgId: string, ref: s
 }
 
 /** Builds one recipient's e-mail from the broadcast text (stored as the creator wrote it). */
-export function renderBroadcast(input: {
+export async function renderBroadcast(input: {
+  subject: string;
   text: string;
   companyName: string;
   orgId: string;
@@ -57,16 +51,15 @@ export function renderBroadcast(input: {
   featured?: FeaturedItem | null;
 }) {
   const url = unsubscribeUrl(input.orgId, input.email);
-  return {
-    url,
-    html: wrapAudienceEmail({
-      bodyHtml: textToEmailHtml(input.text, firstName(input.name)) + (input.featured ? featuredItemHtml(input.featured) : ""),
-      companyName: input.companyName,
-      unsubscribeUrl: url,
-      unsubscribeLabel: "Não quero mais receber estes e-mails",
-      footer: `Você recebeu este e-mail de ${input.companyName} porque comprou ou se inscreveu na página.`,
-    }),
-  };
+  const mail = await broadcastEmail({
+    subject: input.subject,
+    text: input.text,
+    companyName: input.companyName,
+    recipientName: input.name,
+    unsubscribeUrl: url,
+    featured: input.featured,
+  });
+  return { url, html: mail.html, text: mail.text };
 }
 
 /** Sends a broadcast to its audience (runs in a workflow step). Unsubscribed people are always skipped. */
@@ -111,12 +104,13 @@ export async function sendBroadcast(
   for (let i = 0; i < recipients.length; i += BATCH_SIZE) {
     const batch = recipients.slice(i, i + BATCH_SIZE);
     const results = await Promise.all(
-      batch.map((r) => {
-        const { html, url } = renderBroadcast({ text: broadcast.body_html as string, companyName, orgId: organizationId, email: r.email, name: r.name, featured });
+      batch.map(async (r) => {
+        const { html, text, url } = await renderBroadcast({ subject: broadcast.subject as string, text: broadcast.body_html as string, companyName, orgId: organizationId, email: r.email, name: r.name, featured });
         return sendAudienceEmail({
           to: r.email,
           subject: broadcast.subject as string,
           html,
+          text,
           fromName: companyName,
           replyTo: owner?.user?.email ?? null,
           unsubscribeUrl: url,

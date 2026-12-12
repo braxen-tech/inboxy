@@ -241,6 +241,26 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
 
 ---
 
+## E-mails (React Email + Resend)
+
+Todos os e-mails usam um quadro único (`src/emails/`): cabeçalho azul com a marca, faixa amarela, cartão branco e rodapé com a Braxen Tech, o endereço (`EMAIL_POSTAL_ADDRESS`) e o link de preferências (ou de descadastro, nas campanhas). Cores e fontes vêm de `docs/design-system/tokens.json` (`src/emails/theme.ts`). Cada e-mail sai com HTML e versão em texto puro.
+
+| Pasta | O que tem |
+|-------|-----------|
+| `src/emails/components.tsx` | `EmailLayout`, `Title`, `CtaButton`, `Callout`, `InfoCard`, `Steps`, `Stat` |
+| `src/emails/templates/` | Um template por tipo: notificação, handoff, trial, convite, compra/matrícula, venda na loja, alerta de operação, live, campanha e Supabase Auth |
+| `src/emails/builders.tsx` | Funções do servidor que devolvem `{ subject, html, text }` (só importe no servidor, nunca no middleware nem em client components) |
+| `src/emails/purchase-delivery.tsx` | Compra/matrícula e venda na loja, em pt ou en (mensagens `purchaseEmail` do next-intl) |
+| `src/emails/preview/` | Dados de exemplo para o preview |
+
+Idiomas: compra, matrícula, venda na loja e live seguem o idioma do comprador/da conta (pt e en, via next-intl). Os e-mails da plataforma (convite, trial, notificações, alertas e Supabase Auth) são em português do Brasil.
+
+**Preview local:** `npm run email:dev` abre o preview do React Email em http://localhost:3010, com visão desktop/mobile, código-fonte HTML, texto puro e verificação de compatibilidade com Gmail, Outlook e Apple Mail.
+
+**E-mails do Supabase Auth** (confirmação, link mágico, redefinição de senha, convite, troca de e-mail, código): os HTMLs ficam em `supabase/templates/` e são gerados dos mesmos componentes com `npm run email:build-auth` (mantém `{{ .ConfirmationURL }}` etc.; os assuntos ficam em `supabase/templates/subjects.json`). Um teste falha se os arquivos ficarem desatualizados. Não usamos o Send Email Hook: ele colocaria uma rota nossa no caminho de todo login e cadastro (se cair, ninguém entra), sem ganho porque o texto é fixo em pt-BR. Para aplicar num projeto: Dashboard → Authentication → Emails, ou `PATCH /v1/projects/{ref}/config/auth` da Management API (`mailer_templates_<tipo>_content`, `mailer_subjects_<tipo>`).
+
+**Envio em volume:** campanhas e o aviso de live saem por workflow (`src/workflows/`), em lotes de 100 pelo endpoint batch do Resend, com chave de idempotência (uma repetição do passo não duplica e-mails).
+
 ## Arquitetura em 1 minuto
 - **Next.js 16** (App Router, Server Actions) + **MUI v9** no painel, hospedado na **Vercel**.
 - **Supabase** (Postgres + Auth + Storage). Migrações em `supabase/migrations/`, numeradas e só aditivas.
@@ -296,6 +316,7 @@ Modelo completo em [`.env.example`](.env.example). Obrigatórias para o atendime
 | `ANTHROPIC_API_KEY` | IA da plataforma só sem o AI Gateway (desenvolvimento local) |
 | `AI_GATEWAY_API_KEY` | AI Gateway em desenvolvimento local (na Vercel usa OIDC) |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | E-mails (`RESEND_DOMAIN` é opcional) |
+| `EMAIL_POSTAL_ADDRESS` | Opcional: endereço postal que aparece no rodapé de todos os e-mails |
 | `PLATFORM_ADMIN_EMAILS` | Quem acessa `/admin` |
 
 Por funcionalidade:

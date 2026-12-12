@@ -12,7 +12,6 @@ import {
   isTransientEmailError,
   NOTIFICATION_EVENTS,
   NOTIFICATION_RETENTION_DAYS,
-  notificationEmail,
   planDeliveries,
   renderDigest,
   renderNotification,
@@ -23,6 +22,7 @@ import {
   type NotificationEventType,
 } from "@/lib/notifications";
 import { trySendEmail } from "@/lib/send-email";
+import { notificationEmail } from "@/emails/builders";
 
 export interface DeliveryResult {
   sent: number;
@@ -37,6 +37,7 @@ export interface EmailJob {
   to: string;
   subject: string;
   html: string;
+  text?: string;
 }
 
 /** A burst started: summarize the held-back e-mails when the hour ends. */
@@ -193,8 +194,8 @@ export async function prepareNotification(db: SupabaseClient, event: Notificatio
     const mail =
       event.email && !d.platform
         ? event.email
-        : notificationEmail(content, { appUrl: appBaseUrl(), orgName, platform: d.platform });
-    out.emails.push({ rowId: row.id, to: d.email!, subject: mail.subject, html: mail.html });
+        : await notificationEmail(event, content, { appUrl: appBaseUrl(), orgName, platform: d.platform });
+    out.emails.push({ rowId: row.id, to: d.email!, subject: mail.subject, html: mail.html, text: mail.text });
   }
   return out;
 }
@@ -208,7 +209,7 @@ export async function sendNotificationEmail(db: SupabaseClient, job: EmailJob): 
   if (!row || row.status === "sent" || row.status === "skipped") return { status: "done" };
   const attempts = ((row.attempts as number | null) ?? 0) + 1;
 
-  const sent = await trySendEmail({ to: job.to, subject: job.subject, html: job.html });
+  const sent = await trySendEmail({ to: job.to, subject: job.subject, html: job.html, text: job.text });
   if (sent.ok) {
     await db.from("notifications").update({ status: "sent", error: null, attempts, sent_at: new Date().toISOString() }).eq("id", job.rowId);
     return { status: "sent" };
@@ -273,8 +274,8 @@ export async function sendNotificationDigest(db: SupabaseClient, req: DigestRequ
       { channel: "email", userId: r.userId, email: r.email, platform: r.platform },
     );
     if (!row) continue;
-    const mail = notificationEmail(content, { appUrl: appBaseUrl(), orgName, platform: r.platform });
-    const outcome = await sendNotificationEmail(db, { rowId: row.id, to: r.email, subject: mail.subject, html: mail.html });
+    const mail = await notificationEmail({ type: req.type }, content, { appUrl: appBaseUrl(), orgName, platform: r.platform });
+    const outcome = await sendNotificationEmail(db, { rowId: row.id, to: r.email, subject: mail.subject, html: mail.html, text: mail.text });
     if (outcome.status === "sent") sent++;
   }
   return sent;

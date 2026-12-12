@@ -11,7 +11,7 @@ import { captureServerEvent } from "@/lib/posthog-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 import { recordWebhookFailure, runWebhookEventOnce } from "@/application/services/webhook-events";
 import { safeEqual } from "@/infrastructure/adapters/payments/shared";
-import { escapeHtml } from "@/lib/escape-html";
+import { purchaseDeliveryEmail, storeSaleOwnerEmail } from "@/emails/purchase-delivery";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -212,7 +212,6 @@ async function handleDigitalPurchaseConfirmed(
   const accessLink = existingAccount
     ? `${appUrl}/portal/${org.slug}/login?email=${emailParam}`
     : `${appUrl}/portal/${org.slug}/signup?email=${emailParam}`;
-  const accessCta = existingAccount ? "Entrar na minha conta" : "Criar minha conta";
 
   const { error: updateErr } = await db
     .from("digital_product_purchases")
@@ -230,13 +229,14 @@ async function handleDigitalPurchaseConfirmed(
 
   await sendEmail({
     to: purchase.buyer_email,
-    subject: `Sua compra de "${productTitle}" foi confirmada`,
-    html: `
-      <p>Olá${purchase.buyer_name ? `, ${escapeHtml(purchase.buyer_name)}` : ""}!</p>
-      <p>Seu pagamento foi confirmado e <strong>${escapeHtml(productTitle)}</strong> já está disponível.</p>
-      <p><a href="${escapeHtml(accessLink)}">${accessCta}</a></p>
-      ${existingAccount ? "" : "<p>Use este mesmo e-mail para criar sua conta — sua compra já estará vinculada automaticamente.</p>"}
-    `,
+    ...(await purchaseDeliveryEmail({
+      locale: "pt",
+      kind: "product",
+      title: productTitle,
+      buyerName: purchase.buyer_name,
+      accessUrl: accessLink,
+      hasAccount: !!existingAccount,
+    })),
   });
 
   logger.info("Digital purchase activated", { ...ctx, purchaseId, hasExistingAccount: !!existingAccount });
@@ -324,13 +324,7 @@ async function notifyOrgOwnerOfStoreSale(
 
   await sendEmail({
     to: owner.email,
-    subject: `Nova venda na sua loja${totalFormatted ? ` — ${totalFormatted}` : ""}`,
-    html: `
-      <p>Você recebeu um novo pedido pela sua loja Inboxy.</p>
-      <p><strong>Itens:</strong> ${escapeHtml(itemsSummary || "não informado")}</p>
-      ${totalFormatted ? `<p><strong>Valor:</strong> ${totalFormatted}</p>` : ""}
-      <p>Combine a entrega/atendimento com o cliente pelo seu canal habitual.</p>
-    `,
+    ...(await storeSaleOwnerEmail({ locale: "pt", orgSlug: org.slug, items: itemsSummary, amount: totalFormatted || null })),
   });
 
   logger.info("Store owner notified of sale", { ...ctx, orgId: org.id });
@@ -389,7 +383,6 @@ async function handleCourseEnrollmentConfirmed(
   const accessLink = existingAccount
     ? `${appUrl}/portal/${org.slug}/login?email=${emailParam}`
     : `${appUrl}/portal/${org.slug}/signup?email=${emailParam}`;
-  const accessCta = existingAccount ? "Entrar na minha conta" : "Criar minha conta";
 
   const { error: updateErr } = await db
     .from("course_enrollments")
@@ -407,13 +400,14 @@ async function handleCourseEnrollmentConfirmed(
 
   await sendEmail({
     to: enrollment.buyer_email,
-    subject: `Sua matrícula em "${courseTitle}" foi confirmada`,
-    html: `
-      <p>Olá${enrollment.buyer_name ? `, ${escapeHtml(enrollment.buyer_name)}` : ""}!</p>
-      <p>Seu pagamento foi confirmado e você já tem acesso ao curso <strong>${escapeHtml(courseTitle)}</strong>.</p>
-      <p><a href="${escapeHtml(accessLink)}">${accessCta}</a></p>
-      ${existingAccount ? "" : "<p>Use este mesmo e-mail para criar sua conta — sua matrícula já estará vinculada automaticamente.</p>"}
-    `,
+    ...(await purchaseDeliveryEmail({
+      locale: "pt",
+      kind: "course",
+      title: courseTitle,
+      buyerName: enrollment.buyer_name,
+      accessUrl: accessLink,
+      hasAccount: !!existingAccount,
+    })),
   });
 
   logger.info("Course enrollment activated", { ...ctx, enrollmentId, hasExistingAccount: !!existingAccount });

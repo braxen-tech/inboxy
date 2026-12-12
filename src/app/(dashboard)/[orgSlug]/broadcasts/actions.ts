@@ -104,7 +104,7 @@ export async function sendTestBroadcastAction(orgSlug: string, input: z.input<ty
   const name = await companyName(auth.org.id);
   const fullName = (auth.user.user_metadata?.full_name as string | undefined) ?? null;
   const featured = await loadFeaturedItem(getAdminClient(), auth.org.id, parsed.data.featuredRef);
-  const { html, url } = renderBroadcast({ text: parsed.data.text, companyName: name, orgId: auth.org.id, email: to, name: fullName, featured });
-  const ok = await sendAudienceEmail({ to, subject: `[Teste] ${parsed.data.subject}`, html, fromName: name, replyTo: to, unsubscribeUrl: url });
+  const { html, text, url } = await renderBroadcast({ subject: `[Teste] ${parsed.data.subject}`, text: parsed.data.text, companyName: name, orgId: auth.org.id, email: to, name: fullName, featured });
+  const ok = await sendAudienceEmail({ to, subject: `[Teste] ${parsed.data.subject}`, html, text, fromName: name, replyTo: to, unsubscribeUrl: url });
   return ok ? { ok: true as const, to } : { error: await e("couldnTSendThe") };
 }

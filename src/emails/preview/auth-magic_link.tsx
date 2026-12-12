@@ -1,0 +1,5 @@
+import { AuthEmail } from "../templates/auth";
+
+export default function Preview() {
+  return <AuthEmail kind="magic_link" />;
+}

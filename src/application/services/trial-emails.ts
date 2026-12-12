@@ -6,7 +6,8 @@ function audienceOf(org: { subscription_plan?: string | null; feature_overrides?
   return hasFeature(org, "whatsapp") ? "business" : "creator";
 }
 import { sendEmail } from "@/lib/send-email";
-import { trialEmail, type TrialEmailKind } from "@/lib/trial-email-content";
+import type { TrialEmailKind } from "@/lib/trial-email-content";
+import { trialEmail } from "@/emails/builders";
 import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 
@@ -50,7 +51,7 @@ async function ownerEmail(db: SupabaseClient, ownerUserId: string | null): Promi
 }
 
 async function send(db: SupabaseClient, org: TrialOrg, kind: TrialEmailKind, extra: { aiReplies?: number; conversations?: number } = {}) {
-  const email = trialEmail({
+  const email = await trialEmail({
     kind,
     companyName: org.name ?? org.slug,
     planName: getPlan(org.subscription_plan).name,
@@ -62,7 +63,7 @@ async function send(db: SupabaseClient, org: TrialOrg, kind: TrialEmailKind, ext
   if (!email) return;
   const to = await ownerEmail(db, org.owner_user_id);
   if (!to) return;
-  await sendEmail({ to, subject: email.subject, html: email.html });
+  await sendEmail({ to, subject: email.subject, html: email.html, text: email.text });
   captureServerEvent("trial_email_sent", { orgId: org.id, kind });
 }
 

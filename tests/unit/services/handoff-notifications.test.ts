@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { handoffRecipients, isRoutingChange } from "@/application/services/handoff-notifications";
-import { handoffEmail, handoffReasonText } from "@/lib/handoff-email-content";
+import { handoffReasonText } from "@/lib/handoff-email-content";
+import { handoffEmail } from "@/emails/builders";
 import { buildHandoffSystemInstructions } from "@/lib/handoff";
 
 const members = [
@@ -49,8 +50,8 @@ describe("handoffEmail", () => {
     conversationUrl: "https://inboxy.braxentech.com/clinica/inbox?c=conv-1",
   };
 
-  it("addresses the assigned member and links to the conversation", () => {
-    const { subject, html } = handoffEmail({ ...base, trigger: "ai_tool", reason: "agendamento pendente", assignedToRecipient: true });
+  it("addresses the assigned member and links to the conversation", async () => {
+    const { subject, html } = await handoffEmail({ ...base, trigger: "ai_tool", reason: "agendamento pendente", assignedToRecipient: true });
     expect(subject).toBe("Novo atendimento para você: Maria <b>");
     expect(html).toContain("inbox?c=conv-1");
     expect(html).toContain("agendamento pendente");
@@ -58,8 +59,8 @@ describe("handoffEmail", () => {
     expect(html).not.toContain("Maria <b>");
   });
 
-  it("tells the team the customer is waiting in the queue", () => {
-    const { subject, html } = handoffEmail({ ...base, trigger: "quota", assignedToRecipient: false });
+  it("tells the team the customer is waiting in the queue", async () => {
+    const { subject, html } = await handoffEmail({ ...base, trigger: "quota", assignedToRecipient: false });
     expect(subject).toBe("Cliente aguardando atendimento: Maria <b>");
     expect(html).toContain("Não atribuídas");
   });

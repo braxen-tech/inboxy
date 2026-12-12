@@ -6,12 +6,11 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getStripe, syncAccountStatus } from "@/infrastructure/adapters/stripe";
 import { subscriptionPeriodEnd } from "@/lib/stripe-plan";
 import { saleBelongsToOrg } from "@/lib/stripe-connect-sale";
-import { escapeHtml } from "@/lib/escape-html";
 import { getEventBus } from "@/infrastructure/events/get-event-bus";
 import { toOrgId, toConversationId, toMessageId } from "@/domain/value-objects";
 import { sendEmail } from "@/lib/send-email";
 import { normalizeBuyerEmail } from "@/lib/buyer-email";
-import { getTranslations } from "next-intl/server";
+import { purchaseDeliveryEmail } from "@/emails/purchase-delivery";
 import { pickLocale } from "@/i18n/pick-locale";
 import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
@@ -335,18 +334,16 @@ async function handleDigitalPurchaseConfirmed(
   const accessLink = existingAccount
     ? `${appUrl}/portal/${org.slug}/login?email=${emailParam}`
     : `${appUrl}/portal/${org.slug}/signup?email=${emailParam}`;
-  const t = await getTranslations({ locale: pickLocale(session.metadata?.locale, null), namespace: "purchaseEmail" });
-  const accessCta = existingAccount ? t("signIn") : t("createAccount");
-
   await sendEmail({
     to: buyerEmail,
-    subject: t("productSubject", { title: product.title }),
-    html: `
-      <p>${buyerName ? t("helloName", { name: escapeHtml(buyerName) }) : t("hello")}</p>
-      <p>${t.markup("productBody", { title: escapeHtml(product.title), b: (c: string) => `<strong>${c}</strong>` })}</p>
-      <p><a href="${escapeHtml(accessLink)}">${accessCta}</a></p>
-      ${existingAccount ? "" : `<p>${t("productLink")}</p>`}
-    `,
+    ...(await purchaseDeliveryEmail({
+      locale: pickLocale(session.metadata?.locale, null),
+      kind: "product",
+      title: product.title,
+      buyerName: buyerName ?? null,
+      accessUrl: accessLink,
+      hasAccount: !!existingAccount,
+    })),
   });
 
   logger.info("Digital purchase activated via Stripe", { purchaseId: purchase.id });
@@ -426,18 +423,16 @@ async function handleCourseEnrollmentConfirmed(
   const accessLink = existingAccount
     ? `${appUrl}/portal/${org.slug}/login?email=${emailParam}`
     : `${appUrl}/portal/${org.slug}/signup?email=${emailParam}`;
-  const t = await getTranslations({ locale: pickLocale(session.metadata?.locale, null), namespace: "purchaseEmail" });
-  const accessCta = existingAccount ? t("signIn") : t("createAccount");
-
   await sendEmail({
     to: buyerEmail,
-    subject: t("courseSubject", { title: course.title }),
-    html: `
-      <p>${buyerName ? t("helloName", { name: escapeHtml(buyerName) }) : t("hello")}</p>
-      <p>${t.markup("courseBody", { title: escapeHtml(course.title), b: (c: string) => `<strong>${c}</strong>` })}</p>
-      <p><a href="${escapeHtml(accessLink)}">${accessCta}</a></p>
-      ${existingAccount ? "" : `<p>${t("courseLink")}</p>`}
-    `,
+    ...(await purchaseDeliveryEmail({
+      locale: pickLocale(session.metadata?.locale, null),
+      kind: "course",
+      title: course.title,
+      buyerName: buyerName ?? null,
+      accessUrl: accessLink,
+      hasAccount: !!existingAccount,
+    })),
   });
 
   logger.info("Course enrollment activated via Stripe", { enrollmentId: enrollment.id });

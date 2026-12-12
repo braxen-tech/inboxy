@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { onboardingSteps, hasAgentInstructions, pendingRequiredSteps } from "@/lib/onboarding";
 import { segmentInstructions, TEMPLATE_PLACEHOLDER } from "@/lib/business-segments";
 import { slugify } from "@/lib/ensure-user-organization";
-import { trialEmail } from "@/lib/trial-email-content";
+import { trialEmail } from "@/emails/builders";
 import { LEGACY_ROUTE_REDIRECTS } from "@/lib/legacy-routes";
 
 const base = { hasInstructions: true, hasActiveChannel: false, hasCalendar: false, teamSize: 0 };
@@ -30,29 +30,29 @@ describe("signup and onboarding", () => {
     expect(slugify("!")).toBe("org");
   });
 
-  it("trial e-mails escape the company name and link to English routes", () => {
-    const { html, subject } = trialEmail({
+  it("trial e-mails escape the company name and link to English routes", async () => {
+    const { html, subject } = (await trialEmail({
       kind: "welcome",
       companyName: "<b>Ana</b>",
       planName: "Profissional",
       orgUrl: "https://app.test/ana",
       trialEndsAt: new Date("2026-12-18T12:00:00Z"),
-    })!;
+    }))!;
     expect(subject).toContain("Bem-vindo");
     expect(html).toContain("&lt;b&gt;Ana&lt;/b&gt;");
     expect(html).toContain("https://app.test/ana/getting-started");
     expect(html).toContain("18/12/2026");
   });
 
-  it("creator stores get store e-mails, never AI or WhatsApp ones", () => {
+  it("creator stores get store e-mails, never AI or WhatsApp ones", async () => {
     const base = { companyName: "Ana", planName: "Loja", orgUrl: "https://app.test/ana", trialEndsAt: null, audience: "creator" as const };
     for (const kind of ["welcome", "day3_no_channel", "trial_ending"] as const) {
-      const email = trialEmail({ ...base, kind })!;
-      expect(email.html, kind).not.toMatch(/WhatsApp|Telegram|\bIA\b|\bInbox\b|getting-started/);
+      const email = (await trialEmail({ ...base, kind }))!;
+      expect(email.html.replace(/<style[\s\S]*?<\/style>/g, ""), kind).not.toMatch(/WhatsApp|Telegram|\bIA\b|\bInbox\b|getting-started/);
       expect(email.subject + email.html, kind).toMatch(/loja/i);
     }
-    expect(trialEmail({ ...base, kind: "welcome" })!.html).toContain("https://app.test/ana/store");
-    expect(trialEmail({ ...base, kind: "day7_summary" })).toBeNull();
+    expect((await trialEmail({ ...base, kind: "welcome" }))!.html).toContain("https://app.test/ana/store");
+    expect(await trialEmail({ ...base, kind: "day7_summary" })).toBeNull();
   });
 
   it("old Portuguese URLs redirect permanently to the English routes", () => {

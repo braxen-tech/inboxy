@@ -12,7 +12,8 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { hasFeature } from "@/lib/plans";
 import { courseBelongsToOrg, lessonCourseInOrg, moduleCourseInOrg } from "@/application/services/course-ownership";
-import { escapeHtml, safeExtension } from "@/lib/escape-html";
+import { safeExtension } from "@/lib/escape-html";
+import { startLiveNotice } from "@/workflows/start";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 import { createMuxLiveStream } from "@/infrastructure/adapters/mux";
 
@@ -336,66 +337,9 @@ export async function scheduleLiveLesson(orgSlug: string, _courseId: string, les
     .update({ scheduled_at: date.toISOString(), updated_at: new Date().toISOString() })
     .eq("id", lessonId);
 
-  // Fetch enrolled students and send notification
-  const { data: lesson } = await db
-    .from("course_lessons")
-    .select("title")
-    .eq("id", lessonId)
-    .single();
-
-  const { data: course } = await db
-    .from("courses")
-    .select("title, organization_id, organizations!inner(name, slug)")
-    .eq("id", courseId)
-    .single();
-
-  if (lesson && course) {
-    const { data: enrollments } = await db
-      .from("course_enrollments")
-      .select("buyer_email, buyer_name")
-      .eq("course_id", courseId)
-      .eq("status", "active");
-
-    if (enrollments && enrollments.length > 0) {
-      const { Resend } = await import("resend");
-      const resend = new Resend(process.env.RESEND_API_KEY);
-
-      const orgData = Array.isArray(course.organizations) ? course.organizations[0] : course.organizations;
-      const orgName = (orgData as { name: string; slug: string } | null)?.name ?? "Inboxy";
-      const orgSlugValue = (orgData as { name: string; slug: string } | null)?.slug ?? orgSlug;
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
-      const courseUrl = `${appUrl}/portal/${orgSlugValue}/courses/${courseId}`;
-
-      const locale = await getLocale();
-      const tm = await getTranslations("liveEmail");
-      const dateFormatted = date.toLocaleDateString(locale, {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-
-      await Promise.allSettled(
-        enrollments.map((enrollment) =>
-          resend.emails.send({
-            from: `${orgName} <noreply@${process.env.RESEND_DOMAIN ?? "inboxy.com.br"}>`,
-            to: enrollment.buyer_email,
-            subject: tm("subject", { lesson: lesson.title }),
-            html: tm.markup("body", {
-              greeting: enrollment.buyer_name ? `, ${escapeHtml(enrollment.buyer_name)}` : "",
-              course: escapeHtml(course.title),
-              lesson: escapeHtml(lesson.title),
-              date: dateFormatted,
-              p: (c) => `<p>${c}</p>`,
-              strong: (c) => `<strong>${c}</strong>`,
-              br: () => "<br>",
-            }) + `<p><a href="${courseUrl}">${tm("cta")}</a></p>`,
-          }),
-        ),
-      );
-    }
-  }
+  // E-mail the students in the background (a big class takes many API calls).
+  const locale = (await getLocale()) === "en" ? "en" : "pt";
+  await startLiveNotice({ courseId, lessonId, scheduledAt: date.toISOString(), locale });
 
   revalidatePath(`/${orgSlug}/courses/${courseId}`);
   return { success: true as const };

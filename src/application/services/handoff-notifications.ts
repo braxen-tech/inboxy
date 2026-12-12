@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { listTeamMembers } from "@/application/services/team";
 import { emitNotification } from "@/workflows/start";
-import { handoffEmail, type HandoffTrigger } from "@/lib/handoff-email-content";
+import type { HandoffTrigger } from "@/lib/handoff-email-content";
+import { handoffEmail } from "@/emails/builders";
 import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 
@@ -95,7 +96,7 @@ export async function notifyHandoff(db: SupabaseClient, p: NotifyHandoffParams):
       ? (members.find((m) => m.userId === p.assignedByUserId)?.displayName ?? null)
       : null;
 
-    const { subject, html } = handoffEmail({
+    const { subject, html, text } = await handoffEmail({
       companyName: (org.name as string | null) ?? (org.slug as string),
       contactName,
       channel: (conv?.channel as string | null) ?? null,
@@ -115,7 +116,7 @@ export async function notifyHandoff(db: SupabaseClient, p: NotifyHandoffParams):
       data: { conversationId: p.conversationId, contactName, trigger: p.trigger },
       userIds: targets.map((m) => m.userId),
       excludeUserId: p.assignedByUserId ?? null,
-      email: { subject, html },
+      email: { subject, html, text },
     });
     captureServerEvent("handoff_email_sent", {
       orgId: p.orgId,

@@ -152,6 +152,39 @@ export function textToEmailHtml(text: string, firstName: string | null): string 
   return paragraphs.join("");
 }
 
+/** One piece of a line of a campaign: plain text, **bold** or a link. */
+export type EmailInline = { type: "text"; value: string } | { type: "bold"; value: string } | { type: "link"; href: string; label: string };
+/** A paragraph = lines = pieces. */
+export type EmailBlock = EmailInline[][];
+
+function parseInline(line: string): EmailInline[] {
+  const out: EmailInline[] = [];
+  const re = /\*\*(.+?)\*\*|(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g;
+  let last = 0;
+  for (let m = re.exec(line); m; m = re.exec(line)) {
+    if (m.index > last) out.push({ type: "text", value: line.slice(last, m.index) });
+    if (m[1] !== undefined) out.push({ type: "bold", value: m[1] });
+    else out.push({ type: "link", href: m[2]!, label: m[2]! });
+    last = m.index + m[0].length;
+  }
+  if (last < line.length) out.push({ type: "text", value: line.slice(last) });
+  return out;
+}
+
+/** Same rules as textToEmailHtml (blank line = paragraph, **bold**, links, {nome}), as data the e-mail template renders. */
+export function parseBroadcastText(text: string, firstName: string | null): EmailBlock[] {
+  const name = firstName?.trim() || "";
+  return text
+    .replace(/\r\n/g, "\n")
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => {
+      const withName = name ? p.replace(/\{nome\}/gi, name) : p.replace(/[ \t]*,?[ \t]*\{nome\}/gi, "");
+      return withName.split("\n").map(parseInline);
+    });
+}
+
 /** Full e-mail: the body in a simple, readable layout, signed by the company, with the unsubscribe link. */
 export function wrapAudienceEmail(input: { bodyHtml: string; companyName: string; unsubscribeUrl: string; unsubscribeLabel: string; footer: string }): string {
   return `<!doctype html><html><body style="margin:0;background:#f6f6f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#18181b">

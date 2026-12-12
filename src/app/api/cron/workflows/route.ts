@@ -7,6 +7,7 @@ import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { AesSecretStore, isValidEncryptionKeyHex } from "@/infrastructure/crypto/aes-secret-store";
 import { getOperationalHealth } from "@/application/services/operational-health";
 import { buildOpsAlert } from "@/lib/ops-alert";
+import { opsAlertEmail } from "@/emails/builders";
 import { parseEmailList } from "@/lib/authz";
 import { sendEmail } from "@/lib/send-email";
 import { chargePreviousMonth, collectVideoUsage } from "@/application/services/usage-billing";
@@ -28,7 +29,8 @@ async function sendOpsAlert(): Promise<boolean> {
   const health = await getOperationalHealth(getAdminClient());
   const alert = buildOpsAlert(health, new Date(), process.env.NEXT_PUBLIC_APP_URL ?? "");
   if (!alert) return false;
-  await Promise.all(admins.map((to) => sendEmail({ to, ...alert })));
+  const mail = await opsAlertEmail(alert);
+  await Promise.all(admins.map((to) => sendEmail({ to, ...mail })));
   logger.warn("cron: ops alert sent", {
     failures: health.failures.length,
     unanswered: health.unanswered.length,
