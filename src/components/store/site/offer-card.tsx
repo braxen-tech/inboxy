@@ -2,7 +2,10 @@ import Link from "next/link";
 import type { StoreOffer } from "@/application/services/storefront";
 import { useTranslations } from "next-intl";
 import { offerAction, offerCta, offerKind, priceSuffix } from "@/lib/store-offers";
+import { BookOpen, CalendarDays, Download, Link2, Package, Repeat, type LucideIcon } from "lucide-react";
 import { BuyButton } from "./buy-button";
+
+const KIND_ICON: Record<string, LucideIcon> = { course: BookOpen, booking: CalendarDays, link: Link2, subscription: Repeat, digital: Download, product: Package };
 
 /** One product, course, mentoring or link on the creator's site. Same markup in every template; CSS sets the look. */
 export function OfferCard({
@@ -32,7 +35,10 @@ export function OfferCard({
           <img src={offer.image_url} alt="" loading="lazy" />
         ) : (
           <div className="cs-card__placeholder" aria-hidden>
-            <span>{number}</span>
+            {(() => {
+              const Icon = KIND_ICON[kind] ?? Package;
+              return <Icon className="cs-card__glyph" strokeWidth={1.25} />;
+            })()}
           </div>
         )}
         <span className="cs-card__kind">{t(`kind_${kind}`)}</span>

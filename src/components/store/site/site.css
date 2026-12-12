@@ -55,8 +55,8 @@
   align-items: center;
   gap: 10px;
   font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 12px;
-  letter-spacing: 0.14em;
+  font-size: 13px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -226,12 +226,13 @@
   inset: 0;
   display: grid;
   place-items: center;
+  /* No cover image: a quiet tinted surface with the product type's icon, not a loud gradient. */
   background:
-    radial-gradient(120% 90% at 20% 10%, color-mix(in oklab, var(--accent) 70%, white) 0%, transparent 55%),
-    radial-gradient(90% 80% at 90% 100%, var(--accent) 0%, transparent 60%),
-    color-mix(in oklab, var(--accent) 30%, var(--card));
+    radial-gradient(80% 70% at 50% 45%, color-mix(in oklab, var(--accent) 16%, transparent) 0%, transparent 70%),
+    repeating-linear-gradient(135deg, color-mix(in oklab, var(--ink) 4%, transparent) 0 1px, transparent 1px 14px),
+    color-mix(in oklab, var(--accent) 8%, var(--card));
 }
-.cs-card__placeholder span { font-family: var(--cs-display); font-weight: 800; font-size: 96px; letter-spacing: -0.05em; color: var(--on-accent); opacity: 0.85; }
+.cs-card__glyph { width: clamp(44px, 18%, 72px); height: auto; aspect-ratio: 1; color: var(--accent); opacity: 0.9; }
 .cs-card__kind {
   position: absolute;
   top: 14px;
@@ -648,12 +649,13 @@
 .cs--minimal .cs-btn { border-radius: 0; box-shadow: none; }
 .cs--minimal .cs-btn--ghost { border-color: var(--ink); backdrop-filter: none; background: transparent; }
 .cs--minimal .cs-btn:hover { transform: none; opacity: 0.85; }
-.cs--minimal .cs-grid__track { gap: 0; border-top: 1px solid var(--ink); border-left: 1px solid var(--ink); }
-.cs--minimal .cs-grid .cs-card { border: 0; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); border-radius: 0; background: transparent; }
+.cs--minimal .cs-grid__track { gap: 0; }
+/* Each card draws its own frame (overlapping by 1px), so a row with fewer cards never leaves a dangling line. */
+.cs--minimal .cs-grid .cs-card { border: 1px solid var(--ink); margin: 0 -1px -1px 0; border-radius: 0; background: transparent; }
 .cs--minimal .cs-card { border-radius: 0; }
 .cs--minimal .cs-card__media { border-bottom: 1px solid var(--ink); }
 .cs--minimal .cs-card__placeholder { background: color-mix(in oklab, var(--ink) 5%, var(--bg)); }
-.cs--minimal .cs-card__placeholder span { color: var(--ink); opacity: 1; font-weight: 600; }
+.cs--minimal .cs-card__glyph { color: var(--ink); }
 .cs--minimal .cs-card__kind { border-radius: 0; background: var(--bg); border: 1px solid var(--ink); backdrop-filter: none; }
 .cs--minimal .cs-quote, .cs--minimal .cs-links__item, .cs--minimal .cs-capture__box, .cs--minimal .cs-video__frame { border-radius: 0; border-color: var(--ink); }
 .cs--minimal .cs-footer__big { font-weight: 600; }
@@ -662,7 +664,7 @@
 .cs--revista { font-family: Georgia, "Times New Roman", serif; }
 .cs--revista .cs-nav { top: 0; width: 100%; margin: 0; padding: 12px var(--pad); border: 0; border-bottom: 3px double var(--ink); border-radius: 0; background: var(--bg); }
 .cs--revista .cs-nav__brand { font-family: var(--cs-display); font-size: 20px; font-style: italic; }
-.cs--revista .cs-nav__links { font-family: var(--font-geist-sans), sans-serif; text-transform: uppercase; letter-spacing: 0.12em; font-size: 12px; }
+.cs--revista .cs-nav__links { font-family: var(--font-geist-sans), sans-serif; text-transform: uppercase; letter-spacing: 0.1em; font-size: 13px; }
 .cs--revista .cs-hero:not(.cs-hero--cover) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); border-bottom: 1px solid var(--ink); }
 .cs--revista .cs-hero--centered { grid-template-columns: 1fr; }
 .cs--revista .cs-hero__title { font-weight: 700; letter-spacing: -0.02em; line-height: 0.98; }
@@ -690,7 +692,7 @@
   font-weight: 800;
   letter-spacing: -0.03em;
 }
-.cs--poster .cs-hero__title { font-size: clamp(64px, 12vw, 210px); line-height: 0.84; }
+.cs--poster .cs-hero__title { font-size: clamp(56px, 9vw, 160px); line-height: 0.86; position: relative; z-index: 2; }
 .cs--poster .cs-nav { border: 3px solid var(--ink); border-radius: 0; background: var(--bg); backdrop-filter: none; }
 .cs--poster .cs-nav__avatar { border-radius: 0; }
 .cs--poster .cs-nav__links { color: var(--ink); font-weight: 700; text-transform: uppercase; font-size: 13px; }
@@ -725,7 +727,7 @@
 }
 .cs--poster .cs-offers .cs-btn--primary { background: var(--store-bg); color: var(--store-text); border-color: var(--store-text); }
 .cs--poster .cs-card__placeholder { background: var(--store-bg); }
-.cs--poster .cs-card__placeholder span { color: var(--store-text); }
+.cs--poster .cs-card__glyph { color: var(--store-text); opacity: 1; }
 .cs--poster .cs-card__kind { border-radius: 0; background: var(--store-text); color: var(--store-bg); }
 .cs--poster .cs-quote, .cs--poster .cs-links__item, .cs--poster .cs-capture__box, .cs--poster .cs-video__frame { border: 3px solid var(--ink); border-radius: 0; }
 .cs--poster .cs-faq__list { border-top: 3px solid var(--ink); }
@@ -790,7 +792,7 @@
 .cs--atelier .cs-eyebrow { font-family: var(--font-geist-sans), sans-serif; letter-spacing: 0.32em; color: var(--accent); }
 .cs--atelier .cs-eyebrow::before { display: none; }
 .cs--atelier .cs-nav { border-radius: 0; border-inline: 0; border-top: 0; background: color-mix(in oklab, var(--bg) 85%, transparent); width: 100%; margin: 0; top: 0; padding: 14px var(--pad); }
-.cs--atelier .cs-nav__links { text-transform: uppercase; letter-spacing: 0.2em; font-size: 12px; }
+.cs--atelier .cs-nav__links { text-transform: uppercase; letter-spacing: 0.16em; font-size: 13px; }
 .cs--atelier .cs-hero__portrait { border-radius: 0; overflow: visible; box-shadow: none; }
 .cs--atelier .cs-hero__portrait::after { content: ""; position: absolute; inset: 16px -16px -16px 16px; border: 1px solid var(--accent); z-index: -1; }
 .cs--atelier .cs-about__photo, .cs--atelier .cs-hero__banner { border-radius: 0; }
