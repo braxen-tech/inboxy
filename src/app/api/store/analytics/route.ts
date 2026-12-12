@@ -80,7 +80,17 @@ export async function GET(req: NextRequest) {
     try {
       const rows = await hogql(`SELECT event, properties.org_id, count() FROM events WHERE timestamp >= now() - interval 2 hour AND event LIKE 'store_%' GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 20`);
       const all = await hogql(`SELECT count() FROM events WHERE timestamp >= now() - interval 2 hour`);
-      return NextResponse.json({ projectId: await projectId(), orgId, host: POSTHOG_HOST, all, rows });
+      const pr = await fetch(`${POSTHOG_HOST}/api/projects/`, { headers: { Authorization: `Bearer ${POSTHOG_PERSONAL_API_KEY}` } });
+      const pj = pr.ok ? ((await pr.json()) as { results?: { id: number; api_token?: string }[] }).results ?? [] : [];
+      const me = await fetch(`${POSTHOG_HOST}/api/projects/@current/`, { headers: { Authorization: `Bearer ${POSTHOG_PERSONAL_API_KEY}` } });
+      const meJson = me.ok ? ((await me.json()) as { id?: number; api_token?: string }) : null;
+      return NextResponse.json({
+        projectId: await projectId(), orgId, host: POSTHOG_HOST, all, rows,
+        publicKey: POSTHOG_KEY.slice(0, 8),
+        projectsStatus: pr.status,
+        projects: pj.map((p) => ({ id: p.id, token: p.api_token?.slice(0, 8) })),
+        current: meJson ? { id: meJson.id, token: meJson.api_token?.slice(0, 8) } : me.status,
+      });
     } catch (err) {
       return NextResponse.json({ projectId: await projectId(), error: String(err).slice(0, 300) });
     }
