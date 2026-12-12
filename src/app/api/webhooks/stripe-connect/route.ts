@@ -75,6 +75,13 @@ async function handleConnectEvent(
       break;
     }
 
+    case "checkout.session.async_payment_succeeded": {
+      // Boleto (and Pix when the bank confirms after the page closed): the sale is paid only now.
+      const session = event.data.object as Stripe.Checkout.Session;
+      if (event.account && session.payment_status === "paid") await handleCheckoutCompleted(db, session, event.account);
+      break;
+    }
+
     case "customer.subscription.deleted": {
       // Access ends at period end — revoke when subscription is actually deleted
       const sub = event.data.object as Stripe.Subscription;

@@ -233,9 +233,13 @@ Variáveis em Vercel:
     a taxa dela da conta dele e responde por saldo negativo. O Inboxy só recebe a taxa da plataforma
     (`application_fee_amount`). O dinheiro nunca passa pelo saldo do Inboxy e não guardamos chave de criador.
   - Webhook: na Stripe, crie o endpoint `/api/webhooks/stripe-connect` em **"Eventos em contas conectadas"**, com
-    `checkout.session.completed`, `customer.subscription.deleted`, `charge.refunded` e `account.updated`. O segredo
-    vai em `STRIPE_CONNECT_WEBHOOK_SECRET`. Eventos sem conta conectada e vendas cuja conta não é a da empresa do
+    `checkout.session.completed`, `checkout.session.async_payment_succeeded` (boleto/Pix confirmado depois),
+    `customer.subscription.deleted`, `charge.refunded` e `account.updated`. O segredo vai em `STRIPE_CONNECT_WEBHOOK_SECRET`. Eventos sem conta conectada e vendas cuja conta não é a da empresa do
     metadata são ignorados.
+  - Pix e boleto: o Inboxy pede `pix_payments` e `boleto_payments` na conta do criador (na criação e a cada
+    sincronização de status, ex. botão "Verificar status" em Integrações) e troca o nome de exibição "Org <id>" pelo
+    nome da empresa. Na plataforma, em Configurações → Pagamentos → Métodos de pagamento → **Para suas contas
+    conectadas**, Pix e boleto precisam estar "Ativado por padrão". Assinaturas continuam só no cartão.
   - Reembolso e disputa: o criador resolve na tela Finanças ou no painel Stripe dele. Reembolso total remove o
     acesso (status `refunded`). A taxa da plataforma não volta sozinha no reembolso.
   - Cupons ficam na conta do criador. Contas conectadas criadas antes da cobrança direta (com a plataforma pagando

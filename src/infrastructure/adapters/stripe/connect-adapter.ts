@@ -2,7 +2,53 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getStripe } from "./client";
 import { logger } from "@/lib/logger";
 
-import { connectedAccountStatus, type ConnectedAccountStatus } from "@/lib/connect-status";
+import {
+  accountDisplayNameUpdate,
+  connectedAccountStatus,
+  missingLocalCapabilities,
+  type ConnectedAccountStatus,
+} from "@/lib/connect-status";
+
+// Pix in Accounts v2 needs an API version newer than the SDK pins, so these two calls go through rawRequest.
+const V2_LOCAL_METHODS_API_VERSION = "2026-11-18.endive";
+
+type RawV2Account = {
+  display_name?: string | null;
+  configuration?: { merchant?: { capabilities?: Record<string, { requested?: boolean; status?: string }> } };
+};
+
+/**
+ * Asks Stripe for Pix and boleto on the creator's account (direct charges need them there, not on the platform)
+ * and replaces the "Org <uuid>" display name buyers would see. Never throws: card sales keep working without it.
+ */
+export async function ensureLocalPaymentMethods(stripeAccountId: string, orgName: string | null): Promise<void> {
+  const stripe = getStripe();
+  try {
+    const account = (await stripe.rawRequest(
+      "GET",
+      `/v2/core/accounts/${stripeAccountId}?include=configuration.merchant`,
+      undefined,
+      { apiVersion: V2_LOCAL_METHODS_API_VERSION },
+    )) as RawV2Account;
+    const missing = missingLocalCapabilities(account.configuration?.merchant?.capabilities);
+    const displayName = accountDisplayNameUpdate(account.display_name, orgName);
+    if (!missing.length && !displayName) return;
+    await stripe.rawRequest(
+      "POST",
+      `/v2/core/accounts/${stripeAccountId}`,
+      {
+        ...(displayName ? { display_name: displayName } : {}),
+        ...(missing.length
+          ? { configuration: { merchant: { capabilities: Object.fromEntries(missing.map((c) => [c, { requested: true }])) } } }
+          : {}),
+      },
+      { apiVersion: V2_LOCAL_METHODS_API_VERSION },
+    );
+    logger.info("Stripe connect: requested local payment methods", { accountId: stripeAccountId, missing, renamed: !!displayName });
+  } catch (error) {
+    logger.warn("Stripe connect: could not request Pix/boleto", { accountId: stripeAccountId, error: String(error) });
+  }
+}
 export type { ConnectedAccountStatus };
 
 export interface CreateConnectedAccountResult {
@@ -36,6 +82,7 @@ export async function createStripeConnectedAccount(
       merchant: {
         capabilities: {
           card_payments: { requested: true },
+          boleto_payments: { requested: true },
         },
       },
     },
@@ -71,6 +118,10 @@ export async function syncAccountStatus(
   const account = await stripe.v2.core.accounts.retrieve(stripeAccountId, { include: ["configuration.merchant"] });
 
   const { status, chargesEnabled } = connectedAccountStatus(account);
+  if (status === "active") {
+    const { data: org } = await db.from("organizations").select("name").eq("id", orgId).maybeSingle();
+    await ensureLocalPaymentMethods(stripeAccountId, (org?.name as string | null) ?? null);
+  }
 
   logger.info("Stripe v2 account status", {
     orgId,
