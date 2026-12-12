@@ -14,8 +14,35 @@ const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "";
 const POSTHOG_PERSONAL_API_KEY = process.env.POSTHOG_PERSONAL_API_KEY ?? "";
 const POSTHOG_PROJECT_ID = process.env.POSTHOG_PROJECT_ID ?? "";
 
+let resolvedProjectId: string | null = null;
+
+/**
+ * The project that actually receives the store's events: the one whose public token is NEXT_PUBLIC_POSTHOG_KEY.
+ * POSTHOG_PROJECT_ID is only a fallback, so a wrong id there no longer makes the panel read an empty project.
+ */
+async function projectId(): Promise<string> {
+  if (resolvedProjectId) return resolvedProjectId;
+  try {
+    const res = await fetch(`${POSTHOG_HOST}/api/projects/`, { headers: { Authorization: `Bearer ${POSTHOG_PERSONAL_API_KEY}` } });
+    if (res.ok) {
+      const json = (await res.json()) as { results?: { id: number; api_token?: string }[] };
+      const match = json.results?.find((p) => p.api_token === POSTHOG_KEY);
+      if (match) {
+        if (POSTHOG_PROJECT_ID && String(match.id) !== POSTHOG_PROJECT_ID) {
+          logger.warn("Store analytics: POSTHOG_PROJECT_ID differs from the project of NEXT_PUBLIC_POSTHOG_KEY", { configured: POSTHOG_PROJECT_ID, actual: match.id });
+        }
+        resolvedProjectId = String(match.id);
+        return resolvedProjectId;
+      }
+    }
+  } catch {
+    // fall back to the configured id
+  }
+  return POSTHOG_PROJECT_ID;
+}
+
 async function hogql(query: string) {
-  const url = `${POSTHOG_HOST}/api/projects/${POSTHOG_PROJECT_ID}/query/`;
+  const url = `${POSTHOG_HOST}/api/projects/${await projectId()}/query/`;
   const res = await fetch(url, {
     method: "POST",
     headers: {
