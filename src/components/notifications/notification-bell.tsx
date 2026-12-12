@@ -79,34 +79,45 @@ export function NotificationBell({
     // subscribed, and `.on()` would throw. Each mount gets its own topic. Realtime must never break the page.
     let supabase: SupabaseClient | null = null;
     let channel: RealtimeChannel | null = null;
-    try {
-      supabase = createSupabaseBrowserClient(rtUrl, rtKey);
-      channel = supabase
-        .channel(`notifications:${rtUser}:${rtOrg}:${Math.random().toString(36).slice(2, 10)}`)
-        .on(
-          "postgres_changes",
-          { event: "INSERT", schema: "public", table: "notifications", filter: `recipient_user_id=eq.${rtUser}` },
-          (payload) => {
-            const row = payload.new as Record<string, unknown>;
-            if (row.channel !== "in_app" || row.organization_id !== rtOrg) return;
-            const item: BellItem = {
-              id: row.id as string,
-              type: row.event_type as string,
-              title: row.title as string,
-              body: (row.body as string | null) ?? null,
-              link: (row.link as string | null) ?? null,
-              createdAt: row.created_at as string,
-              read: Boolean(row.read_at),
-            };
-            setUnread((n) => n + 1);
-            setItems((list) => (list && !list.some((i) => i.id === item.id) ? [item, ...list].slice(0, 20) : list));
-          },
-        )
-        .subscribe();
-    } catch (err) {
-      console.warn("Notifications realtime unavailable; the bell falls back to polling.", err);
-    }
+    let cancelled = false;
+    const onInsert = (payload: { new: Record<string, unknown> }) => {
+      const row = payload.new;
+      if (row.channel !== "in_app" || row.organization_id !== rtOrg) return;
+      const item: BellItem = {
+        id: row.id as string,
+        type: row.event_type as string,
+        title: row.title as string,
+        body: (row.body as string | null) ?? null,
+        link: (row.link as string | null) ?? null,
+        createdAt: row.created_at as string,
+        read: Boolean(row.read_at),
+      };
+      setUnread((n) => n + 1);
+      setItems((list) => (list && !list.some((i) => i.id === item.id) ? [item, ...list].slice(0, 20) : list));
+    };
+    (async () => {
+      try {
+        supabase = createSupabaseBrowserClient(rtUrl, rtKey);
+        // RLS: Realtime must join as the signed-in user, not anon, or it never sees the user's rows.
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token || cancelled) return;
+        await supabase.realtime.setAuth(token);
+        if (cancelled) return;
+        channel = supabase
+          .channel(`notifications:${rtUser}:${rtOrg}:${Math.random().toString(36).slice(2, 10)}`)
+          .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "notifications", filter: `recipient_user_id=eq.${rtUser}` },
+            onInsert,
+          )
+          .subscribe();
+      } catch (err) {
+        console.warn("Notifications realtime unavailable; the bell falls back to polling.", err);
+      }
+    })();
     return () => {
+      cancelled = true;
       if (supabase && channel) void supabase.removeChannel(channel).catch(() => undefined);
     };
   }, [rtUrl, rtKey, rtUser, rtOrg]);
