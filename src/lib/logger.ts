@@ -1,4 +1,5 @@
 import { emitOtelLog } from "@/lib/otel-logger";
+import { otelAttributes, sanitizeContext } from "@/lib/log-fields";
 import { getPostHogTelemetryProperties } from "@/lib/deployment-environment";
 
 type LogLevel = "debug" | "info" | "warn" | "error";
@@ -10,12 +11,17 @@ interface LogContext {
   [key: string]: unknown;
 }
 
+/**
+ * One JSON line per entry (Vercel runtime logs) plus the same entry to PostHog logs (OTLP). Pass errors as objects
+ * (`{ error: err }`): they are expanded with their stack. Secret-looking keys are redacted.
+ */
 function log(level: LogLevel, message: string, context?: LogContext) {
+  const safe = context ? sanitizeContext(context) : {};
   const entry = {
     timestamp: new Date().toISOString(),
     level,
     message,
-    ...context,
+    ...safe,
   };
 
   if (level === "error") {
@@ -26,10 +32,14 @@ function log(level: LogLevel, message: string, context?: LogContext) {
     console.log(JSON.stringify(entry));
   }
 
-  emitOtelLog(level, message, {
-    ...getPostHogTelemetryProperties(),
-    ...context,
-  });
+  emitOtelLog(
+    level,
+    message,
+    otelAttributes({
+      ...getPostHogTelemetryProperties(),
+      ...safe,
+    }),
+  );
 }
 
 export const logger = {

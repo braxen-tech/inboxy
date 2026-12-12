@@ -265,13 +265,17 @@ export async function chargePreviousMonth(db: SupabaseClient, now: Date = new Da
     .not("stripe_customer_id", "is", null);
   let charged = 0;
   for (const org of orgs ?? []) {
-    const { data: done } = await db
+    const { data: existing } = await db
       .from("usage_charges")
-      .select("id")
+      .select("id, status")
       .eq("organization_id", org.id)
       .eq("period_month", month)
       .maybeSingle();
-    if (done) continue;
+    // invoiced/skipped are final; pending means another run is on it (or crashed mid-way: left for a person).
+    if (existing && existing.status !== "failed") {
+      if (existing.status === "pending") logger.warn("usage: charge still pending", { orgId: org.id, month });
+      continue;
+    }
     const plan = getPlan(org.subscription_plan);
     const [{ totals }, replies] = await Promise.all([
       videoTotals(db, org.id, month, until),
@@ -295,9 +299,16 @@ export async function chargePreviousMonth(db: SupabaseClient, now: Date = new Da
     };
     // Stripe needs at least R$ 0,50 per item; less than that is not worth an invoice line.
     if (total < 0.5) {
-      await db.from("usage_charges").insert({ ...base, status: "skipped" });
+      await db.from("usage_charges").upsert({ ...base, status: "skipped" }, { onConflict: "organization_id,period_month" });
       continue;
     }
+    // Claim the month before calling Stripe: the unique (organization_id, period_month) row stops a second run, and a
+    // crash after Stripe accepted the item leaves "pending" instead of an empty slot that would bill twice.
+    const claim = existing
+      ? await db.from("usage_charges").update({ ...base, status: "pending" }).eq("id", existing.id).eq("status", "failed").select("id")
+      : await db.from("usage_charges").insert({ ...base, status: "pending" }).select("id");
+    if (claim.error || !claim.data?.length) continue;
+    const claimId = (claim.data[0] as { id: string }).id;
     try {
       const [y, m] = month.split("-");
       const item = await getStripe().invoiceItems.create(
@@ -310,11 +321,12 @@ export async function chargePreviousMonth(db: SupabaseClient, now: Date = new Da
         },
         { idempotencyKey: `usage-${org.id}-${month}` },
       );
-      await db.from("usage_charges").insert({ ...base, status: "invoiced", stripe_invoice_item_id: item.id });
+      await db.from("usage_charges").update({ status: "invoiced", stripe_invoice_item_id: item.id }).eq("id", claimId);
       charged++;
     } catch (err) {
+      // Retried on the next daily run (same Stripe idempotency key while it is valid).
       logger.error("usage: could not add usage to invoice", { orgId: org.id, month, error: String(err) });
-      await db.from("usage_charges").insert({ ...base, status: "failed" });
+      await db.from("usage_charges").update({ status: "failed" }).eq("id", claimId);
     }
   }
   return charged;

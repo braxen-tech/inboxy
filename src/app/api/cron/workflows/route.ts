@@ -14,6 +14,11 @@ import { reconcileStripeLedgers } from "@/application/services/payments-ledger";
 import { getStripe } from "@/infrastructure/adapters/stripe";
 import { recheckStoreDomains } from "@/application/services/custom-domains";
 import { VercelDomainsClient, vercelDomainsConfig } from "@/infrastructure/adapters/vercel/domains-client";
+import { captureServerException } from "@/lib/posthog-server";
+import { flushPostHogTelemetry } from "@/lib/posthog-telemetry";
+
+/** All daily tasks share one invocation: give it the full Fluid compute window instead of the default. */
+export const maxDuration = 800;
 
 /** E-mails Braxen staff when channels broke, customers went unanswered or webhooks failed. */
 async function sendOpsAlert(): Promise<boolean> {
@@ -31,65 +36,65 @@ async function sendOpsAlert(): Promise<boolean> {
   return true;
 }
 
+/** Each task runs on its own: one failing or slow task never stops the others. Logged with its duration. */
+async function task<T>(name: string, fn: () => Promise<T>): Promise<{ ok: boolean; ms: number; result?: T }> {
+  const started = Date.now();
+  try {
+    const result = await fn();
+    const ms = Date.now() - started;
+    logger.info("cron: task done", { task: name, ms });
+    return { ok: true, ms, result };
+  } catch (err) {
+    const ms = Date.now() - started;
+    logger.error("cron: task failed", { task: name, ms, error: err });
+    captureServerException(err, { source: "cron", task: name });
+    return { ok: false, ms };
+  }
+}
+
 /**
  * Daily Vercel Cron (vercel.json): safety-net sweep for follow-ups the event-driven workflows
  * missed (e.g. a run lost during a deploy). Normal delivery happens in src/workflows/followups.ts.
  * Also renews the Gmail push subscriptions and refreshes Instagram tokens (runChannelMaintenance),
- * then e-mails the platform admins a summary when something needs attention (sendOpsAlert).
+ * bills last month's extra usage, reconciles the payments ledger, rechecks custom domains, then e-mails
+ * the platform admins a summary when something needs attention (sendOpsAlert).
+ * Independent tasks run in parallel; the ops alert runs last so it sees what they changed.
  */
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret || !safeEqual(request.headers.get("authorization") ?? "", `Bearer ${secret}`)) {
     return new NextResponse("Unauthorized", { status: 401 });
   }
-  let channels: { gmail: number; instagram: number } | null = null;
+  const started = Date.now();
   const key = process.env.ENCRYPTION_KEY?.trim() ?? "";
-  if (isValidEncryptionKeyHex(key)) {
-    try {
-      channels = await runChannelMaintenance(getAdminClient(), new AesSecretStore(key));
-    } catch (err) {
-      logger.error("cron: channel maintenance failed", { error: String(err) });
-    }
-  }
-  // Video usage of yesterday; on the first days of the month, last month's extra usage goes on the invoice.
-  let usage: { stored: number; delivered: number; charged: number } | null = null;
-  try {
-    const db = getAdminClient();
-    const collected = await collectVideoUsage(db);
-    const charged = new Date().getUTCDate() <= 3 ? await chargePreviousMonth(db) : 0;
-    usage = { ...collected, charged };
-  } catch (err) {
-    logger.error("cron: usage billing failed", { error: String(err) });
-  }
-  // Payments ledger: re-read each connected Stripe account so a lost webhook can't hide a sale.
-  let ledger: { orgs: number; charges: number } | null = null;
-  try {
-    ledger = await reconcileStripeLedgers(getAdminClient(), getStripe());
-  } catch (err) {
-    logger.error("cron: payments ledger reconcile failed", { error: String(err) });
-  }
-
-  // Custom domains: pick up DNS changes the company made (or undid) since the last check.
-  let domains: Awaited<ReturnType<typeof recheckStoreDomains>> | null = null;
   const vercelDomains = vercelDomainsConfig();
-  if (vercelDomains) {
-    try {
-      domains = await recheckStoreDomains(getAdminClient(), new VercelDomainsClient(vercelDomains));
-    } catch (err) {
-      logger.error("cron: custom domain recheck failed", { error: String(err) });
-    }
-  }
-  let alerted = false;
-  try {
-    alerted = await sendOpsAlert();
-  } catch (err) {
-    logger.error("cron: ops alert failed", { error: String(err) });
-  }
-  try {
-    await runFollowupDispatchJobSafe();
-    return NextResponse.json({ ok: true, channels, alerted, usage, ledger, domains });
-  } catch (err) {
-    logger.error("cron: follow-up sweep failed", { error: String(err) });
-    return NextResponse.json({ ok: false }, { status: 500 });
-  }
+
+  const [channels, usage, ledger, domains, followups] = await Promise.all([
+    isValidEncryptionKeyHex(key)
+      ? task("channels", () => runChannelMaintenance(getAdminClient(), new AesSecretStore(key)))
+      : Promise.resolve(null),
+    // Video usage of yesterday; on the first days of the month, last month's extra usage goes on the invoice.
+    task("usage", async () => {
+      const db = getAdminClient();
+      const collected = await collectVideoUsage(db);
+      const charged = new Date().getUTCDate() <= 3 ? await chargePreviousMonth(db) : 0;
+      return { ...collected, charged };
+    }),
+    // Payments ledger: re-read each connected Stripe account so a lost webhook can't hide a sale.
+    task("ledger", () => reconcileStripeLedgers(getAdminClient(), getStripe())),
+    // Custom domains: pick up DNS changes the company made (or undid) since the last check.
+    vercelDomains
+      ? task("domains", () => recheckStoreDomains(getAdminClient(), new VercelDomainsClient(vercelDomains)))
+      : Promise.resolve(null),
+    task("followups", () => runFollowupDispatchJobSafe()),
+  ]);
+  const alert = await task("ops_alert", sendOpsAlert);
+
+  const tasks = { channels, usage, ledger, domains, followups, alert };
+  const failed = Object.entries(tasks)
+    .filter(([, t]) => t && !t.ok)
+    .map(([name]) => name);
+  logger[failed.length ? "warn" : "info"]("cron: daily run finished", { ms: Date.now() - started, failed });
+  await flushPostHogTelemetry();
+  return NextResponse.json({ ok: failed.length === 0, failed, tasks }, { status: failed.length ? 500 : 200 });
 }
