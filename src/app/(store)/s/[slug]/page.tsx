@@ -1,8 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { getStorefront } from "@/application/services/storefront";
+import { getCachedStorefront } from "@/application/services/storefront-cache";
 import { CreatorHome } from "@/components/store/site/creator-home";
 import { StoreAnalytics } from "@/components/store/store-analytics";
 
@@ -15,7 +14,7 @@ interface PageProps {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const t = await getTranslations("storeSite");
   const { slug } = await params;
-  const store = await getStorefront(getAdminClient(), slug);
+  const store = await getCachedStorefront(slug);
   if (!store) return { title: t("storeNotFound") };
 
   const title = store.sections.headline ? `${store.displayName}: ${store.sections.headline}` : store.displayName;
@@ -37,7 +36,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function StorePublicPage({ params }: PageProps) {
   const { slug } = await params;
-  const store = await getStorefront(getAdminClient(), slug);
+  const store = await getCachedStorefront(slug);
   if (!store) notFound();
 
   const jsonLd = {

@@ -1,8 +1,8 @@
 "use server";
 
+import { revalidateStorefront } from "@/application/services/storefront-cache";
 import { getTranslations } from "next-intl/server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requireOrgAdminWithFeature } from "@/lib/authz-server";
@@ -33,7 +33,7 @@ export async function toggleStoreEnabled(orgSlug: string, enabled: boolean) {
 
   if (error) return { error: await e("couldnTUpdate") };
 
-  revalidatePath(`/s/${orgSlug}`);
+  revalidateStorefront(orgSlug);
   return { success: true };
 }
 
@@ -79,7 +79,7 @@ export async function upsertStoreBanner(raw: z.infer<typeof bannerSchema>) {
 
   if (error) return { error: await e("couldnTSaveThe") };
 
-  revalidatePath(`/s/${orgSlug}`);
+  revalidateStorefront(orgSlug);
   return { success: true };
 }
 
@@ -90,6 +90,6 @@ export async function deleteStoreBanner(orgSlug: string) {
 
   await supabase.from("store_banners").delete().eq("organization_id", org.id);
 
-  revalidatePath(`/s/${orgSlug}`);
+  revalidateStorefront(orgSlug);
   return { success: true };
 }

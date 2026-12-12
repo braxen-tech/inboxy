@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidateStorefront } from "@/application/services/storefront-cache";
 import { revalidatePath } from "next/cache";
 import { z } from "zod/v4";
 import { requireOrgAdminWithFeature } from "@/lib/authz-server";
@@ -32,6 +33,7 @@ async function setup(orgSlug: string) {
 function refresh(orgSlug: string) {
   revalidatePath(`/${orgSlug}/store`, "layout");
   revalidatePath("/s/[slug]", "layout");
+  revalidateStorefront(orgSlug);
 }
 
 export async function connectDomain(raw: z.infer<typeof connectSchema>): Promise<DomainActionResult> {

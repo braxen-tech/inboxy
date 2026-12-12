@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidateStorefront } from "@/application/services/storefront-cache";
 import { getTranslations } from "next-intl/server";
 
 import { revalidatePath } from "next/cache";
@@ -127,7 +128,7 @@ export async function publishStorePage(raw: { orgSlug: string; page: unknown }):
     if (!chat.ok) logger.error("Store page published but the AI chat could not be turned on", { orgId: org.id });
   }
 
-  revalidatePath(`/s/${org.slug}`, "layout");
+  revalidateStorefront(org.slug);
   revalidatePath(`/${org.slug}/integrations`);
   return { ok: true, publishedAt: now };
 }

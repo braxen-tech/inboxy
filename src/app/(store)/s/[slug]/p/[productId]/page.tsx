@@ -1,8 +1,9 @@
+import { getCachedStorefront } from "@/application/services/storefront-cache";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
-import { getStorefront, getStoreProduct } from "@/application/services/storefront";
+import { getStoreProduct } from "@/application/services/storefront";
 import { SalesPage } from "@/components/store/site/sales-page";
 import { getCheckoutExtras } from "@/application/services/checkout-extras";
 import { billingInterval } from "@/lib/checkout-extras";
@@ -19,7 +20,7 @@ const UUID_RE = /^[0-9a-f-]{36}$/i;
 async function load(slug: string, productId: string) {
   if (!UUID_RE.test(productId)) return null;
   const db = getAdminClient();
-  const store = await getStorefront(db, slug);
+  const store = await getCachedStorefront(slug);
   if (!store) return null;
   const product = await getStoreProduct(db, store.org.id, productId);
   return product ? { store, product } : null;
