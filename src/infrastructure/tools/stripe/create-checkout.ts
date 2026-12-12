@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { parseCatalogId } from "@/lib/catalog-ids";
 import type { AgentTool, ToolContext, ToolError, PaymentGateway, ProductCatalog, CheckoutLineItem } from "@/domain/ports";
 import type { Result } from "@/domain/errors";
 import { Ok, Err } from "@/domain/errors";
@@ -64,6 +65,17 @@ export class CreateCheckoutTool implements AgentTool {
       });
     }
 
+    // A store product or course is delivered by the same webhook path as a store purchase: one per checkout.
+    const storeRefs = items.map((i) => parseCatalogId(i.product_id)).filter((r) => r.kind !== "stripe");
+    if (storeRefs.length > 0 && (items.length > 1 || items[0]!.quantity > 1)) {
+      return Err({
+        code: "EXECUTION_FAILED",
+        message: "Produtos digitais e cursos são vendidos um por vez. Deixe só esse item no carrinho (quantidade 1) e gere o link.",
+      });
+    }
+    const storeRef = storeRefs[0];
+    const deliveryMeta: Record<string, string> = !storeRef ? {} : storeRef.kind === "product" ? { productId: storeRef.id } : { courseId: storeRef.id };
+
     const periods = new Set(
       lineItems.filter((l) => l.recurring).map((l) => `${l.recurring!.interval}:${l.recurring!.intervalCount}`),
     );
@@ -82,6 +94,7 @@ export class CreateCheckoutTool implements AgentTool {
         conversationId: ctx.conversationId,
         contactId: order.contact_id,
         orderId: order.id,
+        ...deliveryMeta,
       },
     });
 

@@ -13,7 +13,7 @@ const inputSchema = z.object({
 export class AddToCartTool implements AgentTool {
   name = "add_to_cart";
   description =
-    "Adiciona um produto ao carrinho do cliente. Informe o product_id (UUID) e a quantidade. O preço é obtido automaticamente do catálogo.";
+    "Adiciona um produto ao carrinho do cliente. Informe o product_id exatamente como veio de search_products e a quantidade. O preço é obtido automaticamente do catálogo.";
   inputSchema = inputSchema;
 
   constructor(

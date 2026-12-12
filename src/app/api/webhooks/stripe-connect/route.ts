@@ -158,12 +158,16 @@ async function handleCheckoutCompleted(
   if (productId) {
     await handleDigitalPurchaseConfirmed(db, org, productId, buyerEmail, buyerName, session, paymentIntentId);
     await grantCheckoutExtras(db, org, buyerEmail, buyerName, session, paymentIntentId);
+    // Sold in a chat: also close the conversation's order.
+    if (orderId) await handleOrderConfirmed(db, org, orderId, session, paymentIntentId);
     return;
   }
 
   if (courseId) {
     await handleCourseEnrollmentConfirmed(db, org, courseId, buyerEmail, buyerName, session, paymentIntentId);
     await grantCheckoutExtras(db, org, buyerEmail, buyerName, session, paymentIntentId);
+    // Sold in a chat: also close the conversation's order.
+    if (orderId) await handleOrderConfirmed(db, org, orderId, session, paymentIntentId);
     return;
   }
 
