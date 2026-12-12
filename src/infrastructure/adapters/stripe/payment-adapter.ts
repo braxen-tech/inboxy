@@ -39,7 +39,12 @@ export class StripePaymentAdapter implements PaymentGateway {
       const isSubscription = mode === "subscription";
 
       // Direct charge: the session, payment, subscription and customer are created on the creator's account.
-      const session = await stripe.checkout.sessions.create({
+      // One-time sales ask for Pix and boleto by name: the platform's dynamic payment-method settings don't reach
+      // creators' full-Dashboard accounts. If the account lacks one of them, retry with Stripe's own choice.
+      const create = (explicitMethods: boolean) => stripe.checkout.sessions.create({
+        ...(explicitMethods && !isSubscription
+          ? { payment_method_types: ["card", "pix", "boleto"] as const }
+          : {}),
         mode,
         line_items: lineItems.map((item) => ({
           price_data: {
@@ -80,6 +85,15 @@ export class StripePaymentAdapter implements PaymentGateway {
             ? { allow_promotion_codes: true }
             : {}),
       }, { stripeAccount: stripeAccountId });
+
+      let session: Awaited<ReturnType<typeof create>>;
+      try {
+        session = await create(true);
+      } catch (error) {
+        if (isSubscription) throw error;
+        logger.warn("Stripe checkout: Pix/boleto not available on account, falling back", { stripeAccountId, error: String(error) });
+        session = await create(false);
+      }
 
       if (!session.url) {
         return Err({ code: "PROVIDER_ERROR", message: "Stripe did not return a checkout URL." });
