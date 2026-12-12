@@ -9,7 +9,9 @@ async function e(key: string, values?: Record<string, string | number>): Promise
   return t.has(key) ? t(key, values) : key;
 }
 
-const POSTHOG_HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com";
+const INGEST_HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com";
+/** The query API lives on the app host (us.posthog.com), not on the ingestion host the browser sends events to. */
+const POSTHOG_HOST = INGEST_HOST.replace(/\/\/(us|eu)\.i\.posthog\.com/, "//$1.posthog.com");
 const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "";
 const POSTHOG_PERSONAL_API_KEY = process.env.POSTHOG_PERSONAL_API_KEY ?? "";
 const POSTHOG_PROJECT_ID = process.env.POSTHOG_PROJECT_ID ?? "";
