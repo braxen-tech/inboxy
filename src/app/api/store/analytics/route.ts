@@ -73,6 +73,17 @@ export async function GET(req: NextRequest) {
   const since = `now() - interval ${days} day`;
   const prevSince = `now() - interval ${days * 2} day`;
 
+  // TEMP diagnostics (admin only): which project is queried and what arrived in the last 2 hours.
+  if (req.nextUrl.searchParams.get("debug") === "1") {
+    try {
+      const rows = await hogql(`SELECT event, properties.org_id, count() FROM events WHERE timestamp >= now() - interval 2 hour AND event LIKE 'store_%' GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 20`);
+      const all = await hogql(`SELECT count() FROM events WHERE timestamp >= now() - interval 2 hour`);
+      return NextResponse.json({ projectId: await projectId(), orgId, host: POSTHOG_HOST, all, rows });
+    } catch (err) {
+      return NextResponse.json({ projectId: await projectId(), error: String(err).slice(0, 300) });
+    }
+  }
+
   try {
     const [viewsRows, clicksRows, chatsRows, dailyRows, socialRows, prevRows] = await Promise.all([
       // Total page views
