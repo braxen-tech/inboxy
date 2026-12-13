@@ -4,6 +4,7 @@ import type { User } from "@supabase/supabase-js";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { getAuthCallbackUrl } from "@/lib/app-url";
 import { logger } from "@/lib/logger";
+import { verifyAdminSecret } from "@/lib/admin-secret";
 
 const bodySchema = z.object({
   name: z.string().min(1).max(200),
@@ -11,10 +12,6 @@ const bodySchema = z.object({
   slug: z.string().min(2).max(50).regex(/^[a-z0-9-]+$/),
 });
 
-function verifyAdminSecret(request: Request): boolean {
-  const secret = request.headers.get("x-admin-secret");
-  return secret === process.env.ADMIN_SECRET;
-}
 
 async function findUserByEmail(email: string): Promise<User | null> {
   const db = getAdminClient();
