@@ -16,7 +16,7 @@ import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 import { emitNotification } from "@/workflows/start";
-import { refreshLeadFromOrders } from "@/application/services/leads";
+import { markStripeChatOrderPaid } from "@/application/services/stripe-chat-orders";
 import { recordWebhookFailure, runWebhookEventOnce } from "@/application/services/webhook-events";
 import { syncOrgStripeLedger } from "@/application/services/payments-ledger";
 
@@ -523,40 +523,11 @@ async function handleOrderConfirmed(
   session: Stripe.Checkout.Session,
   paymentIntentId: string | null,
 ) {
-  const { error: updateErr } = await db
-    .from("orders")
-    .update({
-      status: "paid",
-      paid_at: new Date().toISOString(),
-      stripe_checkout_session_id: session.id,
-      stripe_payment_intent_id: paymentIntentId,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", orderId)
-    .eq("organization_id", org.id)
-    // Stripe retries: the first delivery set the payment date, later ones change nothing.
-    .neq("status", "paid");
-
-  if (updateErr) {
-    logger.error("Stripe connect: failed to update order", { orderId, error: updateErr.message });
-    return;
-  }
+  const paid = await markStripeChatOrderPaid(db, { orgId: org.id, orderId, sessionId: session.id, paymentIntentId });
+  if (!paid) return;
 
   logger.info("Order marked as paid via Stripe", { orderId });
   captureServerEvent("stripe_payment_received", { order_id: orderId, orgId: org.id });
-
-  const { data: order } = await db
-    .from("orders")
-    .select("conversation_id, contact_id")
-    .eq("id", orderId)
-    .maybeSingle();
-
-  // The lead behind the chat becomes "Cliente" with the sale in its totals, as with Asaas and Mercado Pago.
-  if (order?.contact_id) {
-    await refreshLeadFromOrders(db, order.contact_id as string).catch((e) =>
-      logger.warn("Stripe connect: lead refresh failed", { orderId, error: e instanceof Error ? e.message : String(e) }),
-    );
-  }
 
   const { data: orderItems } = await db
     .from("order_items")
@@ -573,11 +544,11 @@ async function handleOrderConfirmed(
     : "";
 
   // No conversation (store checkout): the admins already got the sale notice (notifySale).
-  if (!order?.conversation_id) return;
+  if (!paid.conversationId) return;
 
   await triggerAgentAfterPayment(db, {
     orgId: org.id,
-    conversationId: order.conversation_id,
+    conversationId: paid.conversationId,
     itemsSummary,
     totalFormatted,
   });
