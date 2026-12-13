@@ -70,7 +70,7 @@ export function useCreatorMotion(rootRef: RefObject<HTMLDivElement | null>, temp
 
     const splits: SplitText[] = [];
     const split = (el: Element, onSplit: (s: SplitText) => gsap.core.Animation) =>
-      splits.push(SplitText.create(el, { type: "words,chars", mask: "words", autoSplit: true, onSplit }));
+      splits.push(SplitText.create(el, { type: "words,chars", mask: "words", wordsClass: "cs-sw", autoSplit: true, onSplit }));
 
     const mm = gsap.matchMedia();
     const ctx = gsap.context(() => {

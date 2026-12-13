@@ -114,6 +114,8 @@
 .cs--motion .cs-nav { transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s; }
 .cs--nav-hidden .cs-nav { transform: translateY(calc(-100% - 28px)); opacity: 0; }
 .cs-footer__top { color: inherit; }
+/* SplitText word masks clip with overflow: room below so descenders (g, j, p) are not cut. */
+.cs-split .cs-sw-mask, .cs-split div:has(> .cs-sw) { padding-bottom: 0.16em; margin-bottom: -0.16em; }
 
 /* ---------- nav ---------- */
 .cs-nav {
