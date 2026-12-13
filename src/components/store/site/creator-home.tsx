@@ -82,7 +82,7 @@ export function CreatorHome({ store, edit = false }: { store: Storefront; edit?:
           <CancelledNotice />
         </Suspense>
       )}
-      {!edit && hasOffers && offersAnchor && <StickyOfferBar offers={store.offers} href={offersAnchor} />}
+      {!edit && hasOffers && offersAnchor && !TEMPLATE_TRAITS[theme.template].bio && <StickyOfferBar offers={store.offers} href={offersAnchor} />}
       {visible.map((s) => (
         <Section key={s.id} section={s} ctx={ctx} />
       ))}
@@ -205,8 +205,10 @@ function HeroSection({ s, ctx }: { s: SectionOf<"hero">; ctx: Ctx }) {
   const objectPosition = OBJECT_POSITION[s.props.coverPosition ?? "center"];
   const cutout = s.props.cutoutUrl;
   // Without its image a layout falls back to the closest one on the public page (the editor shows a hint).
-  const variant =
-    s.variant === "cover" && !cover && !ctx.edit ? "centered" : s.variant === "cutout" && !cutout && !ctx.edit ? "split" : s.variant;
+  // A link-in-bio page always opens with the photo and name centered, whatever layout the hero had.
+  const variant = TEMPLATE_TRAITS[store.theme.template].bio
+    ? "centered"
+    : s.variant === "cover" && !cover && !ctx.edit ? "centered" : s.variant === "cutout" && !cutout && !ctx.edit ? "split" : s.variant;
   const sideImage = cover ?? store.photoUrl;
 
   const inner = (
@@ -344,6 +346,7 @@ function OffersSection({ s, ctx }: { s: SectionOf<"offers">; ctx: Ctx }) {
     list: { outer: "cs-editorial-list", track: "cs-editorial-list__track", card: "cs-card cs-card--row cs-reveal" },
     index: { outer: "cs-index", track: "cs-index__list", card: "cs-card cs-card--index cs-reveal" },
     rows: { outer: "cs-rows", track: "cs-rows__list", card: "cs-card cs-card--window cs-reveal" },
+    links: { outer: "cs-linkstack", track: "cs-linkstack__list", card: "cs-card cs-card--link cs-reveal" },
   };
   const wrap = WRAP[variant];
 

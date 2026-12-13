@@ -20,7 +20,7 @@ export interface StorePalette {
 }
 
 /** Layout of an offers section left on "Automático". */
-export type OffersLayout = "list" | "grid" | "carousel" | "stack" | "index" | "rows";
+export type OffersLayout = "list" | "grid" | "carousel" | "stack" | "index" | "rows" | "links";
 
 /** Named effects: the renderer switches on these, never on the template id. */
 export interface TemplateTraits {
@@ -31,6 +31,11 @@ export interface TemplateTraits {
   aurora: boolean;
   /** Product marquee before the first offers section. */
   marquee: boolean;
+  /**
+   * Link-in-bio page (the link on Instagram): one narrow column, photo and name on top, every offer and link
+   * a big tappable button. No product bar at the bottom, since everything is already within reach.
+   */
+  bio?: boolean;
   /** Scroll motion signatures. */
   motion: {
     /** Delay between letters of the hero title reveal. */
@@ -271,6 +276,24 @@ export const TEMPLATE_REGISTRY = {
     ],
     traits: { offers: "carousel", grain: false, aurora: false, marquee: true, motion: motion() },
   },
+  links: {
+    name: "Links",
+    description: "Link na bio: foto, nome e botões grandes para cada produto e link, numa coluna feita para o celular",
+    category: "Claro",
+    mood: ["simples","rápido","celular"],
+    bestFor: ["link na bio do Instagram","TikTok","divulgar vários links"],
+    preview: "/store-templates/links.svg",
+    theme: {colorScheme: "light", primaryColor: "#7c3aed", backgroundColor: "#f5f3ff", cardColor: "#ffffff", textColor: "#1e1b2e", fontFamily: "poppins", borderRadius: "full", cardLayout: "vertical", profileLayout: "hero", coverImageUrl: null},
+    palettes: [
+      {name: "Lavanda", colorScheme: "light", primaryColor: "#7c3aed", backgroundColor: "#f5f3ff", cardColor: "#ffffff", textColor: "#1e1b2e"},
+      {name: "Laranja", colorScheme: "light", primaryColor: "#ea580c", backgroundColor: "#fff7ed", cardColor: "#ffffff", textColor: "#1c1917"},
+      {name: "Menta", colorScheme: "light", primaryColor: "#047857", backgroundColor: "#ecfdf5", cardColor: "#ffffff", textColor: "#052e22"},
+      {name: "Rosa", colorScheme: "light", primaryColor: "#db2777", backgroundColor: "#fdf2f8", cardColor: "#ffffff", textColor: "#2a0f1d"},
+      {name: "Noite", colorScheme: "dark", primaryColor: "#c4b5fd", backgroundColor: "#0f0c1d", cardColor: "#1b1730", textColor: "#f4f1ff"},
+      {name: "Preto e branco", colorScheme: "dark", primaryColor: "#ffffff", backgroundColor: "#0a0a0a", cardColor: "#171717", textColor: "#fafafa"},
+    ],
+    traits: { offers: "links", grain: false, aurora: false, marquee: false, bio: true, motion: motion() },
+  },
 } as const satisfies Record<string, TemplateDefinition>;
 
 export type SiteTemplate = keyof typeof TEMPLATE_REGISTRY;
@@ -297,6 +320,7 @@ export function describeTemplatesForAI() {
       bestFor: t.bestFor,
       palettes: t.palettes.map((p) => ({ name: p.name, colorScheme: p.colorScheme, primaryColor: p.primaryColor })),
       offersLayout: t.traits.offers,
+      linkInBio: !!t.traits.bio,
     };
   });
 }

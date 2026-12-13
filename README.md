@@ -187,8 +187,9 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
   teste, sai agora ou numa data marcada (o workflow dorme até a hora; mudar a data ou cancelar acorda o run), sai por workflow (`src/workflows/broadcast.ts`) em
   nome da empresa e com link de descadastro (`/api/store/unsubscribe`, tabela `email_unsubscribes`).
 
-  **Site do criador** (`/s/{slug}`), em 10 templates (`SITE_TEMPLATES` em `src/lib/store-theme.ts`): Editorial,
-  Noite, Estúdio, Minimal, Revista, Pôster, Sereno, Código, Atelier e Gradiente. Cada um muda a estrutura, não só as
+  **Site do criador** (`/s/{slug}`), em 11 templates (`SITE_TEMPLATES` em `src/lib/store-theme.ts`): Editorial,
+  Noite, Estúdio, Minimal, Revista, Pôster, Sereno, Código, Atelier, Gradiente e Links (link na bio: uma coluna para o
+  celular, com cada produto e link como um botão grande; trait `bio`). Cada um muda a estrutura, não só as
   cores (`TEMPLATE_TRAITS`: layout automático das ofertas, granulado, faixa de produtos; estilos `.cs--{id}` em
   `site.css`). Imagens têm lugares fixos: a foto do criador e uma capa opcional no topo, com três layouts (imagem ao
   lado, centralizado com a capa em faixa, capa ocupando o topo) e a escolha da parte visível do corte. O layout

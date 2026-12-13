@@ -1047,3 +1047,36 @@
   .cs-buybar__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--ink); }
   .cs-buybar__price { font-size: 12px; color: var(--muted); }
 }
+
+/* ---------- Links: link-in-bio page (one narrow column, big tappable buttons) ---------- */
+.cs--links { --max: 640px; --pad: 20px; }
+.cs--links .cs-nav__links, .cs--links .cs-nav .cs-btn { display: none; }
+.cs--links .cs-nav { justify-content: center; }
+.cs--links .cs-hero { min-height: auto; padding-top: 40px; padding-bottom: 8px; }
+.cs--links .cs-hero__avatar { width: 104px; height: 104px; margin-bottom: 14px; box-shadow: 0 0 0 4px var(--card), 0 0 0 6px var(--accent); }
+.cs--links .cs-hero__title { font-size: clamp(26px, 7vw, 36px); line-height: 1.15; }
+.cs--links .cs-hero__lead { font-size: 16px; }
+.cs--links .cs-hero__actions { display: none; }
+.cs--links .cs-section { padding-top: 20px; padding-bottom: 20px; }
+.cs--links .cs-title { font-size: 15px; font-family: inherit; font-weight: 700; letter-spacing: 0.02em; text-align: center; margin-bottom: 14px; }
+.cs--links .cs-eyebrow { display: none; }
+.cs--links .cs-links { max-width: none; }
+.cs--links .cs-links__item { justify-content: center; position: relative; padding: 18px 48px; font-size: 16px; border-radius: 999px; box-shadow: 0 6px 16px -12px rgba(0, 0, 0, 0.35); }
+.cs--links .cs-links__item span[aria-hidden] { position: absolute; right: 22px; opacity: 0.5; }
+.cs--links .cs-about, .cs--links .cs-closing { text-align: center; }
+
+.cs-linkstack__list { display: grid; gap: 12px; }
+.cs .cs-card--link {
+  display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 14px; padding: 10px; border-radius: 22px;
+  background: var(--card); border: 1px solid var(--line); box-shadow: 0 6px 16px -12px rgba(0, 0, 0, 0.35);
+}
+.cs .cs-card--link .cs-card__media { width: 64px; height: 64px; aspect-ratio: 1; border-radius: 16px; }
+.cs .cs-card--link .cs-card__glyph { width: 28px; }
+.cs .cs-card--link .cs-card__kind, .cs .cs-card--link .cs-card__num, .cs .cs-card--link .cs-card__desc { display: none; }
+.cs .cs-card--link .cs-card__body { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0; }
+.cs .cs-card--link .cs-card__title { font-size: 16px; line-height: 1.25; margin: 0; }
+.cs .cs-card--link .cs-card__foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 0; border: 0; }
+.cs .cs-card--link .cs-card__price { font-size: 14px; }
+.cs .cs-card--link .cs-btn { padding: 8px 14px; font-size: 13px; }
+.cs .cs-card--link .cs-card__badge { position: static; justify-self: start; grid-column: 2; grid-row: 1; align-self: start; padding: 3px 9px; font-size: 11px; }
+.cs .cs-card--link.cs-card--highlight { outline-offset: 0; }

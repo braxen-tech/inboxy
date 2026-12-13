@@ -13,8 +13,8 @@ import {
 } from "@/lib/store-theme";
 
 describe("site templates", () => {
-  it("has 10 templates, each with a preset, palettes, traits and a preview image", () => {
-    expect(SITE_TEMPLATES).toHaveLength(10);
+  it("has 11 templates, each with a preset, palettes, traits and a preview image", () => {
+    expect(SITE_TEMPLATES).toHaveLength(11);
     for (const id of SITE_TEMPLATES) {
       const preset = STORE_TEMPLATES.find((t) => t.id === id);
       expect(preset, id).toBeDefined();
@@ -132,5 +132,13 @@ describe("hero cutout", () => {
 
   it("rejects a cutout that is not https", () => {
     expect(sectionSchema.safeParse({ id: "h", type: "hero", props: { cutoutUrl: "data:image/png;base64,AAAA" } }).success).toBe(false);
+  });
+});
+
+describe("links template", () => {
+  it("is a link-in-bio page with button offers", () => {
+    expect(TEMPLATE_TRAITS.links.bio).toBe(true);
+    expect(TEMPLATE_TRAITS.links.offers).toBe("links");
+    expect(describeTemplatesForAI().find((t) => t.id === "links")?.linkInBio).toBe(true);
   });
 });
