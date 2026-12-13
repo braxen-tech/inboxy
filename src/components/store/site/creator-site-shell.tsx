@@ -4,6 +4,8 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import Script from "next/script";
 import { StoreAssistantNudge } from "./store-assistant-nudge";
+import { StoreCookieConsent } from "./store-cookie-consent";
+import { reopenConsent } from "@/lib/marketing-consent";
 import { useRef, type CSSProperties, type ReactNode } from "react";
 import { storeThemeToCssVars, TEMPLATE_TRAITS, type StoreTheme } from "@/lib/store-theme";
 import { useCreatorMotion } from "./use-creator-motion";
@@ -60,6 +62,7 @@ export function CreatorSiteShell({
   children: ReactNode;
 }) {
   const t = useTranslations("storeSite");
+  const tc = useTranslations("storeCookies");
   const ref = useRef<HTMLDivElement>(null);
   useCreatorMotion(ref, theme.template, still);
 
@@ -114,12 +117,19 @@ export function CreatorSiteShell({
           </div>
           <div className="cs-footer__meta">
             <Link href={`/portal/${orgSlug}/login`}>{t("studentArea")}</Link>
+            {!still && (
+              <button type="button" className="cs-footer__cookies" onClick={reopenConsent}>
+                {tc("manage")}
+              </button>
+            )}
             <a href="https://inboxy.braxentech.com/creators" target="_blank" rel="noreferrer">
               {t("madeWith")}
             </a>
           </div>
         </div>
       </footer>
+
+      <StoreCookieConsent disabled={still} />
 
       {chatWidgetKey && (
         <Script src="/widget.js" data-key={chatWidgetKey} strategy="lazyOnload" />

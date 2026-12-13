@@ -2812,12 +2812,12 @@
   "terms": {
     "title": "Terms of Use",
     "description": "Rules for using Inboxy, a Braxen Tech service.",
-    "updatedAt": "December 3, 2026"
+    "updatedAt": "December 13, 2026"
   },
   "privacy": {
     "title": "Privacy Policy",
     "description": "How Inboxy collects, uses and protects the data of companies and the customers they serve.",
-    "updatedAt": "December 3, 2026"
+    "updatedAt": "December 13, 2026"
   },
   "legal": {
     "updated": "Last updated: {date}",
@@ -4089,5 +4089,13 @@
     "eventHelp_domain_active": "Your store now opens on your domain.",
     "event_domain_error": "Domain error",
     "eventHelp_domain_error": "Your store stopped opening on your domain."
+  },
+  "storeCookies": {
+    "label": "Cookies",
+    "text": "We use cookies to measure visits and clicks on this page and improve your experience. Nothing loads until you accept.",
+    "privacy": "Privacy policy",
+    "accept": "Accept",
+    "decline": "Decline",
+    "manage": "Cookies"
   }
 }

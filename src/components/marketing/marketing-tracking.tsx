@@ -4,19 +4,19 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import posthog from "posthog-js";
-import { CONSENT_KEY, readConsent, trackConversion, type Consent } from "@/lib/marketing-consent";
+import { onConsentChange, readConsent, trackConversion, writeConsent, type Consent } from "@/lib/marketing-consent";
+import { startPostHog, stopPostHog } from "@/lib/posthog-browser";
 
 const PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID;
 const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY;
-const POSTHOG_HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com";
 
 let loaded = false;
 
 /** Loads PostHog and the Meta Pixel once, after the visitor accepted. */
 function loadTrackers() {
+  startPostHog(); // safe to repeat: opts back in after a withdrawal
   if (loaded) return;
   loaded = true;
-  if (POSTHOG_KEY) posthog.init(POSTHOG_KEY, { api_host: POSTHOG_HOST, person_profiles: "identified_only", capture_pageview: true });
   if (PIXEL_ID && !window.fbq) {
     type Fbq = ((...a: unknown[]) => void) & { queue: unknown[][]; callMethod?: (...a: unknown[]) => void; loaded?: boolean; version?: string; push?: unknown };
     const fbq = function (...args: unknown[]) {
@@ -66,12 +66,18 @@ export function MarketingTracking({ banner = true, event }: { banner?: boolean; 
     };
   }, [event]);
 
+  useEffect(
+    () =>
+      onConsentChange((c) => {
+        setConsent(c);
+        if (c === "granted") loadTrackers();
+        if (c === "denied") stopPostHog();
+      }),
+    [],
+  );
+
   function choose(c: Consent) {
-    try {
-      localStorage.setItem(CONSENT_KEY, c);
-    } catch {}
-    setConsent(c);
-    if (c === "granted") loadTrackers();
+    writeConsent(c);
   }
 
   if (!banner || consent !== null || (!PIXEL_ID && !POSTHOG_KEY)) return null;

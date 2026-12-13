@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { onConsentChange } from "@/lib/marketing-consent";
 
 interface StoreAnalyticsProps {
   orgId: string;
@@ -16,8 +17,8 @@ declare global {
 }
 
 export function StoreAnalytics({ orgId, orgSlug }: StoreAnalyticsProps) {
-  // The PostHog snippet loads after hydration (next/script afterInteractive), so this effect usually runs first:
-  // wait for it (up to 10 s) instead of silently dropping the visit.
+  // PostHog starts only after cookie consent (StoreCookieConsent), usually after this effect: wait for it (up to
+  // 10 s), and count the visit when the visitor accepts later on this page.
   useEffect(() => {
     let tries = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -33,7 +34,16 @@ export function StoreAnalytics({ orgId, orgSlug }: StoreAnalyticsProps) {
       if (++tries < 40) timer = setTimeout(send, 250);
     };
     send();
-    return () => clearTimeout(timer);
+    const off = onConsentChange((c) => {
+      if (c !== "granted") return;
+      clearTimeout(timer);
+      tries = 0;
+      send();
+    });
+    return () => {
+      clearTimeout(timer);
+      off();
+    };
   }, [orgId, orgSlug]);
 
   // Clicks on the buttons of an offer card and on social links (Analytics: clicks per item).

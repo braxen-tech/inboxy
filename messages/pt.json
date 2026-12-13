@@ -2812,12 +2812,12 @@
   "terms": {
     "title": "Termos de Uso",
     "description": "Regras de uso do Inboxy, serviço da Braxen Tech.",
-    "updatedAt": "3 de dezembro de 2026"
+    "updatedAt": "13 de dezembro de 2026"
   },
   "privacy": {
     "title": "Política de Privacidade",
     "description": "Como o Inboxy coleta, usa e protege os dados das empresas e dos clientes atendidos.",
-    "updatedAt": "3 de dezembro de 2026"
+    "updatedAt": "13 de dezembro de 2026"
   },
   "legal": {
     "updated": "Última atualização: {date}",
@@ -4089,5 +4089,13 @@
     "eventHelp_domain_active": "Sua loja passou a abrir no seu domínio.",
     "event_domain_error": "Domínio com erro",
     "eventHelp_domain_error": "Sua loja parou de abrir no seu domínio."
+  },
+  "storeCookies": {
+    "label": "Cookies",
+    "text": "Usamos cookies para medir visitas e cliques nesta página e melhorar a experiência. Nada é carregado sem o seu aceite.",
+    "privacy": "Política de privacidade",
+    "accept": "Aceitar",
+    "decline": "Recusar",
+    "manage": "Cookies"
   }
 }
