@@ -130,3 +130,12 @@ export function decideLanding(p: { isPlatformAdmin: boolean; companyCount: numbe
   if (p.isCustomer) return "portal";
   return "provision";
 }
+
+/**
+ * Whether a login may auto-create a company for this user. Platform staff, invited team members and portal customers
+ * never get one: the e-mail confirmation callback runs this before "/" can send staff to /admin (docs/adr/011-rbac.md).
+ */
+export function shouldProvisionCompany(p: { email: string | null | undefined; memberships: number; isCustomer: boolean }): boolean {
+  if (isPlatformAdminEmail(p.email)) return false;
+  return p.memberships === 0 && !p.isCustomer;
+}

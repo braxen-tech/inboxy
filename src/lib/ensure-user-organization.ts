@@ -1,4 +1,5 @@
 import { parseAttribution } from "@/lib/attribution";
+import { shouldProvisionCompany } from "@/lib/authz";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import {
   canGrantPilotSubscription,
@@ -89,12 +90,14 @@ export async function ensureUserOrganization(
     return { slug: existing.slug };
   }
 
-  // Invited team members and portal customers never get a company of their own (docs/adr/011-rbac.md).
+  // Platform staff, invited team members and portal customers never get a company of their own.
   const [{ count: memberships }, { data: profile }] = await Promise.all([
     db.from("organization_members").select("id", { count: "exact", head: true }).eq("user_id", user.id),
     db.from("users").select("role").eq("id", user.id).maybeSingle(),
   ]);
-  if ((memberships ?? 0) > 0 || profile?.role === "end_user") return null;
+  if (!shouldProvisionCompany({ email: user.email, memberships: memberships ?? 0, isCustomer: profile?.role === "end_user" })) {
+    return null;
+  }
 
   const email = user.email ?? "user@example.com";
   const slug = await uniqueSlug(slugFromEmail(email));

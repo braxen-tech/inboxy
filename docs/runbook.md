@@ -100,6 +100,11 @@ Três níveis:
 Permissões de cada papel: `src/lib/permissions.ts` ([ADR 011](adr/011-rbac.md)). No banco, as políticas RLS usam
 `private.is_org_member` e `private.is_org_admin` (migração `00084`), que contam o dono e ignoram empresas suspensas.
 
+**Conta de master admin:** cada ambiente tem o próprio Supabase, então a conta precisa existir em cada um. Crie no painel
+do Supabase (Authentication → Users → Add user, com convite ou auto-confirmação) com um e-mail que já esteja em
+`PLATFORM_ADMIN_EMAILS` daquele ambiente (em staging, a variável da branch `staging` substitui a geral). Quem está
+nessa lista nunca ganha empresa automática no login e cai direto em `/admin`.
+
 **Pessoas (`/admin/users`):**
 - **Suspender** uma conta bloqueia o login em todas as empresas e no portal (ban no Supabase Auth). A sessão aberta
   para no próximo clique (o painel confere `banned_until`). Não dá para suspender a si mesmo nem outro e-mail de

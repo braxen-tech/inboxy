@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildPlatformUserRows,
   checkSuspend,
@@ -8,7 +8,7 @@ import {
   type BuildInput,
 } from "@/lib/platform-users";
 import { auditRow } from "@/application/services/audit";
-import { decideLanding, isUserBanned } from "@/lib/authz";
+import { decideLanding, isUserBanned, shouldProvisionCompany } from "@/lib/authz";
 
 const now = new Date("2026-12-12T12:00:00Z");
 
@@ -162,5 +162,23 @@ describe("auditRow", () => {
       details: { from: "agent", to: "viewer", target_user_id: "t", target_email: "x@y.com" },
     });
     expect(auditRow({ orgId: null, actorId: "a", action: "platform.user_reactivated" }).details).toEqual({});
+  });
+});
+
+describe("shouldProvisionCompany", () => {
+  const staff = "contact@braxentech.com";
+
+  it("never creates a company for platform staff, whatever the case of the e-mail", () => {
+    vi.stubEnv("PLATFORM_ADMIN_EMAILS", staff);
+    expect(shouldProvisionCompany({ email: "Contact@BraxenTech.com", memberships: 0, isCustomer: false })).toBe(false);
+    vi.unstubAllEnvs();
+  });
+
+  it("creates one for a fresh sign-up only", () => {
+    vi.stubEnv("PLATFORM_ADMIN_EMAILS", staff);
+    expect(shouldProvisionCompany({ email: "bia@example.com", memberships: 0, isCustomer: false })).toBe(true);
+    expect(shouldProvisionCompany({ email: "bia@example.com", memberships: 1, isCustomer: false })).toBe(false);
+    expect(shouldProvisionCompany({ email: "bia@example.com", memberships: 0, isCustomer: true })).toBe(false);
+    vi.unstubAllEnvs();
   });
 });
