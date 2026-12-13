@@ -235,9 +235,10 @@ function HeroForm({ s, ctx }: { s: SectionOf<"hero">; ctx: FormCtx }) {
         </div>
         <p className="text-xs text-muted-foreground">{t("shownInThePage")}</p>
         {links.map((l, i) => (
-          <div key={i} className="flex gap-2">
+          // Network, link and remove on one row that never overflows the panel: the link field shrinks, the rest stays fixed.
+          <div key={i} className="grid grid-cols-[7.5rem_minmax(0,1fr)_auto] items-center gap-2">
             <select
-              className={`${selectCls} w-32 shrink-0`}
+              className={`${selectCls} min-w-0`}
               value={l.platform}
               aria-label={t("network")}
               onChange={(e) => setProfile({ socialLinks: links.map((x, j) => (j === i ? { ...x, platform: e.target.value } : x)) })}
@@ -252,6 +253,7 @@ function HeroForm({ s, ctx }: { s: SectionOf<"hero">; ctx: FormCtx }) {
               value={l.url}
               placeholder="https://"
               aria-label={t("link")}
+              className="min-w-0"
               maxLength={500}
               onChange={(e) => setProfile({ socialLinks: links.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)) })}
             />
