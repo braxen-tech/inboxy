@@ -43,3 +43,8 @@ next-env.d.ts
 
 certificates
 /.swc
+
+# e2e
+/e2e/.output
+/e2e/.report
+/test-results

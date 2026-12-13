@@ -11,7 +11,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "email:dev": "email dev --dir src/emails/preview --port 3010",
-    "email:build-auth": "esbuild scripts/build-supabase-email-templates.ts --bundle --platform=node --format=cjs --jsx=automatic --packages=external --log-level=warning --outfile=node_modules/.cache/build-auth-emails.cjs && node node_modules/.cache/build-auth-emails.cjs"
+    "email:build-auth": "esbuild scripts/build-supabase-email-templates.ts --bundle --platform=node --format=cjs --jsx=automatic --packages=external --log-level=warning --outfile=node_modules/.cache/build-auth-emails.cjs && node node_modules/.cache/build-auth-emails.cjs",
+    "e2e": "playwright test --project=full",
+    "e2e:smoke": "playwright test --project=smoke",
+    "e2e:ui": "playwright test --project=full --ui",
+    "e2e:sweep": "tsx e2e/sweep.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.78",
@@ -78,6 +82,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
@@ -87,10 +92,12 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.187.0",
+    "dotenv": "^18.0.10",
     "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.5.0",
     "tailwindcss": "^4",
+    "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^4.1.6"
   },

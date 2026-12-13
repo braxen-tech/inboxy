@@ -349,6 +349,12 @@ Por funcionalidade:
 
 ---
 
+## Testes E2E
+
+Suíte Playwright em `e2e/` (fora do `npm test`), só contra staging ou app local. `npm run e2e` (completo),
+`npm run e2e:smoke` (curto), `npm run e2e:sweep` (limpa resíduos). Cada execução cria contas com prefixo único
+e as apaga no fim. Configuração, segredos e estrutura: [e2e/README.md](e2e/README.md).
+
 ## Rodar localmente
 
 ```bash

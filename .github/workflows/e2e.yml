@@ -1,0 +1,28 @@
+name: e2e
+on:
+  workflow_dispatch:
+  push:
+    branches: [staging]
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      E2E_SUPABASE_ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
+      E2E_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.E2E_SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Push to staging: short smoke (the deploy may still be building, so wait for it first).
+      - if: github.event_name == 'push'
+        run: sleep 240 && npm run e2e:smoke
+      - if: github.event_name == 'workflow_dispatch'
+        run: npm run e2e
+      - if: always()
+        run: npm run e2e:sweep -- 60
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: e2e-report, path: e2e/.report }
