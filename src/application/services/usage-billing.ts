@@ -54,14 +54,22 @@ async function loadLessonAssets(db: SupabaseClient): Promise<LessonAsset[]> {
   return out;
 }
 
+/** Start (UTC ms) of the day whose Mux delivery report is complete: two days back, so the window ended 24+ h ago. */
+export function deliveryReportDayStart(now: Date): number {
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 2);
+}
+
 /**
- * Daily (cron): records yesterday's video per company and course — minutes kept (snapshot) and minutes watched
- * (Mux delivery report). Safe to run twice: every record has a unique source_ref.
+ * Daily (cron): records video per company and course — minutes kept (snapshot of yesterday) and minutes watched
+ * (Mux delivery report for the day before yesterday: Mux only reports windows that ended 12+ hours ago, and the
+ * cron runs at 09:00 UTC). Safe to run twice: every record has a unique source_ref.
  */
 export async function collectVideoUsage(db: SupabaseClient, now: Date = new Date()): Promise<{ stored: number; delivered: number }> {
   if (!process.env.MUX_TOKEN_ID) return { stored: 0, delivered: 0 };
   const dayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1);
   const day = new Date(dayStart).toISOString().slice(0, 10);
+  const deliveredStart = deliveryReportDayStart(now);
+  const deliveredDay = new Date(deliveredStart).toISOString().slice(0, 10);
   const assets = await loadLessonAssets(db);
   const byAsset = new Map(assets.map((a) => [a.assetId, a]));
 
@@ -75,7 +83,7 @@ export async function collectVideoUsage(db: SupabaseClient, now: Date = new Date
 
   const delivered = new Map<string, { orgId: string; courseId: string; minutes: number }>();
   try {
-    const report = await listMuxDeliveryUsage(dayStart / 1000, dayStart / 1000 + 86_400);
+    const report = await listMuxDeliveryUsage(deliveredStart / 1000, deliveredStart / 1000 + 86_400);
     for (const r of report) {
       const a = byAsset.get(r.assetId);
       if (!a || r.deliveredSeconds <= 0) continue;
@@ -84,16 +92,16 @@ export async function collectVideoUsage(db: SupabaseClient, now: Date = new Date
       delivered.set(a.courseId, cur);
     }
   } catch (err) {
-    logger.error("usage: Mux delivery report failed", { day, error: String(err) });
+    logger.error("usage: Mux delivery report failed", { day: deliveredDay, error: String(err) });
   }
 
   const rows = [
-    ...[...stored.values()].map((s) => ({ ...s, metric: "stored", ref: `stored:${s.courseId}:${day}` })),
-    ...[...delivered.values()].map((s) => ({ ...s, metric: "delivered", ref: `delivered:${s.courseId}:${day}` })),
+    ...[...stored.values()].map((s) => ({ ...s, day, metric: "stored", ref: `stored:${s.courseId}:${day}` })),
+    ...[...delivered.values()].map((s) => ({ ...s, day: deliveredDay, metric: "delivered", ref: `delivered:${s.courseId}:${deliveredDay}` })),
   ].map((r) => ({
     organization_id: r.orgId,
     course_id: r.courseId,
-    day,
+    day: r.day,
     metric: r.metric,
     minutes: Math.round(r.minutes * 100) / 100,
     source_ref: r.ref,

@@ -121,3 +121,13 @@ describe("chargePreviousMonth", () => {
     expect(invoiceItemsCreate).not.toHaveBeenCalled();
   });
 });
+
+describe("deliveryReportDayStart", () => {
+  it("asks Mux for a day that ended more than 12 hours before the 09:00 UTC cron", async () => {
+    const { deliveryReportDayStart } = await import("@/application/services/usage-billing");
+    const now = new Date("2026-12-13T09:00:00Z");
+    const start = deliveryReportDayStart(now);
+    expect(new Date(start).toISOString()).toBe("2026-12-11T00:00:00.000Z");
+    expect(now.getTime() - (start + 86_400_000)).toBeGreaterThanOrEqual(12 * 3_600_000);
+  });
+});
