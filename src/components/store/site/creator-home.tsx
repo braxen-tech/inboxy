@@ -7,7 +7,6 @@ import { videoEmbedUrl, type SectionOf, type StorePageSection } from "@/lib/stor
 import { CancelledNotice } from "./cancelled-notice";
 import { CreatorSiteShell } from "./creator-site-shell";
 import { EmailCaptureForm } from "./email-capture-form";
-import { Hero3D } from "./hero-3d";
 import { OfferCard } from "./offer-card";
 import { Marquee, SectionTitle } from "./sections";
 import { StoreBanner } from "@/components/store/store-banner";
@@ -259,7 +258,6 @@ function HeroSection({ s, ctx }: { s: SectionOf<"hero">; ctx: Ctx }) {
 
   return (
     <section className="cs-hero">
-      <Hero3D template={store.theme.template} color={store.theme.primaryColor} withPhoto={!!sideImage} />
       <div className="cs-hero__art" aria-hidden />
       {inner}
       {sideImage && (

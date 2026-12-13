@@ -43,9 +43,6 @@ describe("site templates", () => {
     expect(theme.fontFamily).toBe("mono");
   });
 
-  it("does not give the 3D hero to the new templates", () => {
-    expect(SITE_TEMPLATES.filter((id) => TEMPLATE_TRAITS[id].scene3d)).toEqual(["editorial", "noite", "estudio"]);
-  });
 });
 
 describe("template registry contract", () => {

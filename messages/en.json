@@ -605,6 +605,7 @@
     "captureTitle": "Get updates",
     "sections": "Sections",
     "studentArea": "Student area",
+    "backToTop": "Back to top",
     "madeWith": "Made with Inboxy",
     "allProducts": "All products",
     "securePayment": "Secure payment by Stripe. You get access by e-mail right after you buy.",
@@ -2793,7 +2794,7 @@
   },
   "templatesDemo": {
     "title": "A site that looks<br></br>agency-made.",
-    "lead": "Pick a template, add your photo and products. Scroll effects, 3D and ready-made sales pages, on your link: <b>inboxy.braxentech.com/s/yourname</b>.",
+    "lead": "Pick a template, add your photo and products. Scroll effects and ready-made sales pages, on your link: <b>inboxy.braxentech.com/s/yourname</b>.",
     "template": "{name} template",
     "preview": "{name} template preview"
   },

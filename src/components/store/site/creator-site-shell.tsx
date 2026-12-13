@@ -77,6 +77,7 @@ export function CreatorSiteShell({
       {TEMPLATE_TRAITS[theme.template].aurora && <div className="cs-aurora" aria-hidden />}
       {/* Template backdrop (grid, moving gradient…); hidden unless the template styles it. */}
       <div className="cs-backdrop" aria-hidden />
+      {!still && <div className="cs-progress" aria-hidden />}
       {banner}
 
       <header className="cs-nav">
@@ -116,6 +117,11 @@ export function CreatorSiteShell({
             ))}
           </div>
           <div className="cs-footer__meta">
+            {!still && (
+              <a href="#" className="cs-footer__top" data-scroll-top>
+                {t("backToTop")}
+              </a>
+            )}
             <Link href={`/portal/${orgSlug}/login`}>{t("studentArea")}</Link>
             {!still && (
               <button type="button" className="cs-footer__cookies" onClick={reopenConsent}>

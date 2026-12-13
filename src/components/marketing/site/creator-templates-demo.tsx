@@ -2,12 +2,10 @@
 import { useTranslations } from "next-intl";
 
 import { useState } from "react";
-import { Hero3D } from "@/components/store/site/hero-3d";
 import { STORE_TEMPLATES } from "@/lib/store-theme";
 
 /**
- * /creators: the site templates, switchable live. The 3D piece behind the frame is the same one the
- * creator's site uses (desktop only, never with reduced motion).
+ * /creators: the site templates, switchable live.
  */
 export function CreatorTemplatesDemo() {
   const t = useTranslations("templatesDemo");
@@ -41,9 +39,6 @@ export function CreatorTemplatesDemo() {
       </div>
 
       <div className="tpl__stage">
-        <div className="tpl__3d" aria-hidden="true">
-          <Hero3D key={tpl.id} template={tpl.theme.template} color={tpl.theme.primaryColor} />
-        </div>
         <div className="tpl__frame" role="tabpanel" aria-label={t("template", { name: tpl.name })}>
           <div className="tpl__bar" aria-hidden="true"><span /><span /><span /><em>/s/seunome</em></div>
           {/* eslint-disable-next-line @next/next/no-img-element */}

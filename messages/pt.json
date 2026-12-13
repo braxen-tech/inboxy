@@ -605,6 +605,7 @@
     "captureTitle": "Receba novidades",
     "sections": "Seções",
     "studentArea": "Área do aluno",
+    "backToTop": "Voltar ao topo",
     "madeWith": "Feito com Inboxy",
     "allProducts": "Todos os produtos",
     "securePayment": "Pagamento seguro pela Stripe. Você recebe o acesso por e-mail logo após a compra.",
@@ -2793,7 +2794,7 @@
   },
   "templatesDemo": {
     "title": "Um site que parece<br></br>de agência.",
-    "lead": "Escolha um template, coloque sua foto e seus produtos. Efeitos de scroll, 3D e páginas de venda prontas, no seu link: <b>inboxy.braxentech.com/s/seunome</b>.",
+    "lead": "Escolha um template, coloque sua foto e seus produtos. Efeitos de scroll e páginas de venda prontas, no seu link: <b>inboxy.braxentech.com/s/seunome</b>.",
     "template": "Template {name}",
     "preview": "Prévia do template {name}"
   },

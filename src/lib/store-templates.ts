@@ -21,13 +21,10 @@ export interface StorePalette {
 
 /** Layout of an offers section left on "Automático". */
 export type OffersLayout = "list" | "grid" | "carousel" | "stack" | "index" | "rows";
-/** Live 3D object in the hero (desktop only). */
-export type HeroScene3D = "sculpture" | "glow" | "blocks";
 
 /** Named effects: the renderer switches on these, never on the template id. */
 export interface TemplateTraits {
   offers: OffersLayout;
-  scene3d: HeroScene3D | null;
   /** Paper grain over the page. */
   grain: boolean;
   /** Soft colored light in the background. */
@@ -72,7 +69,7 @@ const motion = (m: Partial<TemplateTraits["motion"]> = {}): TemplateTraits["moti
 export const TEMPLATE_REGISTRY = {
   editorial: {
     name: "Editorial",
-    description: "Claro e elegante: tipografia gigante, textura de papel e uma escultura 3D em movimento lento",
+    description: "Claro e elegante: tipografia gigante, textura de papel e revelações lentas no scroll",
     category: "Claro",
     mood: ["claro","elegante","tipográfico"],
     bestFor: ["criadores em geral","infoprodutos","consultoria"],
@@ -88,7 +85,7 @@ export const TEMPLATE_REGISTRY = {
       { name: "Ameixa", colorScheme: "light", primaryColor: "#7e2a6b", backgroundColor: "#f5eff3", cardColor: "#ffffff", textColor: "#21121d" },
       { name: "Grafite", colorScheme: "dark", primaryColor: "#7aa2ff", backgroundColor: "#15171c", cardColor: "#1e2128", textColor: "#eef1f6" },
     ],
-    traits: { offers: "list", scene3d: "sculpture", grain: true, aurora: false, marquee: true, motion: motion({ revealStagger: "slow" }) },
+    traits: { offers: "list", grain: true, aurora: false, marquee: true, motion: motion({ revealStagger: "slow" }) },
   },
   noite: {
     name: "Noite",
@@ -108,11 +105,11 @@ export const TEMPLATE_REGISTRY = {
       { name: "Âmbar", colorScheme: "dark", primaryColor: "#ffb547", backgroundColor: "#0e0b06", cardColor: "#1d1810", textColor: "#fff6e8" },
       { name: "Gelo", colorScheme: "dark", primaryColor: "#7dd3fc", backgroundColor: "#060b10", cardColor: "#0f1a24", textColor: "#eef8ff" },
     ],
-    traits: { offers: "carousel", scene3d: "glow", grain: true, aurora: true, marquee: true, motion: motion({ pinnedOffers: true, pointerGlow: true }) },
+    traits: { offers: "carousel", grain: true, aurora: true, marquee: true, motion: motion({ pinnedOffers: true, pointerGlow: true }) },
   },
   estudio: {
     name: "Estúdio",
-    description: "Colorido e enérgico: cartões que se empilham no scroll, letreiro de produtos e um objeto 3D na sua cor",
+    description: "Colorido e enérgico: cartões que se empilham no scroll, letreiro de produtos que acelera com o scroll",
     category: "Colorido",
     mood: ["colorido","enérgico","divertido"],
     bestFor: ["criadores jovens","design","produtos variados"],
@@ -128,7 +125,7 @@ export const TEMPLATE_REGISTRY = {
       { name: "Framboesa", colorScheme: "light", primaryColor: "#be185d", backgroundColor: "#fdf2f8", cardColor: "#ffffff", textColor: "#2a0d1c" },
       { name: "Noturno", colorScheme: "dark", primaryColor: "#ffb020", backgroundColor: "#14101f", cardColor: "#1f1a2e", textColor: "#fdf6ff" },
     ],
-    traits: { offers: "stack", scene3d: "blocks", grain: true, aurora: false, marquee: true, motion: motion({ stackedCards: true }) },
+    traits: { offers: "stack", grain: true, aurora: false, marquee: true, motion: motion({ stackedCards: true }) },
   },
   minimal: {
     name: "Minimal",
@@ -148,7 +145,7 @@ export const TEMPLATE_REGISTRY = {
       { name: "Verde", colorScheme: "light", primaryColor: "#166534", backgroundColor: "#fbfcfa", cardColor: "#ffffff", textColor: "#0f1a12" },
       { name: "Carbono", colorScheme: "dark", primaryColor: "#e5e5e5", backgroundColor: "#111111", cardColor: "#1a1a1a", textColor: "#f5f5f5" },
     ],
-    traits: { offers: "grid", scene3d: null, grain: false, aurora: false, marquee: false, motion: motion() },
+    traits: { offers: "grid", grain: false, aurora: false, marquee: false, motion: motion() },
   },
   revista: {
     name: "Revista",
@@ -167,7 +164,7 @@ export const TEMPLATE_REGISTRY = {
       { name: "Mostarda", colorScheme: "light", primaryColor: "#a16207", backgroundColor: "#f8f4e8", cardColor: "#fffcf3", textColor: "#1f1a10" },
       { name: "Noturna", colorScheme: "dark", primaryColor: "#f87171", backgroundColor: "#16130f", cardColor: "#201c17", textColor: "#f3ece2" },
     ],
-    traits: { offers: "index", scene3d: null, grain: true, aurora: false, marquee: false, motion: motion() },
+    traits: { offers: "index", grain: true, aurora: false, marquee: false, motion: motion() },
   },
   poster: {
     name: "Pôster",
@@ -187,7 +184,7 @@ export const TEMPLATE_REGISTRY = {
       { name: "Lima", colorScheme: "light", primaryColor: "#111111", backgroundColor: "#c6ff3d", cardColor: "#ffffff", textColor: "#111111" },
       { name: "Laranja", colorScheme: "light", primaryColor: "#111111", backgroundColor: "#ff7a1a", cardColor: "#ffffff", textColor: "#111111" },
     ],
-    traits: { offers: "grid", scene3d: null, grain: false, aurora: false, marquee: true, motion: motion() },
+    traits: { offers: "grid", grain: false, aurora: false, marquee: true, motion: motion() },
   },
   sereno: {
     name: "Sereno",
@@ -207,7 +204,7 @@ export const TEMPLATE_REGISTRY = {
       { name: "Oceano", colorScheme: "light", primaryColor: "#3f7a86", backgroundColor: "#eef4f4", cardColor: "#f9fcfc", textColor: "#1f2b2d" },
       { name: "Crepúsculo", colorScheme: "dark", primaryColor: "#d4b483", backgroundColor: "#1d1b1f", cardColor: "#27242a", textColor: "#f1ece4" },
     ],
-    traits: { offers: "grid", scene3d: null, grain: true, aurora: false, marquee: false, motion: motion() },
+    traits: { offers: "grid", grain: true, aurora: false, marquee: false, motion: motion() },
   },
   codigo: {
     name: "Código",
@@ -227,7 +224,7 @@ export const TEMPLATE_REGISTRY = {
       { name: "Magenta", colorScheme: "dark", primaryColor: "#ff4fd8", backgroundColor: "#100711", cardColor: "#1c0f1e", textColor: "#ffe3fa" },
       { name: "Papel", colorScheme: "light", primaryColor: "#0a7f3f", backgroundColor: "#f6f8f4", cardColor: "#ffffff", textColor: "#0f1a12" },
     ],
-    traits: { offers: "rows", scene3d: null, grain: false, aurora: false, marquee: false, motion: motion() },
+    traits: { offers: "rows", grain: false, aurora: false, marquee: false, motion: motion() },
   },
   atelier: {
     name: "Atelier",
@@ -247,7 +244,7 @@ export const TEMPLATE_REGISTRY = {
       { name: "Esmeralda", colorScheme: "dark", primaryColor: "#c8a35b", backgroundColor: "#0c1612", cardColor: "#14201b", textColor: "#ece6d8" },
       { name: "Pérola", colorScheme: "light", primaryColor: "#7a5c2e", backgroundColor: "#f4f1ec", cardColor: "#fbfaf7", textColor: "#1d1a15" },
     ],
-    traits: { offers: "list", scene3d: null, grain: true, aurora: false, marquee: false, motion: motion() },
+    traits: { offers: "list", grain: true, aurora: false, marquee: false, motion: motion() },
   },
   gradiente: {
     name: "Gradiente",
@@ -267,7 +264,7 @@ export const TEMPLATE_REGISTRY = {
       { name: "Oceano", colorScheme: "light", primaryColor: "#2457ff", backgroundColor: "#edf2ff", cardColor: "#ffffff", textColor: "#0d1736" },
       { name: "Galáxia", colorScheme: "dark", primaryColor: "#a78bfa", backgroundColor: "#0c0a1d", cardColor: "#171431", textColor: "#f2eeff" },
     ],
-    traits: { offers: "carousel", scene3d: null, grain: false, aurora: false, marquee: true, motion: motion() },
+    traits: { offers: "carousel", grain: false, aurora: false, marquee: true, motion: motion() },
   },
 } as const satisfies Record<string, TemplateDefinition>;
 
@@ -295,7 +292,6 @@ export function describeTemplatesForAI() {
       bestFor: t.bestFor,
       palettes: t.palettes.map((p) => ({ name: p.name, colorScheme: p.colorScheme, primaryColor: p.primaryColor })),
       offersLayout: t.traits.offers,
-      animated3d: t.traits.scene3d !== null,
     };
   });
 }
