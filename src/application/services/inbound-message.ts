@@ -6,6 +6,7 @@ import { incrementUsage } from "@/application/services/usage-tracker";
 import { cancelPendingFollowups } from "@/application/services/cancel-pending-followups";
 import { isBotQueueStatus, type ConversationStatus } from "@/lib/conversation-status";
 import { logger } from "@/lib/logger";
+import { inboundContactPatch, normalizeEmail } from "@/lib/leads";
 import { randomUUID } from "node:crypto";
 
 /** How an inbound message finds (or creates) its local conversation row: channel connection + contact. */
@@ -79,38 +80,7 @@ export async function ingestInboundMessage(
     return;
   }
 
-  const { data: contact, error: contactError } = await db
-    .from("contacts")
-    .upsert(
-      {
-        organization_id: orgId,
-        phone: input.contactIdentifier,
-        profile_name: msg.senderName,
-        name: msg.senderName,
-        ...(input.contactEmail ? { email: input.contactEmail } : {}),
-      },
-      { onConflict: "organization_id,phone" },
-    )
-    .select("id, metadata")
-    .single();
-
-  if (!contact) throw new Error(`Contact upsert failed: ${contactError?.message ?? "no row"}`);
-
-  if (input.contactMetadata) {
-    const existingMetadata =
-      contact.metadata && typeof contact.metadata === "object"
-        ? (contact.metadata as Record<string, unknown>)
-        : {};
-    const changed = Object.entries(input.contactMetadata).some(
-      ([k, v]) => existingMetadata[k] !== v,
-    );
-    if (changed) {
-      await db
-        .from("contacts")
-        .update({ metadata: { ...existingMetadata, ...input.contactMetadata } })
-        .eq("id", contact.id);
-    }
-  }
+  const contact = await findOrCreateContact(db, input);
 
   const defaultStatus: ConversationStatus =
     options.initialConversationStatus && isBotQueueStatus(options.initialConversationStatus)
@@ -242,4 +212,56 @@ async function markEventProcessed(db: SupabaseClient, eventId: string, source: s
   const { error } = await db.from("processed_webhook_events").insert({ event_id: eventId, source });
   // 23505: a concurrent delivery got there first. Anything else is harmless here (the message row dedups).
   if (error && error.code !== "23505") logger.warn("Could not mark inbound event processed", { eventId, error: error.message });
+}
+
+const CONTACT_COLUMNS = "id, name, profile_name, email, metadata";
+
+/**
+ * The contact behind an inbound message, one per (company, channel identifier). A new contact takes the channel's
+ * name; an existing one keeps the name and e-mail it has (the AI or the team may have set them) and only gets
+ * the channel's display name and identifiers refreshed.
+ */
+async function findOrCreateContact(db: SupabaseClient, input: IngestInput): Promise<{ id: string }> {
+  const lookup = () =>
+    db
+      .from("contacts")
+      .select(CONTACT_COLUMNS)
+      .eq("organization_id", input.orgId)
+      .eq("phone", input.contactIdentifier)
+      .maybeSingle();
+
+  let { data: existing } = await lookup();
+  if (!existing) {
+    const email = input.contactEmail ? normalizeEmail(input.contactEmail) : null;
+    const { data: created, error } = await db
+      .from("contacts")
+      .insert({
+        organization_id: input.orgId,
+        phone: input.contactIdentifier,
+        profile_name: input.msg.senderName,
+        name: input.msg.senderName,
+        ...(email ? { email } : {}),
+        ...(input.contactMetadata ? { metadata: input.contactMetadata } : {}),
+      })
+      .select("id")
+      .single();
+    if (created) return created as { id: string };
+    // Two deliveries for a new contact at once: the other one created it.
+    if (error?.code !== "23505") throw new Error(`Contact insert failed: ${error?.message ?? "no row"}`);
+    ({ data: existing } = await lookup());
+    if (!existing) throw new Error("Contact insert failed: conflict without a row");
+  }
+
+  const row = existing as Record<string, unknown>;
+  const patch = inboundContactPatch(
+    {
+      name: (row.name as string | null) ?? null,
+      profile_name: (row.profile_name as string | null) ?? null,
+      email: (row.email as string | null) ?? null,
+      metadata: row.metadata && typeof row.metadata === "object" ? (row.metadata as Record<string, unknown>) : null,
+    },
+    { senderName: input.msg.senderName, email: input.contactEmail, metadata: input.contactMetadata },
+  );
+  if (Object.keys(patch).length > 0) await db.from("contacts").update(patch).eq("id", row.id as string);
+  return { id: row.id as string };
 }

@@ -133,4 +133,31 @@ describe("ingestInboundMessage", () => {
     await ingestInboundMessage(db, input, { eventBus: { emit } as EventBus });
     expect(emit).not.toHaveBeenCalled();
   });
+  it("keeps the name the AI registered when the channel reports another display name", async () => {
+    const { db, calls } = fakeDb(
+      baseHandler((c) =>
+        c.table === "contacts" && c.op === "select"
+          ? { data: { id: "contact-1", name: "Maria Silva", profile_name: "Maria", email: null, metadata: {} } }
+          : undefined,
+      ),
+    );
+    await ingestInboundMessage(db, { ...input, msg: { ...msg, senderName: "Mari 🌸" } }, { eventBus: { emit } as EventBus });
+
+    const writes = calls.filter((c) => c.table === "contacts" && c.op !== "select");
+    expect(writes).toEqual([{ table: "contacts", op: "update", payload: { profile_name: "Mari 🌸" } }]);
+  });
+
+  it("creates a new contact with the channel's name", async () => {
+    const { db, calls } = fakeDb(
+      baseHandler((c) => {
+        if (c.table === "contacts" && c.op === "select") return { data: null };
+        if (c.table === "contacts" && c.op === "insert") return { data: { id: "contact-new" } };
+        return undefined;
+      }),
+    );
+    await ingestInboundMessage(db, input, { eventBus: { emit } as EventBus });
+
+    const insert = calls.find((c) => c.table === "contacts" && c.op === "insert");
+    expect(insert?.payload).toMatchObject({ organization_id: "org-1", phone: "tg:12345", name: "Maria" });
+  });
 });

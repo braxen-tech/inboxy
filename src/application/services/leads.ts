@@ -2,10 +2,12 @@ import { CHANNEL_ID_PREFIX } from "@/lib/leads";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   channelFromIdentifier,
+  chargedOrders,
   isLeadStatus,
   mergeLeadStatus,
   normalizeEmail,
   paymentFacts,
+  type ChargeRow,
   type LeadClassification,
   type LeadStatus,
   type LeadStatusSource,
@@ -45,6 +47,23 @@ export async function recordMarketingConsent(
   const { error } = await db.from("contacts").update(patch).eq("id", p.contactId).eq("organization_id", p.orgId);
   if (error) logger.error("recordMarketingConsent failed", { orgId: p.orgId, contactId: p.contactId, error: error.message });
   return !error;
+}
+
+/**
+ * Someone used the unsubscribe link of a company e-mail: their leads with that e-mail stop counting as
+ * "accepts e-mails" too, so the Leads filter and export agree with the campaigns.
+ */
+export async function markLeadsUnsubscribed(db: SupabaseClient, p: { orgId: string; email: string }): Promise<void> {
+  const email = normalizeEmail(p.email);
+  if (!email) return;
+  const now = new Date().toISOString();
+  const { error } = await db
+    .from("contacts")
+    .update({ email_consent: false, unsubscribed_at: now, updated_at: now })
+    .eq("organization_id", p.orgId)
+    .eq("email", email)
+    .is("unsubscribed_at", null);
+  if (error) logger.error("markLeadsUnsubscribed failed", { orgId: p.orgId, error: error.message });
 }
 
 async function setLeadStatus(
@@ -110,12 +129,11 @@ export async function markContactBooked(db: SupabaseClient, p: { orgId: string; 
 export async function refreshLeadFromOrders(db: SupabaseClient, contactId: string): Promise<void> {
   const { data: orders } = await db
     .from("orders")
-    .select("status, total_amount")
-    .eq("contact_id", contactId)
-    .not("payment_connection_id", "is", null)
-    // Charges the provider never created were cancelled by us, not by the customer.
-    .not("external_charge_id", "is", null);
-  const facts = paymentFacts((orders ?? []) as { status: string; total_amount: number }[]);
+    .select("status, total_amount, payment_connection_id, external_charge_id, stripe_checkout_session_id")
+    .eq("contact_id", contactId);
+  // Asaas/Mercado Pago charges and Stripe checkouts sent from the chat; carts and charges the provider never
+  // created (cancelled by us, not by the customer) do not count.
+  const facts = paymentFacts(chargedOrders((orders ?? []) as ChargeRow[]));
   const totals = { total_paid_cents: facts.paidTotalCents, paid_orders_count: facts.paidCount };
   if (facts.status) await setLeadStatus(db, contactId, facts.status, "payment", totals);
   else await db.from("contacts").update(totals).eq("id", contactId);
@@ -288,6 +306,8 @@ export async function getLeadDetail(db: SupabaseClient, orgId: string, contactId
       .select("id, status, total_amount, description, created_at, paid_at")
       .eq("organization_id", orgId)
       .eq("contact_id", contactId)
+      // Carts the AI started but never sent to a checkout are not purchases.
+      .neq("status", "draft")
       .order("created_at", { ascending: false })
       .limit(20),
   ]);

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { isValidUnsubscribeToken } from "@/lib/unsubscribe-token";
 import { logger } from "@/lib/logger";
+import { markLeadsUnsubscribed } from "@/application/services/leads";
 
 /** Link and one-click header (RFC 8058) in every e-mail a company sends to its audience. */
 async function unsubscribe(request: NextRequest): Promise<{ ok: boolean; company: string }> {
@@ -23,6 +24,7 @@ async function unsubscribe(request: NextRequest): Promise<{ ok: boolean; company
     logger.error("unsubscribe failed", { orgId, error: error.message });
     return { ok: false, company: "" };
   }
+  await markLeadsUnsubscribed(db, { orgId, email });
   return { ok: true, company: (org.store_display_name as string | null) || (org.name as string) };
 }
 

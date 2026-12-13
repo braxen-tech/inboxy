@@ -237,7 +237,7 @@ export async function getConversationThread(
   const { data: c } = await db
     .from("conversations")
     .select(
-      "id, organization_id, status, assigned_to, channel, channel_connection_id, external_contact_id, last_inbound_at, contacts(name, profile_name, phone, metadata)",
+      "id, organization_id, status, assigned_to, channel, channel_connection_id, external_contact_id, last_inbound_at, contacts(name, profile_name, phone, email, metadata)",
     )
     .eq("id", conversationId)
     .eq("organization_id", orgId)
@@ -260,7 +260,11 @@ export async function getConversationThread(
     lastInboundAt: (c.last_inbound_at as string | null) ?? null,
     contactName: (contact?.name as string) || (contact?.profile_name as string) || identifierLabel(phone),
     contactPhone: isRealPhone(phone) ? phone : null,
-    contactEmail: ((contact?.metadata as Record<string, unknown> | null)?.email as string | undefined) ?? null,
+    // The e-mail lives in contacts.email (AI registration, e-mail channel, booking); old rows kept it in metadata.
+    contactEmail:
+      (contact?.email as string | null) ||
+      ((contact?.metadata as Record<string, unknown> | null)?.email as string | undefined) ||
+      null,
     messages: page.messages,
     olderCursor: page.olderCursor,
   };

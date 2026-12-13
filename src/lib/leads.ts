@@ -122,3 +122,54 @@ export function channelFromIdentifier(phone: string | null): ContactChannel {
   }
   return "whatsapp";
 }
+
+export interface ExistingContact {
+  name: string | null;
+  profile_name: string | null;
+  email: string | null;
+  metadata: Record<string, unknown> | null;
+}
+
+export interface InboundContactFacts {
+  /** Display name the channel reports (WhatsApp profile, Telegram name…). */
+  senderName?: string | null;
+  /** E-mail channel: the sender's address. */
+  email?: string | null;
+  metadata?: Record<string, unknown>;
+}
+
+/**
+ * What an inbound message changes on a contact that already exists. The channel's display name only refreshes
+ * profile_name: the name the AI registered (or the first one seen) and an e-mail already on file are kept.
+ * Returns an empty object when nothing changes.
+ */
+export function inboundContactPatch(existing: ExistingContact, incoming: InboundContactFacts): Record<string, unknown> {
+  const patch: Record<string, unknown> = {};
+  const sender = incoming.senderName?.trim() || null;
+  if (sender && sender !== existing.profile_name) patch.profile_name = sender;
+  if (sender && !existing.name?.trim()) patch.name = sender;
+  const email = incoming.email ? normalizeEmail(incoming.email) : null;
+  if (email && !existing.email) patch.email = email;
+  if (incoming.metadata) {
+    const current = existing.metadata ?? {};
+    const changed = Object.entries(incoming.metadata).some(([k, v]) => current[k] !== v);
+    if (changed) patch.metadata = { ...current, ...incoming.metadata };
+  }
+  return patch;
+}
+
+export interface ChargeRow extends OrderFact {
+  payment_connection_id?: string | null;
+  external_charge_id?: string | null;
+  stripe_checkout_session_id?: string | null;
+}
+
+/**
+ * Chat charges that reached a payment provider: Asaas/Mercado Pago charges the provider created, and Stripe
+ * checkouts. Carts never sent to a checkout and charges the provider never created do not count.
+ */
+export function chargedOrders<T extends ChargeRow>(orders: T[]): T[] {
+  return orders.filter(
+    (o) => (Boolean(o.payment_connection_id) && Boolean(o.external_charge_id)) || Boolean(o.stripe_checkout_session_id),
+  );
+}
