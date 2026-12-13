@@ -105,11 +105,12 @@ function PrivacyPt() {
       <h2>Cookies e medição de anúncios</h2>
       <p>
         Nas páginas públicas do Inboxy (como a página inicial, a página para criadores e o cadastro) e nas lojas dos
-        criadores, só usamos cookies de medição se você aceitar no aviso de cookies. Com o seu aceite, carregamos o PostHog (estatísticas de
-        uso) e o Pixel da Meta (medição de anúncios no Facebook e no Instagram). Se você recusar, nenhum dos dois é
+        criadores, só usamos cookies de medição se você aceitar no aviso de cookies. Com o seu aceite, carregamos o PostHog (estatísticas de uso, incluindo gravação da navegação com os campos digitados mascarados) e o Pixel da
+        Meta (medição de anúncios no Facebook e no Instagram). Se você recusar, nenhum dos dois é
         carregado. Nas lojas, o PostHog conta visitas e cliques que o criador vê nos relatórios dele, e você pode mudar
         a escolha a qualquer momento pelo link &quot;Cookies&quot; no rodapé. Cookies estritamente necessários (como o de
-        login) não dependem de aceite. Também guardamos, por até 90 dias, a campanha que trouxe você ao site (parâmetros UTM e
+        login) não dependem de aceite. A mesma escolha vale no painel do Inboxy: sem aceite, o navegador não envia
+        estatísticas de uso. Também guardamos, por até 90 dias, a campanha que trouxe você ao site (parâmetros UTM e
         identificadores de clique de anúncio), para saber quais anúncios geram cadastros.
       </p>
 
@@ -230,10 +231,12 @@ function PrivacyEn() {
       <h2>Cookies and ad measurement</h2>
       <p>
         On Inboxy’s public pages (such as the home page, the creators page and sign-up) and on creators’ stores, we only
-        use measurement cookies if you accept them in the cookie notice. With your consent, we load PostHog (usage statistics) and the Meta
+        use measurement cookies if you accept them in the cookie notice. With your consent, we load PostHog (usage statistics, including session replay with typed fields masked) and the
+        Meta
         Pixel (ad measurement on Facebook and Instagram). If you decline, neither is loaded. On stores, PostHog counts the
         visits and clicks the creator sees in their reports, and you can change your choice at any time through the
-        &quot;Cookies&quot; link in the footer. Strictly necessary cookies (such as the login one) do not require consent.
+        &quot;Cookies&quot; link in the footer. Strictly necessary cookies (such as the login one) do not require consent. The same choice applies in the Inboxy dashboard: without
+        consent, the browser sends no usage statistics.
         We also keep, for up to 90
         days, the campaign that brought you to the site (UTM parameters and ad click identifiers), to learn which ads
         lead to sign-ups.

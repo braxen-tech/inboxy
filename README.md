@@ -330,6 +330,7 @@ Por funcionalidade:
 | `GMAIL_PUBSUB_TOPIC`, `GMAIL_PUSH_TOKEN` | Canal de e-mail: tópico do Pub/Sub (`projects/<projeto>/topics/<nome>`) e o segredo que vai na URL da assinatura push |
 | `INBOXY_PILOT_MODE` | Piloto gratuito |
 | `CREATOR_MARKETING_ENABLED` | Página pública `/creators` |
+| `NEXT_PUBLIC_POSTHOG_KEY` | Opcional: PostHog no navegador (eventos, page views e gravação de sessão com campos mascarados), via o proxy `/ingest`. Só inicia depois do aceite de cookies (aviso no site, no login e nas lojas; chave `inboxy_consent` no navegador), em `src/lib/posthog-browser.ts`. Sem aceite, nada é enviado, nem no painel. A telemetria do servidor não depende disso |
 | `NEXT_PUBLIC_META_PIXEL_ID` | Opcional: Pixel da Meta nas páginas públicas (só carrega com o aceite de cookies). Eventos: `PageView`, `Lead` (clique em criar conta), `CompleteRegistration` (cadastro) e `StartTrial` (volta do checkout). A campanha da primeira visita (UTM, `fbclid`, `gclid`) vai para `organizations.signup_attribution` |
 | `USAGE_USD_BRL`, `USAGE_MARGIN`, `AI_EXTRA_REPLY_BRL` | Opcionais: câmbio (padrão 5,6), margem sobre o custo do vídeo (padrão 2) e preço da resposta extra de IA (padrão R$ 0,15) |
 | `USAGE_BILLING_ENABLED` | `true` para lançar o consumo extra na fatura da Stripe. Sem ela, a tela de Consumo mostra os valores, mas nada é cobrado |
