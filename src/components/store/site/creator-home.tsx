@@ -1,5 +1,7 @@
 import { Suspense, type ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { parseHighlight, ratingSummary } from "@/lib/store-conversion";
+import { StickyOfferBar } from "./sticky-offer-bar";
+import { useLocale, useTranslations } from "next-intl";
 import type { Storefront } from "@/application/services/storefront";
 import type { StoreOffer } from "@/lib/store-page-offers";
 import { TEMPLATE_TRAITS } from "@/lib/store-theme";
@@ -80,6 +82,7 @@ export function CreatorHome({ store, edit = false }: { store: Storefront; edit?:
           <CancelledNotice />
         </Suspense>
       )}
+      {!edit && hasOffers && offersAnchor && <StickyOfferBar offers={store.offers} href={offersAnchor} />}
       {visible.map((s) => (
         <Section key={s.id} section={s} ctx={ctx} />
       ))}
@@ -158,6 +161,35 @@ function renderSection(s: StorePageSection, ctx: Ctx): ReactNode {
   }
 }
 
+/** Real proof next to the main button: average of the creator's star ratings (3+) and the guarantee, if any. */
+function HeroProof({ ctx }: { ctx: Ctx }) {
+  const locale = useLocale();
+  const { store } = ctx;
+  const ratings = store.page.sections
+    .filter((x): x is SectionOf<"testimonials"> => x.type === "testimonials" && !x.hidden)
+    .flatMap((x) => x.props.items);
+  const summary = ratingSummary(ratings);
+  const guarantee = store.page.salesPage.guarantee.trim();
+  if (!summary && !guarantee) return null;
+  return (
+    <ul className="cs-hero__proof" data-rise>
+      {summary && (
+        <li>
+          <span className="cs-hero__stars" aria-hidden>
+            ★★★★★
+          </span>
+          {ctx.t("ratingSummary", { average: summary.average.toLocaleString(locale, { minimumFractionDigits: 1 }), count: summary.count })}
+        </li>
+      )}
+      {guarantee && (
+        <li title={guarantee}>
+          <span aria-hidden>✓</span> {ctx.t("guaranteeIncluded")}
+        </li>
+      )}
+    </ul>
+  );
+}
+
 const OBJECT_POSITION = { top: "50% 18%", center: "50% 50%", bottom: "50% 82%" } as const;
 
 /**
@@ -187,7 +219,20 @@ function HeroSection({ s, ctx }: { s: SectionOf<"hero">; ctx: Ctx }) {
         @{store.org.slug}
       </span>
       <h1 className="cs-hero__title cs-split" {...field(ctx, s.id, "headline")}>
-        {headline}
+        {ctx.edit
+          ? headline
+          : parseHighlight(headline).map((p, i) =>
+              p.mark ? (
+                <em key={i} className="cs-hand">
+                  {p.text}
+                  <svg className="cs-hand__line" viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden>
+                    <path d="M3 13 C 45 5, 95 17, 140 9 S 190 8, 197 11" pathLength={1} />
+                  </svg>
+                </em>
+              ) : (
+                p.text
+              ),
+            )}
       </h1>
       {store.bio && (
         <p className="cs-hero__lead" data-rise>
@@ -202,10 +247,11 @@ function HeroSection({ s, ctx }: { s: SectionOf<"hero">; ctx: Ctx }) {
         )}
         {about?.props.text && (
           <a href={`#${ctx.anchors.get(about.id)}`} className="cs-btn cs-btn--ghost cs-btn--lg">
-            Conhecer {store.displayName.split(" ")[0]}
+            {t("meet", { name: store.displayName.split(" ")[0] ?? store.displayName })}
           </a>
         )}
       </div>
+      <HeroProof ctx={ctx} />
       {variant === "cover" && !cover && <Hint ctx={ctx}>{ctx.t("hintCover")}</Hint>}
       {variant === "cutout" && !cutout && <Hint ctx={ctx}>{ctx.t("hintCutout")}</Hint>}
     </div>
@@ -320,6 +366,7 @@ function OffersSection({ s, ctx }: { s: SectionOf<"offers">; ctx: Ctx }) {
                 base={store.org.base}
                 index={i}
                 className={`${wrap.card}${o.highlight ? " cs-card--highlight" : ""}`}
+                badge={o.highlight ? ctx.t("bestChoice") : undefined}
                 promoCodeId={store.bannerPromoCodeId}
               />
             ))}

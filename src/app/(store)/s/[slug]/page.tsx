@@ -1,3 +1,4 @@
+import { stripHighlight } from "@/lib/store-conversion";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -17,7 +18,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const store = await getCachedStorefront(slug);
   if (!store) return { title: t("storeNotFound") };
 
-  const title = store.sections.headline ? `${store.displayName}: ${store.sections.headline}` : store.displayName;
+  const title = store.sections.headline ? `${store.displayName}: ${stripHighlight(store.sections.headline)}` : store.displayName;
   const description = store.bio || t("storeMetaDescription", { name: store.displayName });
   return {
     title,

@@ -38,6 +38,8 @@ export interface StoreBannerData {
   link_course_id: string | null;
   link_label: string | null;
   discount_id: string | null;
+  /** End of the promotion; the banner counts down to it in its last 7 days. */
+  visible_until: string | null;
 }
 
 export interface Storefront {
@@ -203,7 +205,7 @@ export async function getStorefront(db: SupabaseClient, slug: string): Promise<S
     loadStorePage(db, org),
     db
       .from("store_banners")
-      .select("id, text, link_url, link_product_id, link_course_id, link_label, discount_id")
+      .select("id, text, link_url, link_product_id, link_course_id, link_label, discount_id, visible_until")
       .eq("organization_id", org.id)
       .eq("active", true)
       .or(`visible_from.is.null,visible_from.lte.${now}`)

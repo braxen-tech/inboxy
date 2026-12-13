@@ -86,6 +86,9 @@ export function useCreatorMotion(rootRef: RefObject<HTMLDivElement | null>, temp
           }),
         ),
       );
+      // Hand-drawn underline on *highlighted* words: drawn after the letters land.
+      const hand = $$(".cs-hand__line path");
+      if (hand.length) gsap.from(hand, { strokeDashoffset: 1, duration: 0.9, ease: "power2.inOut", delay: 0.75 });
       gsap.from(".cs-hero [data-rise]", { y: 24, autoAlpha: 0, duration: 0.9, ease: "expo.out", stagger: 0.08, delay: 0.35 });
 
       // Section titles: letters rise when the title enters.

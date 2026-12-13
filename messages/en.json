@@ -676,7 +676,14 @@
     "purchaseConfirmedBodyCreate": "One step left: create your password to access the content. Your e-mail ({email}) is already filled in. We also sent this link to your inbox.",
     "purchaseConfirmedBodySignIn": "Sign in to the student area with {email} to access the content. We also sent access to your inbox.",
     "purchaseConfirmedBodyNewAccount": "To access it, create your password in the student area using the same e-mail as the purchase. We also sent the link to your inbox.",
-    "createStudentAccess": "Create my password and access"
+    "createStudentAccess": "Create my password and access",
+    "seeOffers": "See offers",
+    "wantIt": "I want it",
+    "bestChoice": "Most chosen",
+    "ratingSummary": "{average} average from {count} reviews",
+    "guaranteeIncluded": "Guarantee included",
+    "endsIn": "Ends in",
+    "daysShort": "{count}d"
   },
   "storeErrors": {
     "storeNotFound": "Store not found.",
@@ -2479,7 +2486,8 @@
     "organizationNotFound": "Organization not found.",
     "invalidDataCheckThe": "Invalid data. Check the fields.",
     "unknownError": "Unknown error.",
-    "viewProducts": "View products"
+    "viewProducts": "View products",
+    "meet": "Meet {name}"
   },
   "productForm": {
     "invalidData": "Invalid data.",
@@ -2852,7 +2860,7 @@
     "addItem": "Add item",
     "addLink": "Add link",
     "addQuestion": "Add question",
-    "showsInLargeType": "Shows in large type at the top. Without it, we show your name. You can also edit it by clicking the preview.",
+    "showsInLargeType": "Shows in large type at the top. Without it, we show your name. You can also edit it by clicking the preview. Put *asterisks* around a word to underline it by hand.",
     "showsNextToThe": "Shows next to the price. Without text, we say payment is secured by Stripe.",
     "shownInThePage": "Shown in the page footer.",
     "automatic": "Automatic",

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState, useTransition, useEffect } from "react";
 import { X } from "lucide-react";
+import { countdown } from "@/lib/store-conversion";
 import { createDigitalProductCheckout, createCourseCheckout } from "@/app/(store)/s/[slug]/actions";
 
 interface StoreBannerData {
@@ -12,6 +13,7 @@ interface StoreBannerData {
   link_product_id: string | null;
   link_course_id: string | null;
   link_label: string | null;
+  visible_until?: string | null;
 }
 
 interface StoreBannerProps {
@@ -25,6 +27,20 @@ export function StoreBanner({ banner, orgSlug, discountPromoCodeId }: StoreBanne
   const [dismissed, setDismissed] = useState(false);
   const [pending, startTransition] = useTransition();
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  // Real end date only (visible_until); ticks every second in its last 7 days, then the banner leaves.
+  const [left, setLeft] = useState<ReturnType<typeof countdown>>(null);
+  const [ended, setEnded] = useState(false);
+  useEffect(() => {
+    if (!banner.visible_until) return;
+    const update = () => {
+      const c = countdown(banner.visible_until, Date.now());
+      setLeft(c);
+      if (!c && Date.parse(banner.visible_until!) <= Date.now()) setEnded(true);
+    };
+    update();
+    const id = window.setInterval(update, 1000);
+    return () => window.clearInterval(id);
+  }, [banner.visible_until]);
 
   useEffect(() => {
     try {
@@ -39,6 +55,7 @@ export function StoreBanner({ banner, orgSlug, discountPromoCodeId }: StoreBanne
   }, [banner.id, orgSlug]);
 
   if (dismissed) return null;
+  if (ended) return null;
 
   function dismiss() {
     try { localStorage.setItem(`banner:${banner.id}:dismissed`, "1"); } catch {}
@@ -82,6 +99,13 @@ export function StoreBanner({ banner, orgSlug, discountPromoCodeId }: StoreBanne
       >
         {banner.text}
       </span>
+
+      {left && (
+        <span className="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums" style={{ background: "color-mix(in oklab, var(--store-on-primary) 16%, transparent)" }} role="timer" aria-live="off">
+          {t("endsIn")} {left.days > 0 ? `${t("daysShort", { count: left.days })} ` : ""}
+          {[left.hours, left.minutes, left.seconds].map((n) => String(n).padStart(2, "0")).join(":")}
+        </span>
+      )}
 
       {hasLink && (
         hasExternalLink ? (

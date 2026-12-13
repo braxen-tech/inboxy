@@ -15,7 +15,10 @@ export function OfferCard({
   className = "cs-card",
   promoCodeId,
   base,
+  badge,
 }: {
+  /** Small label on the card, e.g. "Mais escolhido" for the highlighted offer. */
+  badge?: string;
   offer: StoreOffer;
   orgSlug: string;
   /** Link prefix: "" on the company's own domain. */
@@ -45,6 +48,7 @@ export function OfferCard({
           </div>
         )}
         <span className="cs-card__kind">{t(`kind_${kind}`)}</span>
+        {badge && <span className="cs-card__badge">{badge}</span>}
       </div>
       <div className="cs-card__body">
         <span className="cs-card__num" aria-hidden>

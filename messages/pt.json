@@ -676,7 +676,14 @@
     "purchaseConfirmedBodyCreate": "Falta só um passo: crie sua senha para acessar o conteúdo. Seu e-mail ({email}) já vem preenchido. Também enviamos esse link para a sua caixa de entrada.",
     "purchaseConfirmedBodySignIn": "Entre na área do aluno com {email} para acessar o conteúdo. Também enviamos o acesso para a sua caixa de entrada.",
     "purchaseConfirmedBodyNewAccount": "Para acessar, crie sua senha na área do aluno usando o mesmo e-mail da compra. Também enviamos o link para a sua caixa de entrada.",
-    "createStudentAccess": "Criar minha senha e acessar"
+    "createStudentAccess": "Criar minha senha e acessar",
+    "seeOffers": "Ver ofertas",
+    "wantIt": "Quero",
+    "bestChoice": "Mais escolhido",
+    "ratingSummary": "{average} de média em {count} avaliações",
+    "guaranteeIncluded": "Com garantia",
+    "endsIn": "Termina em",
+    "daysShort": "{count}d"
   },
   "storeErrors": {
     "storeNotFound": "Loja não encontrada.",
@@ -2479,7 +2486,8 @@
     "organizationNotFound": "Organização não encontrada.",
     "invalidDataCheckThe": "Dados inválidos. Verifique os campos.",
     "unknownError": "Erro desconhecido.",
-    "viewProducts": "Ver produtos"
+    "viewProducts": "Ver produtos",
+    "meet": "Conhecer {name}"
   },
   "productForm": {
     "invalidData": "Dados inválidos.",
@@ -2852,7 +2860,7 @@
     "addItem": "Adicionar item",
     "addLink": "Adicionar link",
     "addQuestion": "Adicionar pergunta",
-    "showsInLargeType": "Aparece em letras grandes no topo. Sem ela, mostramos o seu nome. Também dá para editar clicando na prévia.",
+    "showsInLargeType": "Aparece em letras grandes no topo. Sem ela, mostramos o seu nome. Também dá para editar clicando na prévia. Coloque *asteriscos* em volta de uma palavra para destacá-la com um traço à mão.",
     "showsNextToThe": "Aparece junto do preço. Sem texto, dizemos que o pagamento é seguro pela Stripe.",
     "shownInThePage": "Aparecem no rodapé da página.",
     "automatic": "Automático",

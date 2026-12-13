@@ -1,4 +1,5 @@
 "use client";
+import { stripHighlight } from "@/lib/store-conversion";
 import { useTranslations } from "next-intl";
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useTransition } from "react";
@@ -471,7 +472,7 @@ export function StoreEditor(props: Props) {
 function sectionSummary(s: StorePageSection, t: (key: string, values?: Record<string, string | number>) => string): string {
   switch (s.type) {
     case "hero":
-      return s.props.headline || t("noHeadline");
+      return stripHighlight(s.props.headline) || t("noHeadline");
     case "offers":
       return s.props.items.length ? t("items", { count: s.props.items.length }) : t("noItems");
     case "about":
