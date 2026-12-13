@@ -27,6 +27,7 @@ export function CutoutUpload({
   onChange: (url: string | null) => void;
 }) {
   const t = useTranslations("cutoutUpload");
+  const tu = useTranslations("imageUpload");
   const inputRef = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<CutoutProgress | "uploading" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +39,7 @@ export function CutoutUpload({
     try {
       const cutout = await cutOutPortrait(source, setProgress);
       setProgress("uploading");
-      onChange(await uploadStoreImage(orgSlug, cutout));
+      onChange(await uploadStoreImage(orgSlug, cutout, { uploadFailed: tu("uploadFailed"), imageTooLargeUse: tu("imageTooLargeUse") }));
     } catch (e) {
       setError(e instanceof CutoutError || e instanceof Error ? e.message : t("couldnTCutOut"));
     } finally {

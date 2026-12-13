@@ -1,5 +1,4 @@
 "use client";
-import { getTranslations } from "next-intl/server";
 import { useTranslations } from "next-intl";
 
 import { useRef, useState } from "react";
@@ -15,9 +14,14 @@ interface ImageUploadProps {
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
+/** Error texts, passed in by the component (this runs in the browser, so no server translations here). */
+export interface UploadMessages {
+  uploadFailed: string;
+  imageTooLargeUse: string;
+}
+
 /** Phone photos are often over the 5 MB limit: shrink them (longest side 2400 px, JPEG) before sending. */
-async function shrinkIfNeeded(file: Blob): Promise<Blob> {
-  const t = await getTranslations("imageUpload");
+async function shrinkIfNeeded(file: Blob, msg: UploadMessages): Promise<Blob> {
   if (file.size <= MAX_BYTES || file.type === "image/gif") return file;
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
@@ -28,23 +32,22 @@ async function shrinkIfNeeded(file: Blob): Promise<Blob> {
   bitmap.close();
   const type = file.type === "image/png" || file.type === "image/webp" ? "image/webp" : "image/jpeg";
   const out = await new Promise<Blob | null>((r) => canvas.toBlob(r, type, 0.88));
-  if (!out || out.size > MAX_BYTES) throw new Error(t("imageTooLargeUse"));
+  if (!out || out.size > MAX_BYTES) throw new Error(msg.imageTooLargeUse);
   return out;
 }
 
 /** Sends an image to the store's storage and returns its public URL. */
-export async function uploadStoreImage(orgSlug: string, image: Blob): Promise<string> {
-  const t = await getTranslations("imageUpload");
-  const file = await shrinkIfNeeded(image);
+export async function uploadStoreImage(orgSlug: string, image: Blob, msg: UploadMessages): Promise<string> {
+  const file = await shrinkIfNeeded(image, msg);
   const res = await fetch("/api/store/upload-image", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ orgSlug, contentType: file.type }),
   });
-  const { signedUrl, publicUrl, error: apiError } = await res.json().catch(() => ({ error: t("uploadFailed") }));
-  if (!res.ok || apiError) throw new Error(apiError ?? t("uploadFailed"));
+  const { signedUrl, publicUrl, error: apiError } = await res.json().catch(() => ({ error: msg.uploadFailed }));
+  if (!res.ok || apiError) throw new Error(apiError ?? msg.uploadFailed);
   const uploadRes = await fetch(signedUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
-  if (!uploadRes.ok) throw new Error(t("uploadFailed"));
+  if (!uploadRes.ok) throw new Error(msg.uploadFailed);
   return publicUrl as string;
 }
 
@@ -58,7 +61,7 @@ export function ImageUpload({ value, onChange, orgSlug, label = "Imagem" }: Imag
     setError(null);
     setUploading(true);
     try {
-      onChange(await uploadStoreImage(orgSlug, file));
+      onChange(await uploadStoreImage(orgSlug, file, { uploadFailed: t("uploadFailed"), imageTooLargeUse: t("imageTooLargeUse") }));
     } catch (e) {
       setError(e instanceof Error ? e.message : t("uploadFailed"));
     } finally {
