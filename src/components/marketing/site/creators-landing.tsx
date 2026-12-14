@@ -24,6 +24,19 @@ export function CreatorsLanding() {
   const fee = Number(process.env.STRIPE_PLATFORM_FEE_PERCENT ?? "4");
   const creatorPlans = PLAN_IDS;
   const cheapest = Math.min(...creatorPlans.map((id) => PLANS[id].price));
+  const tools: [string, string][] = [
+    [t("siteWithYourOwn"), t("linktreeSiteBuilder")],
+    [t("aiChat247"), t("chatbotTool")],
+    [t("couponsAndSubscriptions"), t("separateCheckout")],
+    [t("digitalProducts"), t("fileStore")],
+    [t("mentoringSales"), t("standalonePaymentLink")],
+    [t("coursesAndStudentArea"), t("coursePlatform")],
+    [t("protectedVideo"), t("videoHosting")],
+    [t("liveLessons"), t("liveStreamingTool")],
+    [t("leadsAndCustomers"), t("crmSpreadsheet")],
+    [t("eMailToYour"), t("eMailTool")],
+    [t("pageAnalytics"), t("analyticsTool")],
+  ];
 
   return (
     <SiteRoot>
@@ -81,12 +94,14 @@ export function CreatorsLanding() {
           title={t.rich("cardsTitle", { br: () => <br /> })}
           lead={t("aSalesPageFor")}
           cards={[
-            { color: "blue", shape: "yellow", title: t("onlineCourses"), text: t("modulesAndProtectedVideo"), tag: t("storeCoursesPlan") },
-            { color: "yellow", shape: "coral", title: t("digitalProducts"), text: t("eBooksTemplatesAnd"), tag: t("filesUpTo100") },
-            { color: "ink", shape: "blue", title: t("mentoring"), text: t("sell11Sessions"), tag: t("allPlans") },
-            { color: "coral", shape: "ink", title: t("liveLessons"), text: t("streamToYourStudents"), tag: t("storeCoursesPlan") },
-            { color: "white", shape: "blue", title: t("subscriptions"), text: t("chargeMonthlyOrYearly"), tag: t("automaticRecurringBilling") },
-            { color: "night", shape: "coral", title: t("couponsAndEMail"), text: t("createDiscountCouponsAnd"), tag: t("allPlans") },
+            { color: "blue", shape: "yellow", title: t("ecoSiteTitle"), text: t("ecoSiteText"), tag: t("allPlans") },
+            { color: "yellow", shape: "coral", title: t("ecoAiTitle"), text: t("ecoAiText"), tag: t("allPlans") },
+            { color: "ink", shape: "blue", title: t("ecoCheckoutTitle"), text: t("ecoCheckoutText"), tag: t("fromSalesPlan") },
+            { color: "coral", shape: "ink", title: t("ecoProductsTitle"), text: t("ecoProductsText"), tag: t("fromSalesPlan") },
+            { color: "white", shape: "blue", title: t("ecoCoursesTitle"), text: t("ecoCoursesText"), tag: t("storeCoursesPlan") },
+            { color: "night", shape: "coral", title: t("ecoLeadsTitle"), text: t("ecoLeadsText"), tag: t("allPlans") },
+            { color: "yellow", shape: "blue", title: t("ecoEmailTitle"), text: t("ecoEmailText"), tag: t("fromSalesPlan") },
+            { color: "blue", shape: "coral", title: t("ecoAnalyticsTitle"), text: t("ecoAnalyticsText"), tag: t("allPlans") },
           ]}
         />
 
@@ -97,18 +112,9 @@ export function CreatorsLanding() {
           <h2 className="sr">{t("everythingInOnePlatform")}</h2>
           <div className="allin__grid">
             <div>
-            <p className="tools__head">{t("toolsHead", { count: 8 })}</p>
+            <p className="tools__head">{t("toolsHead", { count: tools.length })}</p>
             <div className="tools" id="tools">
-              {[
-                [t("siteWithYourOwn"), t("linktreeSiteBuilder")],
-                [t("coursesAndStudentArea"), t("coursePlatform")],
-                [t("protectedVideo"), t("videoHosting")],
-                [t("digitalProducts"), t("fileStore")],
-                [t("mentoringSales"), t("standalonePaymentLink")],
-                [t("liveLessons"), t("liveStreamingTool")],
-                [t("eMailToYour"), t("eMailTool")],
-                [t("couponsAndSubscriptions"), t("separateCheckout")],
-              ].map(([a, b]) => (
+              {tools.map(([a, b]) => (
                 <div className="tool" key={a}>
                   <b>{a}</b>
                   <span className="tool__was">{t("insteadOf")}: <s>{b}</s></span>
@@ -159,6 +165,8 @@ export function CreatorsLanding() {
           id="duvidas"
           title={t.rich("faqTitle", { br: () => <br /> })}
           items={[
+            { q: t("faqStackQ"), a: t("faqStackA") },
+            { q: t("faqAiQ"), a: t("faqAiA") },
             { q: t("doINeedA"), a: t("faq1a", { days: TRIAL_DAYS }) },
             { q: t("howDoIGet"), a: t("youConnectYourStripe") },
             { q: t("faq3q"), a: t("faq3a", { fee }) },
