@@ -2677,8 +2677,8 @@
     "faqAiA": "Sim. O chat da sua página tira dúvidas sobre você e seus produtos, sugere o que comprar e, quando a pessoa quer falar com você, passa a conversa para o seu Inbox. Cada plano inclui uma quantidade de respostas por mês.",
     "faqStackQ": "Preciso de outras ferramentas além do Inboxy?",
     "faqStackA": "Para vender, não. Site, checkout, entrega, área do aluno, contatos, e-mail para a sua base e análises já vêm juntos. Você só conecta a sua conta para receber.",
-    "ownDomain": "Domínio próprio com HTTPS",
-    "siteHosting": "Hospedagem de site"
+    "teamInbox": "Inbox das conversas",
+    "supportTool": "Ferramenta de atendimento"
   },
   "businessLanding": {
     "panelTitle": "Atendimento, vendas e clientes. <em>Num lugar só.</em>",

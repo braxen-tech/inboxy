@@ -2677,8 +2677,8 @@
     "faqAiA": "Yes. The chat on your page answers questions about you and your products, suggests what to buy and, when someone wants to talk to you, hands the chat to your Inbox. Each plan includes a number of replies per month.",
     "faqStackQ": "Do I need other tools besides Inboxy?",
     "faqStackA": "To sell, no. Site, checkout, delivery, student area, contacts, e-mail to your list and analytics come together. You just connect your account to get paid.",
-    "ownDomain": "Your own domain with HTTPS",
-    "siteHosting": "Website hosting"
+    "teamInbox": "Conversation inbox",
+    "supportTool": "Support tool"
   },
   "businessLanding": {
     "panelTitle": "Service, sales and customers. <em>In one place.</em>",
