@@ -1,4 +1,5 @@
 import { creatorMarketingEnabled } from "@/lib/features";
+import { LangSwitch } from "./lang-switch";
 import Link from "next/link";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -44,6 +45,7 @@ export function Nav({ links, cta, switchLink }: { links: { href: string; label: 
       </nav>
       <Link className="nav__logo" href="/" aria-label={t("inboxyHome")}><LogoMark />Inboxy</Link>
       <div className="nav__cta">
+        <LangSwitch />
         <Link className="login" href="/login">{t("signIn")}</Link>
         <a className="btn btn--ink" href={cta.href}>{cta.label}</a>
       </div>

@@ -1,6 +1,6 @@
 import { ATTRIBUTION_COOKIE, ATTRIBUTION_MAX_AGE, attributionFromParams } from "@/lib/attribution";
 import { NextResponse } from "next/server";
-import { pickLocale } from "@/i18n/pick-locale";
+import { localeFromQuery, pickLocale } from "@/i18n/pick-locale";
 import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
@@ -101,6 +101,16 @@ export async function middleware(request: NextRequest) {
   if (!isPlatformHost(host)) {
     const routed = await routeStoreDomain(request, host);
     if (routed) return routed;
+  }
+
+  // `?lang=en` (ads, shared links): save the language and drop the parameter so the page renders in it.
+  const forcedLocale = request.method === "GET" ? localeFromQuery(request.nextUrl.searchParams.get("lang")) : null;
+  if (forcedLocale) {
+    const clean = request.nextUrl.clone();
+    clean.searchParams.delete("lang");
+    const res = withAttribution(NextResponse.redirect(clean), request);
+    res.cookies.set("NEXT_LOCALE", forcedLocale, { maxAge: 60 * 60 * 24 * 365, sameSite: "lax", path: "/" });
+    return res;
   }
 
   // Creator marketing page is off unless explicitly enabled.

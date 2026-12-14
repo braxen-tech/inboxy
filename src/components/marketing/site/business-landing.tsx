@@ -11,7 +11,8 @@ import { PLANS, PLAN_IDS, TRIAL_DAYS } from "@/lib/plans";
 
 /**
  * Home page — focused on companies (AI agent + Inbox).
- * Only promise what ships: channels are WhatsApp, Telegram and the website chat.
+ * Sells the whole operation (agent, inbox, leads, payments, store). Only promise what ships: channels are
+ * WhatsApp, Telegram and the website chat.
  */
 export function BusinessLanding() {
   const t = useTranslations("businessLanding");
@@ -76,7 +77,8 @@ export function BusinessLanding() {
             { hl: "dInbox", num: t("n01Connect"), title: t("connectYourCompanyS"), text: t("bringYourWhatsappNumber"), tags: ["WhatsApp", "Telegram", t("websiteChat")] },
             { hl: "dInbox", num: t("n02Automate"), title: t("anAiAgentThat"), text: t("trainedOnYourBusiness") },
             { hl: "dInbox", num: t("n03ServeTogether"), title: t("yourTeamStepsIn"), text: t("seeEveryConversationIn") },
-            { hl: "dStats", num: t("n04KnowYourCustomers"), title: t("everyConversationBecomesA"), text: t("theAiTagsEach"), cta: { href: "#comecar", label: t("talkToAnExpert") } },
+            { hl: "dStats", num: t("n04KnowYourCustomers"), title: t("everyConversationBecomesA"), text: t("theAiTagsEach") },
+            { hl: "dChart", num: t("n05SellMore"), title: t("sellInChatAndStore"), text: t("sellInChatAndStoreText"), tags: [t("completePlan")], cta: { href: "#comecar", label: t("talkToAnExpert") } },
           ]}
         />
 
