@@ -17,3 +17,9 @@ export function pickLocale(cookie: string | null | undefined, acceptLanguage: st
   for (const { base } of ranked) if (LOCALES.includes(base)) return base as Locale;
   return routing.defaultLocale;
 }
+
+/** A language forced by the link (`?lang=en`), for ads and shared links; null when absent or unknown. */
+export function localeFromQuery(value: string | null | undefined): Locale | null {
+  const v = value?.trim().toLowerCase();
+  return v && LOCALES.includes(v) ? (v as Locale) : null;
+}

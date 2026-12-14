@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import pt from "../../../messages/pt.json";
 import en from "../../../messages/en.json";
-import { pickLocale } from "@/i18n/pick-locale";
+import { localeFromQuery, pickLocale } from "@/i18n/pick-locale";
 
 type Tree = { [k: string]: string | Tree };
 
@@ -44,5 +44,17 @@ describe("pickLocale", () => {
   it("falls back to Portuguese", () => {
     expect(pickLocale("xx", "fr,de")).toBe("pt");
     expect(pickLocale(null, null)).toBe("pt");
+  });
+});
+
+describe("localeFromQuery", () => {
+  it("accepts a known language in any case", () => {
+    expect(localeFromQuery("en")).toBe("en");
+    expect(localeFromQuery(" PT ")).toBe("pt");
+  });
+  it("ignores missing or unknown values", () => {
+    expect(localeFromQuery(null)).toBeNull();
+    expect(localeFromQuery("")).toBeNull();
+    expect(localeFromQuery("fr")).toBeNull();
   });
 });
