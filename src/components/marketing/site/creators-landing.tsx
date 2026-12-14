@@ -36,6 +36,7 @@ export function CreatorsLanding() {
     [t("leadsAndCustomers"), t("crmSpreadsheet")],
     [t("eMailToYour"), t("eMailTool")],
     [t("pageAnalytics"), t("analyticsTool")],
+    [t("ownDomain"), t("siteHosting")],
   ];
 
   return (
