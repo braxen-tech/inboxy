@@ -282,6 +282,12 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
+// Paths left out never run the middleware (each run is billed CPU): build assets, files from /public, and
+// public APIs that check access themselves (webhooks, cron, chat widget, store, MCP). robots.txt and
+// sitemap.xml stay in: on a store's own domain they are rewritten to the store's. Tested in
+// tests/unit/middleware-matcher.test.ts.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|ingest/|\\.well-known/workflow/).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|ingest/|\\.well-known/workflow/|api/(?:webhooks|mux/webhooks|health|cron|widget|store|mcp)(?:/|$)|widget(?:/|\\.js$|$)|store-templates/|.*\\.(?:svg|png|jpe?g|webp|gif|ico|woff2?|css|js|map)$).*)",
+  ],
 };
