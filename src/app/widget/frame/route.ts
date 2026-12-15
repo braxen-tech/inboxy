@@ -184,11 +184,17 @@ function renderHtml(title: string, color: string, boot: string, tx: WidgetText):
       if (r.status === 401) { session = null; save(null); return start(); }
       (r.messages || []).forEach(function (m) { add(m.from, m.text, m.id); lastAt = m.at; });
       setTyping(!!r.typing); setAgent(r.agentName);
-    }).catch(function () {}).then(function () { timer = setTimeout(poll, open ? 2000 : 15000); });
+    }).catch(function () {}).then(function () {
+      // Every poll is a function call: fast only while the chat is open, slow when closed, none in a hidden tab.
+      if (!document.hidden) timer = setTimeout(poll, open ? 2000 : 60000);
+    });
   }
 
   window.addEventListener("message", function (e) {
     if (e.data && e.data.inboxy === "visibility") { open = !!e.data.open; if (open) { poll(); input.focus(); } }
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) clearTimeout(timer); else poll();
   });
 
   function uuid() {

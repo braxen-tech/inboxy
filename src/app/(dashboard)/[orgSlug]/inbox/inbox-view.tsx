@@ -39,6 +39,43 @@ import {
 import { mergeFirstPage, mergeMessages, type Cursor } from "@/lib/inbox-pagination";
 
 const POLL_MS = 5000;
+/** The list changes less often than the open conversation, and every poll is a function call. */
+const LIST_POLL_MS = 10_000;
+
+/**
+ * Calls `tick` every `ms` while the tab is visible; a hidden tab makes no calls and catches up as soon
+ * as it is shown again. The latest `tick` is used without restarting the timer.
+ */
+function useVisiblePolling(tick: () => void, ms: number) {
+  const tickRef = useRef(tick);
+  useEffect(() => {
+    tickRef.current = tick;
+  }, [tick]);
+  useEffect(() => {
+    let id: ReturnType<typeof setInterval> | null = null;
+    const startTimer = () => {
+      if (id === null) id = setInterval(() => tickRef.current(), ms);
+    };
+    const stopTimer = () => {
+      if (id !== null) clearInterval(id);
+      id = null;
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        stopTimer();
+      } else {
+        tickRef.current();
+        startTimer();
+      }
+    };
+    if (!document.hidden) startTimer();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stopTimer();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [ms]);
+}
 const SEARCH_DEBOUNCE_MS = 300;
 
 const listKey = (i: InboxListItem): Cursor => ({ at: i.lastMessageAt, id: i.id });
@@ -160,12 +197,9 @@ export function InboxView(props: {
 
   useEffect(() => {
     const first = setTimeout(() => void refreshList(true), 0);
-    const id = setInterval(() => void refreshList(), POLL_MS);
-    return () => {
-      clearTimeout(first);
-      clearInterval(id);
-    };
+    return () => clearTimeout(first);
   }, [refreshList]);
+  useVisiblePolling(() => void refreshList(), LIST_POLL_MS);
 
   const loadMore = useCallback(async () => {
     if (!cursor || loadingMore) return;
@@ -395,12 +429,9 @@ function ThreadPane(props: {
 
   useEffect(() => {
     const first = setTimeout(() => void load(), 0);
-    const id = setInterval(() => void load(), POLL_MS);
-    return () => {
-      clearTimeout(first);
-      clearInterval(id);
-    };
+    return () => clearTimeout(first);
   }, [load]);
+  useVisiblePolling(() => void load(), POLL_MS);
 
   const newestId = thread?.messages[thread.messages.length - 1]?.id ?? null;
 
