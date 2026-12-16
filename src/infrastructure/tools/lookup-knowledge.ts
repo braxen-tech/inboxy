@@ -6,7 +6,7 @@ import { Ok, Err } from "@/domain/errors";
 
 const inputSchema = z.object({
   query: z.string().min(1).describe("Pergunta ou termos para buscar na base de conhecimento"),
-  limit: z.number().int().min(1).max(10).optional().describe("Número máximo de trechos (padrão 5)"),
+  limit: z.number().int().min(1).max(8).optional().describe("Número máximo de trechos (padrão 4)"),
 });
 
 export class LookupKnowledgeTool implements AgentTool {
@@ -26,7 +26,7 @@ export class LookupKnowledgeTool implements AgentTool {
       });
     }
 
-    const limit = parsed.data.limit ?? 5;
+    const limit = parsed.data.limit ?? 4;
     const result = await this.retriever.retrieve(ctx.orgId, parsed.data.query, limit);
 
     if (!result.ok) {

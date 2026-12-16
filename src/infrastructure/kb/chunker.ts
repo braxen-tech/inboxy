@@ -1,5 +1,6 @@
-const DEFAULT_CHUNK_CHARS = 3200;
-const DEFAULT_OVERLAP_CHARS = 400;
+// ~300 tokens per chunk: small enough that a search returns only the relevant passage, not whole pages.
+const DEFAULT_CHUNK_CHARS = 1200;
+const DEFAULT_OVERLAP_CHARS = 200;
 
 export interface ChunkTextOptions {
   chunkChars?: number;

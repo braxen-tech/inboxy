@@ -10,6 +10,9 @@ import { normalizeFollowupIdleMinutes } from "@/lib/followup-idle-options";
 import { requireOrgAdminById } from "@/lib/authz-server";
 import { sanitizeKnowledgeBase } from "@/infrastructure/security/sanitize";
 import { compileKnowledgeProfile, normalizeKnowledgeProfile } from "@/lib/knowledge-profile";
+import { syncInlineKnowledgeDocument } from "@/application/services/inline-knowledge";
+import { getEventBus } from "@/infrastructure/events/get-event-bus";
+import { toOrgId } from "@/domain/value-objects";
 
 /** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
 async function e(key: string, values?: Record<string, string | number>): Promise<string> {
@@ -111,6 +114,11 @@ export async function saveAgentInstructions(orgId: string, orgSlug: string, inpu
     })
     .eq("id", orgId);
   if (error) return { error: await e("couldnTSaveTry") };
+
+  // A long knowledge base is also indexed for search, so the AI does not receive all of it on every reply.
+  await syncInlineKnowledgeDocument(db, orgId, knowledgeBase, async (documentId) => {
+    await getEventBus().emit({ type: "kb.document.uploaded", payload: { orgId: toOrgId(orgId), documentId } });
+  });
 
   revalidatePath(`/${orgSlug}/agent`);
   return { success: true };

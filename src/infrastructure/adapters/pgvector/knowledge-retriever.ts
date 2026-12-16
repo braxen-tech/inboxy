@@ -6,6 +6,9 @@ import type { Result } from "@/domain/errors";
 import { Ok, Err } from "@/domain/errors";
 import { logger } from "@/lib/logger";
 
+/** Cosine similarity below this is noise for text-embedding-3-small: those chunks are not sent to the model. */
+export const MIN_KB_MATCH_SCORE = 0.25;
+
 interface MatchRow {
   content: string;
   score: number;
@@ -48,7 +51,7 @@ export class PgVectorKnowledgeRetriever implements KnowledgeRetriever {
       return Err({ code: "RETRIEVAL_FAILED", message: error.message });
     }
 
-    const rows = (data ?? []) as MatchRow[];
+    const rows = ((data ?? []) as MatchRow[]).filter((row) => row.score >= MIN_KB_MATCH_SCORE);
     return Ok(
       rows.map((row) => ({
         content: row.content,

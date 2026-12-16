@@ -28,6 +28,7 @@ import { handoffConversationToHuman } from "@/application/services/conversation-
 import { sendToConversation, type SendableConversation } from "@/application/services/conversation-sender";
 import { listAssignableMembers } from "@/application/services/team";
 import { HISTORY_FETCH_LIMIT, selectHistoryWindow, type HistoryRow } from "@/application/services/agent-history";
+import { loadPromptKnowledge } from "@/application/services/inline-knowledge";
 import { logger } from "@/lib/logger";
 import { captureServerEvent, captureServerException } from "@/lib/posthog-server";
 import {
@@ -255,7 +256,9 @@ export async function processIncomingMessage(deps: Deps, input: Input): Promise<
     // Creator stores: the AI knows the live catalog (prices, links, course contents) and the store's FAQ.
     const store = await loadStoreAssistantContext(db, org);
     const systemPrompt = store && !org.system_prompt?.trim() ? store.prompt : org.system_prompt;
-    const knowledgeBase = [org.knowledge_base, store?.knowledge].filter((k) => k && String(k).trim()).join("\n\n");
+    // A long written knowledge base goes in part once its searchable copy is ready (see inline-knowledge.ts).
+    const ownKnowledge = await loadPromptKnowledge(db, orgId, org.knowledge_base, tools.some((t) => t.name === "lookup_knowledge"));
+    const knowledgeBase = [ownKnowledge, store?.knowledge].filter((k) => k && String(k).trim()).join("\n\n");
 
     const aiCredentials = orgAiCredentials(org);
     let keyRejected = false;

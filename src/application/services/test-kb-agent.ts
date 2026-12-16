@@ -1,4 +1,5 @@
 import { orgAiCredentials } from "@/infrastructure/adapters/ai/language-model";
+import { loadPromptKnowledge } from "@/application/services/inline-knowledge";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describeAiError } from "@/lib/ai-error-message";
 import { ClaudeAdapter } from "@/infrastructure/adapters/claude/adapter";
@@ -136,7 +137,7 @@ export async function runKbAgentTest(
   const agentRunner = new ClaudeAdapter();
   const agentResult = await agentRunner.run({
     systemPrompt: org.system_prompt ?? "",
-    knowledgeBase: org.knowledge_base ?? "",
+    knowledgeBase: await loadPromptKnowledge(db, orgId, org.knowledge_base, tools.length > 0),
     history: [
       {
         id: toMessageId("kb-preview"),

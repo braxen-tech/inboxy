@@ -20,6 +20,7 @@ import { toOrgId } from "@/domain/value-objects";
 import { runKbAgentTest } from "@/application/services/test-kb-agent";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
+import { syncInlineKnowledgeDocument } from "@/application/services/inline-knowledge";
 
 /** Translated message for a key; unknown keys (e.g. zod defaults) pass through. */
 async function e(key: string, values?: Record<string, string | number>): Promise<string> {
@@ -42,6 +43,13 @@ async function requireOwnedOrg(orgSlug: string) {
   return { error: null, org, userId: user.id };
 }
 
+/** Starts the ingestion workflow for a KB document of this company. */
+function emitKbDocumentUploaded(orgId: string) {
+  return async (documentId: string) => {
+    await getEventBus().emit({ type: "kb.document.uploaded", payload: { orgId: toOrgId(orgId), documentId } });
+  };
+}
+
 export async function updateKnowledgeBase(orgId: string, orgSlug: string, knowledgeBase: string) {
   if (!z.uuid().safeParse(orgId).success || typeof knowledgeBase !== "string") return { error: "invalidData" };
   scheduleTelemetryFlush();
@@ -61,6 +69,7 @@ export async function updateKnowledgeBase(orgId: string, orgSlug: string, knowle
     .eq("id", orgId);
 
   if (error) return { error: error.message };
+  await syncInlineKnowledgeDocument(db, orgId, sanitized, emitKbDocumentUploaded(orgId));
 
   revalidatePath(`/${orgSlug}/agent`);
   return { success: true };
@@ -90,6 +99,7 @@ export async function listKbDocuments(orgSlug: string) {
       "id, filename, mime_type, file_size_bytes, status, error_message, char_count, chunk_count, created_at",
     )
     .eq("organization_id", auth.org!.id)
+    .eq("source", "upload")
     .order("created_at", { ascending: false });
 
   if (error) return { error: error.message };
@@ -149,7 +159,8 @@ export async function createKbUpload(
   const { data: existing } = await db
     .from("kb_documents")
     .select("id, file_size_bytes")
-    .eq("organization_id", auth.org!.id);
+    .eq("organization_id", auth.org!.id)
+    .eq("source", "upload");
 
   const fileCount = existing?.length ?? 0;
   const totalBytes = (existing ?? []).reduce((sum, row) => sum + (row.file_size_bytes ?? 0), 0);
