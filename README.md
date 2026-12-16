@@ -33,7 +33,10 @@ Todos seguem a mesma porta, `MessagingChannel`. Um canal novo é só um adaptado
   Enquanto faltar um passo obrigatório, o admin entra por essa tela. **Integrações fica travada** até a IA ter
   instruções (exceto para quem já tem um canal ativo), na tela e nas server actions de conectar canal.
 - **Base de conhecimento:** texto livre e documentos (PDF, DOCX). Os documentos são quebrados em trechos,
-  transformados em vetores (Vercel AI Gateway, `openai/text-embedding-3-small`) e consultados pela ferramenta `lookup_knowledge` (RAG).
+  transformados em vetores (Vercel AI Gateway, `openai/text-embedding-3-small`) e consultados pela ferramenta `lookup_knowledge` (RAG):
+  trechos de ~1.200 caracteres, até 4 por consulta e só acima de uma similaridade mínima, com busca exata dentro da empresa.
+  O texto livre vai inteiro no prompt até 20 mil caracteres; acima disso também é indexado (documento oculto `source = 'inline'`)
+  e, quando pronto, só o começo vai no prompt e o resto é consultado pela `lookup_knowledge` (`src/lib/inline-knowledge.ts`).
   *Por quê:* a IA só responde o que está na base e não inventa preço nem política.
 - **Ferramentas** que a IA chama sozinha:
   - agendar (`check_calendar_availability`, `book_calendar_appointment`);
@@ -304,7 +307,7 @@ WhatsApp / Telegram / Site ──► webhook / API pública ──► grava mens
 | **Asaas / Mercado Pago / Stripe** | Cobrança pelo chat, com a chave de cada empresa | Nada a configurar na plataforma: o modo (teste ou produção) vem da chave. |
 | **Stripe** | Assinatura do Inboxy (planos) e loja do módulo Criador | Sem checkout de plano novo. |
 | **Resend** | E-mails: convites, redefinição de senha, avisos de cota e broadcasts | Convites e avisos não saem. O código só registra um aviso no log. Domínio de envio já verificado. |
-| **PostHog** | Analytics e traces da IA | Nada quebra; perde-se visibilidade. |
+| **PostHog** | Analytics e traces da IA (tokens, custo e latência; sem o texto das conversas, em modo de privacidade) | Nada quebra; perde-se visibilidade. |
 | **Mux / LiveKit** | Vídeo de cursos e aulas ao vivo (módulo Criador) | Só o módulo Criador é afetado. |
 
 ### Variáveis de ambiente (Vercel → Production)

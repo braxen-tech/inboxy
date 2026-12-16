@@ -25,6 +25,8 @@ export function wrapAgentModelForPostHog<T extends Parameters<typeof withTracing
       has_tools: input.hasTools,
       model: input.modelName,
     },
+    // Tokens, cost and latency only: prompts carry the knowledge base and end customers' messages (LGPD).
+    posthogPrivacyMode: true,
     posthogCaptureImmediate: true,
   });
 }

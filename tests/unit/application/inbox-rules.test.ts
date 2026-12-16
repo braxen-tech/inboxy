@@ -6,7 +6,7 @@ import {
   tabsFor,
 } from "@/application/services/inbox";
 import { isOutsideWhatsAppWindow } from "@/application/services/conversation-sender";
-import { selectHistoryWindow, shortenMessage, PER_MESSAGE_CHAR_LIMIT } from "@/application/services/agent-history";
+import { selectHistoryWindow, shortenMessage, isHistoryCheckpoint, PER_MESSAGE_CHAR_LIMIT } from "@/application/services/agent-history";
 
 describe("inbox visibility", () => {
   const me = "u-me";
@@ -77,5 +77,34 @@ describe("agent history window", () => {
     ];
     expect(selectHistoryWindow(rows, { charBudget: 80 }).map((r) => r.id)).toEqual(["3"]);
     expect(selectHistoryWindow(rows, { charBudget: 1000 }).map((r) => r.id)).toEqual(["1", "2", "3"]);
+  });
+
+  it("keeps the window start fixed across replies once over budget (prompt cache)", () => {
+    // 300 alternating messages of 100 chars, oldest first; ids are stable like real message ids.
+    const all = Array.from({ length: 300 }, (_, i) => ({
+      id: `msg-${i}`,
+      direction: (i % 2 === 0 ? "inbound" : "outbound") as "inbound" | "outbound",
+      content: "x".repeat(100),
+      created_at: String(i),
+    }));
+    const windowAt = (n: number) => selectHistoryWindow(all.slice(0, n).reverse(), { charBudget: 5_000 });
+    const starts = new Set<string>();
+    for (let n = 100; n < 160; n += 2) {
+      const w = windowAt(n);
+      expect(w.at(-1)!.id).toBe(`msg-${n - 1}`);
+      expect(w.reduce((t, r) => t + r.content!.length, 0)).toBeLessThanOrEqual(5_000);
+      expect(w.reduce((t, r) => t + r.content!.length, 0)).toBeGreaterThanOrEqual(2_000);
+      starts.add(w[0]!.id);
+    }
+    // A sliding window would start somewhere new on all 30 replies.
+    expect(starts.size).toBeLessThan(12);
+  });
+
+  it("checkpoints are a stable property of the message id", () => {
+    const ids = Array.from({ length: 800 }, (_, i) => `id-${i}`);
+    const hits = ids.filter(isHistoryCheckpoint).length;
+    expect(hits).toBeGreaterThan(50);
+    expect(hits).toBeLessThan(150);
+    expect(isHistoryCheckpoint("id-7")).toBe(isHistoryCheckpoint("id-7"));
   });
 });

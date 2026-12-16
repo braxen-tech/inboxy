@@ -167,7 +167,7 @@ O `watch` do Gmail dura 7 dias: o cron diário renova quando faltam menos de 3. 
 
 ### Contexto da IA em conversas longas
 
-O histórico enviado ao modelo é limitado por tamanho (`src/application/services/agent-history.ts`): mensagens mais recentes até ~60 mil caracteres, mensagens gigantes cortadas (começo + fim), notas internas excluídas. O prompt + base de conhecimento ficam em cache (Anthropic) e a data/hora vai num bloco separado para não invalidar o cache.
+O histórico enviado ao modelo é limitado por tamanho (`src/application/services/agent-history.ts`): mensagens mais recentes até ~60 mil caracteres, mensagens gigantes cortadas (começo + fim), notas internas excluídas. Passado o limite, o começo da janela fica preso a uma mensagem "âncora" e só avança de ~8 em ~8 mensagens, para não invalidar o cache a cada resposta. O prompt, a base de conhecimento e a conversa ficam em cache (Anthropic): só a data vai entre o prompt e a conversa, e a hora vai numa nota depois do ponto de cache. Confira `cacheReadTokens` nas respostas para ver o cache funcionando.
 
 ### Google Agenda (agendamento pela IA e mentorias)
 
@@ -471,7 +471,7 @@ Integrações → reconecte o canal (WhatsApp: confira token e app secret; Teleg
 
 ### High token usage
 - Check `usage_counters` table for per-org daily totals
-- Documentos da base de conhecimento já são consultados por RAG (`lookup_knowledge`), então só os trechos relevantes entram no prompt. Se o **texto livre** da base estiver muito grande, sugira movê-lo para documentos.
+- Documentos da base de conhecimento já são consultados por RAG (`lookup_knowledge`), então só os trechos relevantes entram no prompt. O **texto livre** acima de 20 mil caracteres é indexado sozinho ao salvar; se ainda vai inteiro, veja em `kb_documents` (`source = 'inline'`) se o documento está `ready` ou `failed`.
 - O modelo padrão da plataforma está em `src/lib/agent-models.ts`. Empresas com alto volume podem usar a **IA própria** (Integrações), e aí os tokens saem da conta delas.
 
 ## Incident Response

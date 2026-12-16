@@ -29,6 +29,30 @@ export function cacheTokens(usage: UsageLike, metadata: MetadataLike): { read: n
   return { read: read ?? 0, write: write ?? 0 };
 }
 
+type AgentMessage = {
+  role: "user" | "assistant";
+  content: string;
+  providerOptions?: { anthropic: { cacheControl: { type: "ephemeral" } } };
+};
+
+/**
+ * Conversation sent to the model. Cache breakpoint on the last history message: the next reply reuses the whole
+ * conversation so far (tools → system → messages prefix). The current time goes in a separate note AFTER that
+ * breakpoint, so it never changes the cached prefix (the provider merges it into the same customer turn).
+ */
+export function buildAgentMessages(
+  history: { direction: "inbound" | "outbound"; content: string }[],
+  timeNote: string,
+): AgentMessage[] {
+  const messages: AgentMessage[] = history.map((msg, i) => ({
+    role: msg.direction === "inbound" ? "user" : "assistant",
+    content: msg.content,
+    ...(i === history.length - 1 ? { providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } } } : {}),
+  }));
+  if (messages.at(-1)?.role === "user") messages.push({ role: "user", content: timeNote });
+  return messages;
+}
+
 const AGENT_TIMEOUT_MS = 45_000;
 const AGENT_TIMEOUT_WITH_TOOLS_MS = 60_000;
 const MAX_STEPS_WITH_TOOLS = 10;
@@ -56,11 +80,13 @@ export class ClaudeAdapter implements AgentRunner {
       minute: "2-digit",
     });
 
-    // Date/time changes every minute: it goes in a separate system block AFTER the cached one,
-    // otherwise the prompt cache (prompt + knowledge base) would miss on almost every reply.
+    const timezone = toolContext.calendar?.rules.timezone ?? "America/Sao_Paulo";
+    // Only the date sits between the cached system prompt and the conversation: it changes once a day, so the
+    // cached conversation prefix survives from one reply to the next. The clock time goes after the cache
+    // breakpoint (see buildAgentMessages), where changing every minute costs nothing.
     const dateTimeBlock = [
-      `## Data e hora atual`,
-      `Hoje é ${currentDateStr}, ${currentTimeStr} (fuso ${toolContext.calendar?.rules.timezone ?? "America/Sao_Paulo"}).`,
+      `## Data atual`,
+      `Hoje é ${currentDateStr} (fuso ${timezone}).`,
       `Use sempre esta data como referência para interpretar "hoje", "amanhã", "semana que vem", etc.`,
     ].join("\n");
 
@@ -174,17 +200,7 @@ export class ClaudeAdapter implements AgentRunner {
 
     const systemContent = systemParts.join("\n");
 
-    // Cache breakpoint on the LAST message: the next reply reuses the whole conversation so far
-    // (tools → system → messages prefix). The history window is size-bounded upstream.
-    const messages = history.map((msg, i) => ({
-      role: msg.direction === "inbound" ? "user" as const : "assistant" as const,
-      content: msg.content,
-      ...(i === history.length - 1 ? {
-        providerOptions: {
-          anthropic: { cacheControl: { type: "ephemeral" } },
-        },
-      } : {}),
-    }));
+    const messages = buildAgentMessages(history, `[Nota do sistema: agora são ${currentTimeStr} (fuso ${timezone}).]`);
 
     const cachedSystem = {
       role: "system" as const,

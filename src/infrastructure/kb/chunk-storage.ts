@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/** Max extracted text per KB document (~125 chunks at 3200 chars). */
+/** Max extracted text per KB document (~400 chunks of 1200 chars with overlap). */
 export const MAX_KB_EXTRACT_CHARS = 400_000;
 
 const KB_CHUNK_INSERT_BATCH_SIZE = 25;
