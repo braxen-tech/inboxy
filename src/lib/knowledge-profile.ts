@@ -57,7 +57,7 @@ export const KNOWLEDGE_FIELDS = [
     label: "Outras informações",
     heading: "Outras informações",
     help: "Qualquer outra coisa que o agente precise saber.",
-    placeholder: "Perguntas frequentes, observações, avisos temporários…",
+    placeholder: "Avisos temporários, observações e o que mais a IA precise saber…",
     rows: 5,
   },
 ] as const;
