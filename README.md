@@ -153,6 +153,12 @@ do plano e fica registrada em `scheduled_followups` (`pending` → `sent`, `canc
 - **Servidor MCP:** `POST /api/mcp` (Streamable HTTP, sem sessão), autenticado por `Authorization: Bearer ibx_…`. Ferramentas: `list_leads`, `get_lead`, `list_conversations`, `get_conversation` e, com permissão de resposta, `send_message` e `add_internal_note`. Tudo filtrado pela empresa da chave.
 - **Próximos passos:** login OAuth (para o diretório de conectores do Claude/ChatGPT), API REST e webhooks de saída sobre as mesmas chaves.
 
+### 9.1. Assistente do painel
+- **O que é:** uma IA para a equipe da empresa dentro do painel (botão ✨ na barra superior, ⌘J, ou "Perguntar ao assistente" no ⌘K). Ela consulta o cadastro (produtos, cursos, serviços, produtos do Stripe, cupons, vendas, leads, conversas, agenda, plano e integrações) e explica como fazer as coisas no painel. Ações que mudam dados sempre pedem confirmação.
+- **Modelo e cota:** Claude Haiku 5.5 pelo AI Gateway, ou a chave própria da empresa. Perguntas por mês: Vitrine 30, Vendas e Atendimento 150, Completo 400, Business 1.000, teste grátis 30 (`ASSISTANT_QUOTAS` em `src/lib/assistant.ts`). Essa cota é separada das respostas aos clientes.
+- **Rotas e dados:** `POST /api/assistant/[orgSlug]` (stream). O histórico fica em `assistant_threads` e `assistant_messages` (migrações 00088 e 00089), e cada pessoa vê só as próprias conversas.
+- **Arquitetura e como adicionar uma skill:** [docs/adr/012-panel-assistant.md](docs/adr/012-panel-assistant.md).
+
 ### 10. Assinatura do Inboxy (como cobramos os clientes)
 - **Recursos e planos:** cada recurso vendável existe uma vez no catálogo `src/lib/plan-features.ts`. Cada plano, em
   `src/lib/plans.ts`, lista os recursos que inclui (`includes`) e seus limites. Os cards de preço, a tabela de

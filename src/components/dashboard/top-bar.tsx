@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
 import { useLocale, useTranslations } from "next-intl";
 import { useTheme as useColorMode } from "next-themes";
-import { Languages, LogOut, Moon, Search, Settings, Sun } from "lucide-react";
+import { Languages, LogOut, Moon, Search, Settings, Sparkles, Sun } from "lucide-react";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
@@ -21,6 +21,7 @@ import Typography from "@mui/material/Typography";
 import { saveUserLocale } from "@/app/locale-actions";
 import { routing } from "@/i18n/routing";
 import { NotificationBell, type BellRealtime } from "@/components/notifications/notification-bell";
+import { AssistantButton, openAssistant } from "@/components/assistant/assistant-panel";
 
 export type SearchEntry = { href: string; label: string; group: string; icon: React.ComponentType<{ className?: string; size?: number }> };
 
@@ -50,11 +51,22 @@ function CommandPalette({ open, onClose, entries }: { open: boolean; onClose: ()
   const [active, setActive] = useState(0);
   const results = useMemo(() => (query ? entries.filter((e) => matchesQuery(`${e.label} ${e.group}`, query)) : entries).slice(0, 12), [entries, query]);
 
+  const tAssistant = useTranslations("assistant");
+  // Typed something: the last option asks the panel assistant.
+  const askIndex = query.trim() ? results.length : -1;
+
   function go(e: SearchEntry | undefined) {
     if (!e) return;
     onClose();
     setQuery("");
     router.push(e.href);
+  }
+
+  function ask() {
+    const q = query.trim();
+    onClose();
+    setQuery("");
+    openAssistant(q);
   }
 
   return (
@@ -73,19 +85,20 @@ function CommandPalette({ open, onClose, entries }: { open: boolean; onClose: ()
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {
               e.preventDefault();
-              setActive((i) => Math.min(i + 1, results.length - 1));
+              setActive((i) => Math.min(i + 1, askIndex >= 0 ? askIndex : results.length - 1));
             } else if (e.key === "ArrowUp") {
               e.preventDefault();
               setActive((i) => Math.max(i - 1, 0));
             } else if (e.key === "Enter") {
-              go(results[active]);
+              if (active === askIndex || (results.length === 0 && askIndex >= 0)) ask();
+              else go(results[active]);
             }
           }}
           inputProps={{ "aria-label": t("search") }}
         />
       </Box>
       <Box role="listbox" sx={{ maxHeight: 380, overflowY: "auto", py: 1 }}>
-        {results.length === 0 && (
+        {results.length === 0 && askIndex < 0 && (
           <Typography sx={{ px: 2, py: 2 }} color="text.secondary" variant="body2">
             {t("searchEmpty")}
           </Typography>
@@ -105,6 +118,16 @@ function CommandPalette({ open, onClose, entries }: { open: boolean; onClose: ()
             </Typography>
           </ListItemButton>
         ))}
+        {askIndex >= 0 && (
+          <ListItemButton selected={active === askIndex} onMouseEnter={() => setActive(askIndex)} onClick={ask} role="option" aria-selected={active === askIndex}>
+            <ListItemIcon>
+              <Sparkles size={18} />
+            </ListItemIcon>
+            <Typography noWrap variant="body2" sx={{ fontWeight: 500 }}>
+              {tAssistant("askFromSearch", { query: query.trim() })}
+            </Typography>
+          </ListItemButton>
+        )}
       </Box>
     </Dialog>
   );
@@ -210,6 +233,8 @@ export function TopBarActions({
         </ButtonBase>
       )}
       {!compact && <Box sx={{ flex: 1 }} />}
+
+      <AssistantButton />
 
       <NotificationBell orgSlug={orgSlug} initialUnread={unreadNotifications} realtime={notificationsRealtime} />
 

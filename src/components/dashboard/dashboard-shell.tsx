@@ -24,6 +24,7 @@ import Typography from "@mui/material/Typography";
 import { styled, type CSSObject, type Theme } from "@mui/material/styles";
 import { BRAND } from "@/theme/mui-theme";
 import { TopBarActions, resolveNavHref, type SearchEntry } from "@/components/dashboard/top-bar";
+import { AssistantPanel } from "@/components/assistant/assistant-panel";
 import type { BellRealtime } from "@/components/notifications/notification-bell";
 
 const DRAWER_WIDTH = 256;
@@ -651,6 +652,7 @@ export function DashboardShell({
           </Box>
         </Box>
       </Box>
+      <AssistantPanel orgSlug={orgSlug} />
     </Box>
   );
 }
