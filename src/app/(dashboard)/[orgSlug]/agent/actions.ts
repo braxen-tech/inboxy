@@ -9,7 +9,15 @@ import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
 import { normalizeFollowupIdleMinutes } from "@/lib/followup-idle-options";
 import { requireOrgAdminById } from "@/lib/authz-server";
 import { sanitizeKnowledgeBase } from "@/infrastructure/security/sanitize";
-import { compileKnowledgeProfile, normalizeKnowledgeProfile } from "@/lib/knowledge-profile";
+import {
+  AGENT_TONES,
+  FAQ_ANSWER_MAX_CHARS,
+  FAQ_QUESTION_MAX_CHARS,
+  MAX_FAQ_ITEMS,
+  compileKnowledgeProfile,
+  normalizeKnowledgeExtras,
+  normalizeKnowledgeProfile,
+} from "@/lib/knowledge-profile";
 import { syncInlineKnowledgeDocument } from "@/application/services/inline-knowledge";
 import { getEventBus } from "@/infrastructure/events/get-event-bus";
 import { toOrgId } from "@/domain/value-objects";
@@ -37,6 +45,10 @@ const ServiceInput = z.object({
 const InstructionsInput = z.object({
   systemPrompt: z.string().max(MAX_PROMPT_CHARS, "promptTooLong"),
   knowledge: z.record(z.string(), z.string()),
+  tone: z.enum(AGENT_TONES).nullable(),
+  faq: z
+    .array(z.object({ q: z.string().max(FAQ_QUESTION_MAX_CHARS), a: z.string().max(FAQ_ANSWER_MAX_CHARS) }))
+    .max(MAX_FAQ_ITEMS, "tooManyQuestions"),
   services: z.array(ServiceInput).max(MAX_SERVICES, "tooManyServices"),
   paymentRules: z.string().max(MAX_PAYMENT_RULES_CHARS, "thePaymentRulesAre"),
   followupEnabled: z.boolean(),
@@ -63,7 +75,8 @@ export async function saveAgentInstructions(orgId: string, orgSlug: string, inpu
   const db = getAdminClient();
 
   const profile = normalizeKnowledgeProfile(v.knowledge);
-  const knowledgeBase = sanitizeKnowledgeBase(compileKnowledgeProfile(profile, v.services));
+  const extras = normalizeKnowledgeExtras({ tone: v.tone, faq: v.faq });
+  const knowledgeBase = sanitizeKnowledgeBase(compileKnowledgeProfile(profile, v.services, extras));
   if (knowledgeBase.length > MAX_KB_CHARS) {
     return { error: await e("kbTooLong", { max: MAX_KB_CHARS }) };
   }
@@ -77,6 +90,8 @@ export async function saveAgentInstructions(orgId: string, orgSlug: string, inpu
   if (listError) return { error: await e("couldnTSaveThe") };
   const existingIds = new Set((existing ?? []).map((r) => r.id as string));
   const keptIds = new Set<string>();
+  /** Id of each service in the order sent, so the form can keep editing the same rows (autosave). */
+  const serviceIds: string[] = [];
 
   for (const [index, s] of v.services.entries()) {
     const row = {
@@ -88,12 +103,21 @@ export async function saveAgentInstructions(orgId: string, orgSlug: string, inpu
       sort: index,
       active: true,
     };
-    const { error } =
-      s.id && existingIds.has(s.id)
-        ? await db.from("services").update(row).eq("id", s.id).eq("organization_id", orgId)
-        : await db.from("services").insert({ ...row, organization_id: orgId });
-    if (error) return { error: await e("serviceSaveFailed", { name: s.name }) };
-    if (s.id) keptIds.add(s.id);
+    if (s.id && existingIds.has(s.id)) {
+      const { error } = await db.from("services").update(row).eq("id", s.id).eq("organization_id", orgId);
+      if (error) return { error: await e("serviceSaveFailed", { name: s.name }) };
+      keptIds.add(s.id);
+      serviceIds.push(s.id);
+    } else {
+      const { data: created, error } = await db
+        .from("services")
+        .insert({ ...row, organization_id: orgId })
+        .select("id")
+        .single();
+      if (error || !created) return { error: await e("serviceSaveFailed", { name: s.name }) };
+      keptIds.add(created.id as string);
+      serviceIds.push(created.id as string);
+    }
   }
   const removed = [...existingIds].filter((id) => !keptIds.has(id));
   if (removed.length) {
@@ -105,7 +129,7 @@ export async function saveAgentInstructions(orgId: string, orgSlug: string, inpu
     .from("organizations")
     .update({
       system_prompt: v.systemPrompt,
-      knowledge_profile: profile,
+      knowledge_profile: { ...profile, ...extras },
       knowledge_base: knowledgeBase,
       payment_rules: v.paymentRules.trim() || null,
       followup_enabled: v.followupEnabled,
@@ -121,5 +145,5 @@ export async function saveAgentInstructions(orgId: string, orgSlug: string, inpu
   });
 
   revalidatePath(`/${orgSlug}/agent`);
-  return { success: true };
+  return { success: true as const, serviceIds };
 }

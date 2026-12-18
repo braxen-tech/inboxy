@@ -7,7 +7,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { getOrgBySlug } from "@/lib/get-org";
 import { requireOrgAdminWithFeature } from "@/lib/authz-server";
-import { initialKnowledgeProfile } from "@/lib/knowledge-profile";
+import { initialKnowledgeProfile, normalizeKnowledgeExtras } from "@/lib/knowledge-profile";
 import { AgentTabs } from "./agent-tabs";
 import { normalizeAgentTab } from "./agent-tab-ids";
 import { InstructionsForm, type InitialService } from "./instructions-form";
@@ -66,6 +66,7 @@ export default async function AgentPage({ params, searchParams }: Props) {
               initial={{
                 systemPrompt: org.system_prompt ?? "",
                 knowledge: initialKnowledgeProfile(org.knowledge_profile, org.knowledge_base),
+                extras: normalizeKnowledgeExtras(org.knowledge_profile),
                 services: (services ?? []) as InitialService[],
                 paymentRules: org.payment_rules ?? "",
                 followupEnabled: org.followup_enabled ?? false,
@@ -76,7 +77,7 @@ export default async function AgentPage({ params, searchParams }: Props) {
             />
           ),
           testar: (
-            <Box sx={{ maxWidth: 760 }}>
+            <Box>
               <KbAgentTest
                 orgSlug={orgSlug}
                 hasReadyDocuments={documents.some((d) => d.status === "ready")}

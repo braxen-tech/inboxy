@@ -15,17 +15,30 @@ import InputAdornment from "@mui/material/InputAdornment";
 import Link from "@mui/material/Link";
 import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
-import Snackbar from "@mui/material/Snackbar";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
+import Tab from "@mui/material/Tab";
+import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
-import { CircleCheck, Circle, FileText, MessageCircle, Plus, Store, Tag, Trash2, type LucideIcon } from "lucide-react";
-import { KNOWLEDGE_FIELDS, type KnowledgeFieldKey, type KnowledgeProfile } from "@/lib/knowledge-profile";
+import { ArrowLeft, ArrowRight, Check, CircleCheck, FileText, MessageCircle, Plus, Store, Tag, Trash2, X, type LucideIcon } from "lucide-react";
+import {
+  AGENT_TONES,
+  KNOWLEDGE_FIELDS,
+  MAX_FAQ_ITEMS,
+  type AgentTone,
+  type KnowledgeExtras,
+  type KnowledgeFieldKey,
+  type KnowledgeProfile,
+} from "@/lib/knowledge-profile";
+import { AGENT_OPEN_TEST_EVENT } from "./agent-tab-ids";
 import { FOLLOWUP_IDLE_OPTIONS, normalizeFollowupIdleMinutes } from "@/lib/followup-idle-options";
 import { saveAgentInstructions, type AgentServiceInput } from "./actions";
 import { AiCapabilitiesGuide } from "./ai-capabilities-guide";
 import Checkbox from "@mui/material/Checkbox";
+import CircularProgress from "@mui/material/CircularProgress";
 import type { LeadCaptureConfig } from "@/lib/lead-capture";
 
 const FIELD = Object.fromEntries(KNOWLEDGE_FIELDS.map((f) => [f.key, f])) as Record<
@@ -52,9 +65,17 @@ interface ServiceDraft {
   description: string;
 }
 
+interface FaqDraft {
+  key: string;
+  q: string;
+  a: string;
+}
+
 interface FormState {
   systemPrompt: string;
   knowledge: Record<string, string>;
+  tone: AgentTone | null;
+  faq: FaqDraft[];
   services: ServiceDraft[];
   paymentRules: string;
   followupEnabled: boolean;
@@ -69,6 +90,7 @@ interface Props {
   initial: {
     systemPrompt: string;
     knowledge: KnowledgeProfile;
+    extras: KnowledgeExtras;
     services: InitialService[];
     paymentRules: string;
     followupEnabled: boolean;
@@ -105,6 +127,8 @@ function toState(initial: Props["initial"]): FormState {
   return {
     systemPrompt: initial.systemPrompt,
     knowledge: Object.fromEntries(KNOWLEDGE_FIELDS.map((f) => [f.key, initial.knowledge[f.key] ?? ""])),
+    tone: initial.extras.tone ?? null,
+    faq: (initial.extras.faq ?? []).map((x) => ({ key: newKey(), q: x.q, a: x.a })),
     services: initial.services.map((s) => ({
       key: s.id,
       id: s.id,
@@ -152,7 +176,14 @@ function Section({ id, title, description, icon: Icon, children }: {
   children: React.ReactNode;
 }) {
   return (
-    <Paper variant="outlined" component="section" id={`secao-${id}`} sx={{ p: { xs: 2, sm: 3 }, scrollMarginTop: 24 }}>
+    <Paper
+      variant="outlined"
+      component="section"
+      role="tabpanel"
+      id={`secao-${id}`}
+      aria-labelledby={`agent-step-${id}`}
+      sx={{ p: { xs: 2, sm: 3 }, scrollMarginTop: 24 }}
+    >
       <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mb: 0.5 }}>
         <Icon size={20} aria-hidden />
         <Typography variant="h6">{title}</Typography>
@@ -165,19 +196,30 @@ function Section({ id, title, description, icon: Icon, children }: {
   );
 }
 
-/** Everything the AI is told, on one page, saved by one button. */
+const AUTOSAVE_MS = 1200;
+
+type SaveStatus = "idle" | "saving" | "saved";
+
+/** Everything the AI is told, in four steps, saved automatically as you type. */
 export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, documentsSlot }: Props) {
   const t = useTranslations("agentForm");
   const [saved, setSaved] = useState(() => toState(initial));
   const [form, setForm] = useState(saved);
-  const [isPending, startTransition] = useTransition();
+  const [step, setStep] = useState<SectionId>("negocio");
+  const [status, setStatus] = useState<SaveStatus>("idle");
   const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState(false);
+  const [, startTransition] = useTransition();
+  const inFlight = useRef(false);
+  /** Version whose save failed: not retried until the user edits again. */
+  const [failedForm, setFailedForm] = useState<FormState | null>(null);
   const lastServiceRef = useRef<HTMLInputElement | null>(null);
   const focusNewServiceRef = useRef(false);
+  const lastFaqRef = useRef<HTMLInputElement | null>(null);
+  const focusNewFaqRef = useRef(false);
 
   const dirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(saved), [form, saved]);
 
+  // Leaving with a pending (or invalid) change: warn, as nothing has been stored yet.
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -185,7 +227,6 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  // After t("addService"), put the cursor in the new row.
   const serviceCount = form.services.length;
   useEffect(() => {
     if (!focusNewServiceRef.current) return;
@@ -193,11 +234,74 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
     lastServiceRef.current?.focus();
   }, [serviceCount]);
 
+  const faqCount = form.faq.length;
+  useEffect(() => {
+    if (!focusNewFaqRef.current) return;
+    focusNewFaqRef.current = false;
+    lastFaqRef.current?.focus();
+  }, [faqCount]);
+
+  function save(snapshot: FormState, services: AgentServiceInput[]) {
+    inFlight.current = true;
+    setStatus("saving");
+    startTransition(async () => {
+      const result = await saveAgentInstructions(orgId, orgSlug, {
+        systemPrompt: snapshot.systemPrompt,
+        knowledge: snapshot.knowledge,
+        tone: snapshot.tone,
+        faq: snapshot.faq.map((x) => ({ q: x.q.trim(), a: x.a.trim() })).filter((x) => x.q && x.a),
+        services,
+        paymentRules: snapshot.paymentRules,
+        followupEnabled: snapshot.followupEnabled,
+        followupIdleMinutes: snapshot.followupIdleMinutes,
+        leadCapture: snapshot.leadCapture,
+      });
+      inFlight.current = false;
+      if ("error" in result && result.error) {
+        setError(result.error);
+        setStatus("idle");
+        setFailedForm(snapshot);
+        return;
+      }
+      // New services now have ids: give them to the rows (by position among the saved ones), so the next
+      // save updates them instead of inserting copies.
+      const ids = "serviceIds" in result ? (result.serviceIds ?? []) : [];
+      const withIds = (rows: ServiceDraft[]) => {
+        let i = 0;
+        return rows.map((r) => {
+          if (!isBlankService(r)) {
+            const id = ids[i++];
+            if (id && !r.id) return { ...r, id };
+          }
+          return r;
+        });
+      };
+      const stored = { ...snapshot, services: withIds(snapshot.services) };
+      setSaved(stored);
+      setForm((current) => (current === snapshot ? stored : { ...current, services: mergeIds(current.services, stored.services) }));
+      setError(null);
+      setStatus("saved");
+      if (process.env.NEXT_PUBLIC_POSTHOG_KEY) posthog.capture("agent_instructions_saved", { org_slug: orgSlug });
+    });
+  }
+
+  // Half-filled service rows block saving; the message shows until they are fixed.
+  const prepared = useMemo(() => servicesForSave(form.services, t), [form.services, t]);
+  const invalid = "error" in prepared ? prepared.error : null;
+
+  // Autosave: a short pause after the last change, only when the form is valid.
+  useEffect(() => {
+    if (!dirty || inFlight.current || failedForm === form || !("services" in prepared)) return;
+    const timer = setTimeout(() => save(form, prepared.services), AUTOSAVE_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, saved, dirty, prepared]);
+
   const filled: Record<SectionId, boolean> = {
     negocio: ["about", "hours", "location", "policies"].some((k) => form.knowledge[k]?.trim()),
     servicos: form.services.some((s) => s.name.trim()) || Boolean(form.knowledge.services?.trim()),
-    atendimento: Boolean(form.systemPrompt.trim()),
-    mais: Boolean(form.knowledge.other?.trim()),
+    atendimento: Boolean(form.systemPrompt.trim()) || form.tone !== null,
+    mais: Boolean(form.knowledge.other?.trim()) || form.faq.some((x) => x.q.trim() && x.a.trim()),
   };
 
   function setKnowledge(key: KnowledgeFieldKey, value: string) {
@@ -220,6 +324,19 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
     setForm((f) => ({ ...f, services: f.services.filter((s) => s.key !== key) }));
   }
 
+  function updateFaq(key: string, patch: Partial<FaqDraft>) {
+    setForm((f) => ({ ...f, faq: f.faq.map((x) => (x.key === key ? { ...x, ...patch } : x)) }));
+  }
+
+  function addFaq() {
+    setForm((f) => ({ ...f, faq: [...f.faq, { key: newKey(), q: "", a: "" }] }));
+    focusNewFaqRef.current = true;
+  }
+
+  function removeFaq(key: string) {
+    setForm((f) => ({ ...f, faq: f.faq.filter((x) => x.key !== key) }));
+  }
+
   function knowledgeField(key: KnowledgeFieldKey, overrides?: { label?: string; help?: React.ReactNode; rows?: number }) {
     const f = FIELD[key];
     return (
@@ -239,97 +356,89 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
     );
   }
 
-  function handleSave() {
-    const prepared = servicesForSave(form.services, t);
-    if ("error" in prepared) {
-      setError(prepared.error);
-      document.getElementById("secao-servicos")?.scrollIntoView({ behavior: "smooth" });
-      return;
-    }
-    const snapshot = form;
-    setError(null);
-    startTransition(async () => {
-      const result = await saveAgentInstructions(orgId, orgSlug, {
-        systemPrompt: snapshot.systemPrompt,
-        knowledge: snapshot.knowledge,
-        services: prepared.services,
-        paymentRules: snapshot.paymentRules,
-        followupEnabled: snapshot.followupEnabled,
-        followupIdleMinutes: snapshot.followupIdleMinutes,
-        leadCapture: snapshot.leadCapture,
-      });
-      if ("error" in result && result.error) {
-        setError(result.error);
-        return;
-      }
-      // Empty rows were dropped on save; keep the form in step with what was stored.
-      const cleaned = { ...snapshot, services: snapshot.services.filter((s) => s.name.trim()) };
-      setSaved(cleaned);
-      setForm(cleaned);
-      setToast(true);
-      if (process.env.NEXT_PUBLIC_POSTHOG_KEY) posthog.capture("agent_instructions_saved", { org_slug: orgSlug });
-    });
+  const stepIndex = SECTIONS.findIndex((s) => s.id === step);
+  const next = SECTIONS[stepIndex + 1];
+  const prev = SECTIONS[stepIndex - 1];
+
+  function goTo(id: SectionId) {
+    setStep(id);
+    document.getElementById("agent-steps")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  const waiting = status === "saving" || (dirty && !invalid && failedForm !== form);
+  const shownError = invalid ?? error;
+  const statusLabel =
+    waiting ? (
+      <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", color: "text.secondary" }}>
+        <CircularProgress size={12} color="inherit" aria-hidden />
+        <Typography variant="body2">{t("saving")}</Typography>
+      </Stack>
+    ) : status === "saved" && !dirty ? (
+      <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", color: "success.main" }}>
+        <Check size={14} aria-hidden />
+        <Typography variant="body2">{t("savedAutomatically")}</Typography>
+      </Stack>
+    ) : null;
+
   return (
-    <Box
-      sx={{
-        display: "grid",
-        gridTemplateColumns: { xs: "1fr", md: "200px minmax(0, 760px)" },
-        gap: 4,
-        alignItems: "start",
-      }}
-    >
-      <Box component="nav" aria-label={t("sections")} sx={{ display: { xs: "none", md: "block" }, position: "sticky", top: 24 }}>
-        <Stack spacing={0.5}>
-          {SECTIONS.map((s) => (
-            <Button
+    <Stack spacing={2} sx={{ minWidth: 0 }}>
+      <Stack
+        id="agent-steps"
+        direction="row"
+        sx={{ alignItems: "center", justifyContent: "space-between", gap: 2, flexWrap: "wrap", scrollMarginTop: 24 }}
+      >
+        <Tabs
+          value={step}
+          onChange={(_, v: SectionId) => setStep(v)}
+          variant="scrollable"
+          allowScrollButtonsMobile
+          aria-label={t("sections")}
+          sx={{ minHeight: 40, "& .MuiTab-root": { minHeight: 40, textTransform: "none" } }}
+        >
+          {SECTIONS.map((s, i) => (
+            <Tab
               key={s.id}
-              href={`#secao-${s.id}`}
-              color="inherit"
-              startIcon={
+              value={s.id}
+              id={`agent-step-${s.id}`}
+              aria-controls={`secao-${s.id}`}
+              iconPosition="start"
+              icon={
                 filled[s.id] ? (
-                  <CircleCheck size={16} aria-label="preenchido" />
+                  <CircleCheck size={16} aria-label={t("filled")} />
                 ) : (
-                  <Circle size={16} aria-label="vazio" />
+                  <Box component="span" aria-hidden sx={{ width: 16, textAlign: "center", fontSize: 12, fontWeight: 700 }}>
+                    {i + 1}
+                  </Box>
                 )
               }
-              sx={{ justifyContent: "flex-start", fontWeight: 500, color: filled[s.id] ? "text.primary" : "text.secondary" }}
-            >
-              {t(`section_${s.id}`)}
-            </Button>
+              label={t(`section_${s.id}`)}
+            />
           ))}
-        </Stack>
-        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 2, px: 1 }}>
-          {t("fillInWhatApplies")}
-        </Typography>
-      </Box>
+        </Tabs>
+        <Box aria-live="polite" sx={{ minHeight: 24 }}>
+          {statusLabel}
+        </Box>
+      </Stack>
 
-      <Stack spacing={3}>
-        <Section
-          id="negocio"
-          icon={Store}
-          title={t("yourBusiness")}
-          description={t("theBasicsForThe")}
-        >
+      {shownError && (
+        <Alert severity="error" onClose={invalid ? undefined : () => setError(null)}>
+          {shownError}
+        </Alert>
+      )}
+
+      {step === "negocio" && (
+        <Section id="negocio" icon={Store} title={t("yourBusiness")} description={t("theBasicsForThe")}>
           {knowledgeField("about")}
           {knowledgeField("hours", {
-            help: (
-              <>
-                {t.rich("hoursHelp", { link: (c) => <Link component={NextLink} href={`/${orgSlug}/integrations`}>{c}</Link> })}
-              </>
-            ),
+            help: <>{t.rich("hoursHelp", { link: (c) => <Link component={NextLink} href={`/${orgSlug}/integrations`}>{c}</Link> })}</>,
           })}
           {knowledgeField("location")}
           {knowledgeField("policies")}
         </Section>
+      )}
 
-        <Section
-          id="servicos"
-          icon={Tag}
-          title={t("servicesAndPrices")}
-          description={t("theAiUsesThis")}
-        >
+      {step === "servicos" && (
+        <Section id="servicos" icon={Tag} title={t("servicesAndPrices")} description={t("theAiUsesThis")}>
           <Box>
             {form.services.length === 0 ? (
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
@@ -429,39 +538,37 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
               slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: 4000 } }}
             />
           ) : (
-            <Typography variant="body2" color="text.secondary">
-              {t("wantTheAiTo")}{" "}
-              <Link component={NextLink} href={`/${orgSlug}/integrations`}>
-                {t("turnOnChargingIn")}
-              </Link>
-              .
-            </Typography>
+            <Alert severity="info" action={<Button component={NextLink} href={`/${orgSlug}/integrations`} color="inherit" size="small">{t("connect")}</Button>}>
+              {t("wantTheAiTo")}
+            </Alert>
           )}
         </Section>
+      )}
 
-        <Section
-          id="atendimento"
-          icon={MessageCircle}
-          title={t("howTheAiHelps")}
-          description={t("toneOfVoiceWhat")}
-        >
-          <AiCapabilitiesGuide
-            paymentsActive={paymentsActive}
-            onInsert={(text) =>
-              setForm((f) => ({ ...f, systemPrompt: f.systemPrompt.trim() ? `${f.systemPrompt.trimEnd()}\n- ${text}` : `- ${text}` }))
-            }
-          />
-          <TextField
-            label={t("styleAndRules")}
-            placeholder={t("promptPlaceholder")}
-            multiline
-            minRows={6}
-            maxRows={24}
-            fullWidth
-            value={form.systemPrompt}
-            onChange={(e) => setForm((f) => ({ ...f, systemPrompt: e.target.value }))}
-            slotProps={{ inputLabel: { shrink: true } }}
-          />
+      {step === "atendimento" && (
+        <Section id="atendimento" icon={MessageCircle} title={t("howTheAiHelps")} description={t("toneOfVoiceWhat")}>
+          <Box>
+            <Typography variant="subtitle2" id="agent-tone-label" sx={{ mb: 1 }}>
+              {t("toneOfVoice")}
+            </Typography>
+            <ToggleButtonGroup
+              exclusive
+              size="small"
+              value={form.tone}
+              onChange={(_, v: AgentTone | null) => setForm((f) => ({ ...f, tone: v }))}
+              aria-labelledby="agent-tone-label"
+              sx={{ flexWrap: "wrap" }}
+            >
+              {AGENT_TONES.map((tone) => (
+                <ToggleButton key={tone} value={tone} sx={{ textTransform: "none", px: 2 }}>
+                  {t(`tone_${tone}`)}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+              {form.tone ? t(`toneHelp_${form.tone}`) : t("toneHelp_none")}
+            </Typography>
+          </Box>
           <Divider />
           <Box>
             <FormControlLabel
@@ -499,14 +606,10 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
               </Stack>
             )}
           </Box>
-          <Divider />
           <Box>
             <FormControlLabel
               control={
-                <Switch
-                  checked={form.followupEnabled}
-                  onChange={(e) => setForm((f) => ({ ...f, followupEnabled: e.target.checked }))}
-                />
+                <Switch checked={form.followupEnabled} onChange={(e) => setForm((f) => ({ ...f, followupEnabled: e.target.checked }))} />
               }
               label={t("followUpWithPeople")}
             />
@@ -517,11 +620,9 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
               <TextField
                 select
                 size="small"
-                label="Esperar"
+                label={t("wait")}
                 value={form.followupIdleMinutes}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, followupIdleMinutes: normalizeFollowupIdleMinutes(Number(e.target.value)) }))
-                }
+                onChange={(e) => setForm((f) => ({ ...f, followupIdleMinutes: normalizeFollowupIdleMinutes(Number(e.target.value)) }))}
                 sx={{ minWidth: 220, mt: 2 }}
               >
                 {FOLLOWUP_IDLE_OPTIONS.map((option) => (
@@ -532,14 +633,72 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
               </TextField>
             )}
           </Box>
+          <Divider />
+          <TextField
+            label={t("styleAndRules")}
+            placeholder={t("promptPlaceholder")}
+            multiline
+            minRows={5}
+            maxRows={24}
+            fullWidth
+            value={form.systemPrompt}
+            onChange={(e) => setForm((f) => ({ ...f, systemPrompt: e.target.value }))}
+            slotProps={{ inputLabel: { shrink: true } }}
+          />
+          <AiCapabilitiesGuide
+            paymentsActive={paymentsActive}
+            onInsert={(text) =>
+              setForm((f) => ({ ...f, systemPrompt: f.systemPrompt.trim() ? `${f.systemPrompt.trimEnd()}\n- ${text}` : `- ${text}` }))
+            }
+          />
         </Section>
+      )}
 
-        <Section
-          id="mais"
-          icon={FileText}
-          title={t("moreInformation")}
-          description={t("faqsNoticesAndFiles")}
-        >
+      {step === "mais" && (
+        <Section id="mais" icon={FileText} title={t("moreInformation")} description={t("faqsNoticesAndFiles")}>
+          <Box>
+            <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+              {t("faqTitle")}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+              {t("faqHelp")}
+            </Typography>
+            <Stack spacing={1.5} sx={{ mb: 1 }}>
+              {form.faq.map((x, index) => (
+                <Stack key={x.key} direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: { sm: "flex-start" } }}>
+                  <TextField
+                    size="small"
+                    label={t("question")}
+                    placeholder={t("questionPlaceholder")}
+                    value={x.q}
+                    onChange={(e) => updateFaq(x.key, { q: e.target.value })}
+                    inputRef={index === form.faq.length - 1 ? lastFaqRef : undefined}
+                    slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: 300 } }}
+                    sx={{ flex: "1 1 220px" }}
+                  />
+                  <TextField
+                    size="small"
+                    label={t("answer")}
+                    placeholder={t("answerPlaceholder")}
+                    value={x.a}
+                    multiline
+                    maxRows={6}
+                    onChange={(e) => updateFaq(x.key, { a: e.target.value })}
+                    error={Boolean(x.q.trim()) !== Boolean(x.a.trim())}
+                    helperText={Boolean(x.q.trim()) !== Boolean(x.a.trim()) ? t("faqIncomplete") : undefined}
+                    slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: 2000 } }}
+                    sx={{ flex: "2 1 300px" }}
+                  />
+                  <IconButton aria-label={t("removeQuestion")} onClick={() => removeFaq(x.key)} sx={{ alignSelf: { xs: "flex-end", sm: "center" } }}>
+                    <X size={16} />
+                  </IconButton>
+                </Stack>
+              ))}
+            </Stack>
+            <Button startIcon={<Plus size={16} />} onClick={addFaq} disabled={form.faq.length >= MAX_FAQ_ITEMS}>
+              {t("addQuestion")}
+            </Button>
+          </Box>
           {knowledgeField("other")}
           <Box>
             <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
@@ -551,65 +710,36 @@ export function InstructionsForm({ orgId, orgSlug, paymentsActive, initial, docu
             {documentsSlot}
           </Box>
         </Section>
-      </Stack>
-
-      {dirty && (
-        <Paper
-          elevation={8}
-          role="region"
-          aria-label={t("unsavedChanges")}
-          sx={{
-            // Sticky inside the form column: never slides under the sidebar on narrow screens.
-            position: "sticky",
-            bottom: 24,
-            gridColumn: { md: 2 },
-            justifySelf: "center",
-            zIndex: (t) => t.zIndex.appBar,
-            px: 2.5,
-            py: 1.5,
-            width: "min(640px, 100%)",
-            display: "flex",
-            alignItems: "center",
-            gap: 2,
-            flexWrap: "wrap",
-            borderRadius: 3,
-          }}
-        >
-          <Box sx={{ flex: 1, minWidth: 180 }}>
-            {error ? (
-              <Alert severity="error" sx={{ py: 0 }}>
-                {error}
-              </Alert>
-            ) : (
-              <Typography variant="body2">{t("youHaveUnsavedChanges")}</Typography>
-            )}
-          </Box>
-          <Button
-            color="inherit"
-            disabled={isPending}
-            onClick={() => {
-              setForm(saved);
-              setError(null);
-            }}
-          >
-            Descartar
-          </Button>
-          <Button variant="contained" color="secondary" onClick={handleSave} disabled={isPending}>
-            {isPending ? t("saving") : t("saveChanges")}
-          </Button>
-        </Paper>
       )}
 
-      <Snackbar
-        open={toast}
-        autoHideDuration={3500}
-        onClose={() => setToast(false)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-      >
-        <Alert severity="success" variant="filled" onClose={() => setToast(false)}>
-          {t("savedTheAiAlready")}
-        </Alert>
-      </Snackbar>
-    </Box>
+      <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}>
+        <Button color="inherit" startIcon={<ArrowLeft size={16} />} disabled={!prev} onClick={() => prev && goTo(prev.id)}>
+          {t("back")}
+        </Button>
+        {next ? (
+          <Button variant="contained" color="secondary" endIcon={<ArrowRight size={16} />} onClick={() => goTo(next.id)}>
+            {t("nextStep", { step: t(`section_${next.id}`) })}
+          </Button>
+        ) : (
+          <Button
+            variant="contained"
+            endIcon={<ArrowRight size={16} />}
+            onClick={() => window.dispatchEvent(new CustomEvent(AGENT_OPEN_TEST_EVENT))}
+          >
+            {t("finishAndTest")}
+          </Button>
+        )}
+      </Stack>
+    </Stack>
   );
+}
+
+function isBlankService(r: ServiceDraft): boolean {
+  return !r.name.trim() && !r.price.trim() && !r.duration.trim() && !r.capacity.trim() && !r.description.trim();
+}
+
+/** Copies ids the server just assigned onto rows the user kept editing meanwhile (matched by row key). */
+function mergeIds(current: ServiceDraft[], stored: ServiceDraft[]): ServiceDraft[] {
+  const byKey = new Map(stored.map((r) => [r.key, r.id]));
+  return current.map((r) => (r.id ? r : { ...r, id: byKey.get(r.key) }));
 }

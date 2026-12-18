@@ -7,3 +7,6 @@ export type AgentTab = (typeof AGENT_TABS)[number];
 export function normalizeAgentTab(tab: string | undefined): AgentTab {
   return tab === "testar" ? "testar" : "instrucoes";
 }
+
+/** Fired by "Concluir e testar" in the instructions form: shows the test chat (a tab on small screens). */
+export const AGENT_OPEN_TEST_EVENT = "inboxy:agent-open-test";

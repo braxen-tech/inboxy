@@ -102,19 +102,76 @@ export function formatServiceLines(services: KnowledgeService[]): string {
     .join("\n");
 }
 
+/** Tone of voice picked on the agent screen; each one becomes an instruction the AI reads. */
+export const AGENT_TONES = ["proximo", "profissional", "descontraido"] as const;
+export type AgentTone = (typeof AGENT_TONES)[number];
+
+export const TONE_INSTRUCTIONS: Record<AgentTone, string> = {
+  proximo: 'Trate o cliente por "você", com frases curtas e calorosas.',
+  profissional: "Seja formal e direto, sem gírias nem emoji.",
+  descontraido: "Seja leve e simpático, com gírias comuns e emoji com moderação.",
+};
+
+export interface FaqItem {
+  q: string;
+  a: string;
+}
+
+/** Structured extras kept in organizations.knowledge_profile next to the text fields. */
+export interface KnowledgeExtras {
+  tone?: AgentTone;
+  faq?: FaqItem[];
+}
+
+export const MAX_FAQ_ITEMS = 50;
+export const FAQ_QUESTION_MAX_CHARS = 300;
+export const FAQ_ANSWER_MAX_CHARS = 2_000;
+
+function isTone(value: unknown): value is AgentTone {
+  return typeof value === "string" && (AGENT_TONES as readonly string[]).includes(value);
+}
+
+/** Tone and FAQ from the stored profile; questions without an answer (or the reverse) are dropped. */
+export function normalizeKnowledgeExtras(input: unknown): KnowledgeExtras {
+  const out: KnowledgeExtras = {};
+  if (!input || typeof input !== "object") return out;
+  const raw = input as { tone?: unknown; faq?: unknown };
+  if (isTone(raw.tone)) out.tone = raw.tone;
+  if (Array.isArray(raw.faq)) {
+    const faq = raw.faq
+      .filter((x): x is { q: unknown; a: unknown } => Boolean(x) && typeof x === "object")
+      .map((x) => ({
+        q: typeof x.q === "string" ? x.q.trim().slice(0, FAQ_QUESTION_MAX_CHARS) : "",
+        a: typeof x.a === "string" ? x.a.trim().slice(0, FAQ_ANSWER_MAX_CHARS) : "",
+      }))
+      .filter((x) => x.q && x.a)
+      .slice(0, MAX_FAQ_ITEMS);
+    if (faq.length) out.faq = faq;
+  }
+  return out;
+}
+
 /**
- * Markdown the agent reads: one section per filled field, in the form's order.
- * The services table and its notes share the "Serviços e preços" section.
+ * Markdown the agent reads: tone first, then one section per filled field in the form's order, with the
+ * FAQ just before "Outras informações". The services table and its notes share the "Serviços e preços" section.
  */
-export function compileKnowledgeProfile(profile: KnowledgeProfile, services: KnowledgeService[] = []): string {
+export function compileKnowledgeProfile(
+  profile: KnowledgeProfile,
+  services: KnowledgeService[] = [],
+  extras: KnowledgeExtras = {},
+): string {
   const serviceLines = formatServiceLines(services);
-  return KNOWLEDGE_FIELDS.map((f) => {
+  const sections: string[] = [];
+  if (extras.tone) sections.push(`## Tom de voz\n${TONE_INSTRUCTIONS[extras.tone]}`);
+  for (const f of KNOWLEDGE_FIELDS) {
+    if (f.key === "other" && extras.faq?.length) {
+      sections.push(`## Perguntas frequentes\n${extras.faq.map((x) => `P: ${x.q}\nR: ${x.a}`).join("\n\n")}`);
+    }
     const text = profile[f.key]?.trim() ?? "";
     const body = f.key === "services" ? [serviceLines, text].filter(Boolean).join("\n\n") : text;
-    return body ? `## ${f.heading}\n${body}` : "";
-  })
-    .filter(Boolean)
-    .join("\n\n");
+    if (body) sections.push(`## ${f.heading}\n${body}`);
+  }
+  return sections.join("\n\n");
 }
 
 /**

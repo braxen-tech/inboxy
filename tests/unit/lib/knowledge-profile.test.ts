@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   compileKnowledgeProfile,
   initialKnowledgeProfile,
+  normalizeKnowledgeExtras,
   normalizeKnowledgeProfile,
+  TONE_INSTRUCTIONS,
 } from "@/lib/knowledge-profile";
 
 describe("knowledge profile", () => {
@@ -43,5 +45,33 @@ describe("compileKnowledgeProfile with the services table", () => {
     expect(compileKnowledgeProfile({}, [{ name: "Consulta", priceCents: 15000 }])).toBe(
       "## Serviços e preços\n- Consulta: R$ 150,00",
     );
+  });
+});
+
+describe("tone and FAQ", () => {
+  it("keeps a known tone and complete questions only", () => {
+    expect(
+      normalizeKnowledgeExtras({
+        tone: "profissional",
+        faq: [{ q: " Tem certificado? ", a: " Sim. " }, { q: "Sem resposta", a: "" }, { a: "sem pergunta" }, "x"],
+      }),
+    ).toEqual({ tone: "profissional", faq: [{ q: "Tem certificado?", a: "Sim." }] });
+    expect(normalizeKnowledgeExtras({ tone: "gritando", faq: "x" })).toEqual({});
+    expect(normalizeKnowledgeExtras(null)).toEqual({});
+  });
+
+  it("puts the tone first and the FAQ before other information", () => {
+    const text = compileKnowledgeProfile({ hours: "9h", other: "Wi-fi" }, [], {
+      tone: "proximo",
+      faq: [{ q: "Tem estacionamento?", a: "Sim, conveniado." }],
+    });
+    expect(text).toBe(
+      `## Tom de voz\n${TONE_INSTRUCTIONS.proximo}\n\n## Horário de funcionamento\n9h\n\n` +
+        "## Perguntas frequentes\nP: Tem estacionamento?\nR: Sim, conveniado.\n\n## Outras informações\nWi-fi",
+    );
+  });
+
+  it("adds the FAQ even when other information is empty", () => {
+    expect(compileKnowledgeProfile({}, [], { faq: [{ q: "A", a: "B" }] })).toBe("## Perguntas frequentes\nP: A\nR: B");
   });
 });
