@@ -266,6 +266,10 @@ Variáveis em Vercel:
     acesso (status `refunded`). A taxa da plataforma não volta sozinha no reembolso.
   - Cupons ficam na conta do criador. Contas conectadas criadas antes da cobrança direta (com a plataforma pagando
     as taxas) não mudam de configuração: precisam ser recriadas.
+  - Cupom com "Vale para" um produto ou curso (migração `00087`): como o preço é criado a cada checkout (sem produto
+    fixo na Stripe), a Stripe não consegue limitar o cupom. Esse cupom não ganha código digitável na Stripe: vale só
+    pelo link da página do item com `?cupom=CÓDIGO`, conferido no servidor (`checkoutDiscountFor`, `src/lib/discounts.ts`).
+    Cupons de "Todos os produtos" continuam digitáveis no checkout. A IA da loja recebe os cupons ativos e o link certo.
   - Oferta extra no checkout (order bump, tabela `checkout_extras`, migração `00076`): em qualquer produto digital
     ou curso (mentorias incluídas), o criador escolhe até 2 outros itens ativos e com preço, de pagamento único ou
     assinatura, com preço especial opcional (menor que o normal; em assinatura vale para todas as cobranças). A Stripe

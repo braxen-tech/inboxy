@@ -1694,7 +1694,8 @@
     "usageLimitAlreadyReached": "Usage limit already reached.",
     "aDiscountThatWas": "A discount that was already used can’t be deleted.",
     "couldnTLoadDiscounts": "Couldn’t load discounts.",
-    "codeExists": "Code \"{code}\" already exists."
+    "codeExists": "Code \"{code}\" already exists.",
+    "productNotFound": "Product not found."
   },
   "courseErrors": {
     "invalidData": "Invalid data.",
@@ -1974,7 +1975,28 @@
     "noExpiry": "No expiry",
     "delete": "Delete",
     "deactivate": "Deactivate",
-    "activate": "Activate"
+    "activate": "Activate",
+    "title": "Coupons",
+    "subtitle": "Discount codes for your store. The AI knows the active coupons and only offers what is here.",
+    "colCode": "Code",
+    "colDiscount": "Discount",
+    "colAppliesTo": "Applies to",
+    "colValidity": "Valid",
+    "allProducts": "All products",
+    "removedProduct": "Removed product",
+    "expired": "Expired",
+    "exhausted": "Used up",
+    "until": "Until {date}",
+    "toggle": "Turn {code} on or off",
+    "deleteCode": "Delete {code}",
+    "copyCode": "Copy {code}",
+    "copied": "Copied",
+    "codeLabel": "Code",
+    "codeHelp": "Letters, numbers, - and _. This is what the customer types.",
+    "appliesTo": "Applies to",
+    "appliesToAllHelp": "The customer types the code on the payment screen of any product.",
+    "appliesToOneHelp": "Only valid on this product. Share its page link with ?cupom=CODE at the end (the AI already sends it that way); the code does not work on other products.",
+    "descriptionHelp": "Only for you. E.g. which campaign it came from."
   },
   "lessonEditor": {
     "lessonDetails": "Lesson details",

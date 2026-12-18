@@ -173,13 +173,20 @@ async function handleCheckoutCompleted(
   const buyerEmail = normalizeBuyerEmail(session.customer_details?.email);
   const buyerName = session.customer_details?.name ?? null;
 
-  // Increment uses_count for any applied promotion code
-  const appliedPromoCodeId = (session.discounts as Array<{ promotion_code?: string | { id: string } }> | null)?.[0]?.promotion_code;
+  // Increment uses_count for the applied promotion code, or the coupon when one limited to an item was applied.
+  const applied = (session.discounts as Array<{ promotion_code?: string | { id: string } | null; coupon?: string | { id: string } | null }> | null)?.[0];
+  const idOf = (v: string | { id: string } | null | undefined) => (typeof v === "string" ? v : v?.id);
+  const appliedPromoCodeId = idOf(applied?.promotion_code);
+  const appliedCouponId = idOf(applied?.coupon);
   if (appliedPromoCodeId) {
-    const promoId = typeof appliedPromoCodeId === "string" ? appliedPromoCodeId : appliedPromoCodeId.id;
-    await db.rpc("increment_discount_uses", { promo_code_id: promoId }).then(
+    await db.rpc("increment_discount_uses", { promo_code_id: appliedPromoCodeId }).then(
       () => {},
       () => {}, // best-effort — don't fail the webhook
+    );
+  } else if (appliedCouponId) {
+    await db.rpc("increment_discount_uses_by_coupon", { coupon_id: appliedCouponId }).then(
+      () => {},
+      () => {},
     );
   }
 

@@ -6,6 +6,7 @@ import { buildStoreKnowledge, storeAssistantPrompt, type KnowledgeCourse, type K
 import { newPublicKey } from "@/application/services/web-chat";
 import type { WebChatConfig } from "@/application/services/channel-connections";
 import { logger } from "@/lib/logger";
+import { couponsForAgent, type DiscountRow } from "@/lib/discounts";
 
 /**
  * The AI on a creator's store: what it knows (loaded fresh on every reply, so a new price or course is known at
@@ -34,7 +35,7 @@ export async function loadStoreAssistantContext(db: SupabaseClient, org: OrgRow)
   const page = parseStorePage(org.store_page);
   if (!page) return null;
 
-  const [{ data: products, error: productsError }, { data: courses, error: coursesError }] = await Promise.all([
+  const [{ data: products, error: productsError }, { data: courses, error: coursesError }, { data: coupons }] = await Promise.all([
     db
       .from("digital_products")
       .select("id, title, description, price_brl, payment_type, billing_cycle")
@@ -51,6 +52,14 @@ export async function loadStoreAssistantContext(db: SupabaseClient, org: OrgRow)
       .is("archived_at", null)
       .order("created_at", { ascending: true })
       .limit(40),
+    db
+      .from("store_discounts")
+      .select(
+        "id, code, percent_off, amount_off_brl, max_uses, uses_count, expires_at, active, applies_to_kind, applies_to_id, stripe_coupon_id, stripe_promo_code_id",
+      )
+      .eq("organization_id", org.id)
+      .eq("active", true)
+      .limit(30),
   ]);
   if (productsError || coursesError) {
     // Answer without the catalog rather than not at all; the AI still has the page and its own instructions.
@@ -64,7 +73,13 @@ export async function loadStoreAssistantContext(db: SupabaseClient, org: OrgRow)
     products: (products ?? []) as KnowledgeProduct[],
     courses: ((courses ?? []) as CourseRow[]).map(toKnowledgeCourse),
   });
-  return { prompt: storeAssistantPrompt(page), knowledge };
+  // Active coupons, with the link that applies each limited one to its item (the AI never invents discounts).
+  const targets = new Map<string, { title: string; url: string }>([
+    ...((products ?? []) as KnowledgeProduct[]).map((p) => [`product:${p.id}`, { title: p.title, url: `${storeUrl}/p/${p.id}` }] as const),
+    ...((courses ?? []) as KnowledgeProduct[]).map((c) => [`course:${c.id}`, { title: c.title, url: `${storeUrl}/c/${c.id}` }] as const),
+  ]);
+  const couponText = couponsForAgent((coupons ?? []) as DiscountRow[], targets);
+  return { prompt: storeAssistantPrompt(page), knowledge: [knowledge, couponText].filter(Boolean).join("\n\n") || null };
 }
 
 type LessonRow = { title: string; lesson_type: string | null; position: number | null; published: boolean | null };

@@ -13,6 +13,7 @@ import { recurringFor, storeReturnUrls } from "@/lib/store-checkout";
 import { hasFeature } from "@/lib/plans";
 import { billingInterval, encodeExtras, MAX_CHECKOUT_EXTRAS, pickSelected, type BillingInterval, type ExtraKind } from "@/lib/checkout-extras";
 import { getCheckoutExtras } from "@/application/services/checkout-extras";
+import { checkoutDiscountFor, normalizeCouponCode, type DiscountRow, type DiscountTargetKind } from "@/lib/discounts";
 
 async function e(key: string): Promise<string> {
   const t = await getTranslations("storeErrors");
@@ -24,6 +25,47 @@ const checkoutSchema = z.object({
   itemId: z.uuid(),
   discountPromoCodeId: z.string().trim().max(100).regex(/^promo_[A-Za-z0-9]+$/).optional(),
 });
+
+const couponCodeSchema = z.string().trim().max(40).regex(/^[A-Za-z0-9_-]+$/);
+
+/**
+ * The discount a checkout gets: a code from the link (?cupom=CODE) wins over the banner's promotion code. Both
+ * are checked against the coupon table, so a coupon limited to another item, inactive or expired is ignored.
+ */
+async function resolveCheckoutDiscount(
+  db: ReturnType<typeof getAdminClient>,
+  orgId: string,
+  target: { kind: DiscountTargetKind; id: string },
+  promoCodeId?: string,
+  couponCode?: string,
+): Promise<{ discountPromoCodeId?: string; discountCouponId?: string }> {
+  const columns =
+    "id, code, percent_off, amount_off_brl, max_uses, uses_count, expires_at, active, applies_to_kind, applies_to_id, stripe_coupon_id, stripe_promo_code_id";
+  const candidates: (DiscountRow | null)[] = [];
+  if (couponCode && couponCodeSchema.safeParse(couponCode).success) {
+    const { data } = await db
+      .from("store_discounts")
+      .select(columns)
+      .eq("organization_id", orgId)
+      .eq("code", normalizeCouponCode(couponCode)) // stored upper-case
+      .maybeSingle();
+    candidates.push(data as DiscountRow | null);
+  }
+  if (promoCodeId) {
+    const { data } = await db
+      .from("store_discounts")
+      .select(columns)
+      .eq("organization_id", orgId)
+      .eq("stripe_promo_code_id", promoCodeId)
+      .maybeSingle();
+    candidates.push(data as DiscountRow | null);
+  }
+  for (const d of candidates) {
+    const picked = checkoutDiscountFor(d, target);
+    if (picked) return "promoCodeId" in picked ? { discountPromoCodeId: picked.promoCodeId } : { discountCouponId: picked.couponId };
+  }
+  return {};
+}
 
 function invalidCheckout(orgSlug: string, itemId: string, discountPromoCodeId?: string) {
   return !checkoutSchema.safeParse({ orgSlug, itemId, discountPromoCodeId: discountPromoCodeId || undefined }).success;
@@ -158,7 +200,13 @@ export async function createDirectCheckout(orgSlug: string, blockId: string) {
 }
 
 /** Creates a Stripe Checkout Session for a digital product. */
-export async function createDigitalProductCheckout(orgSlug: string, productId: string, discountPromoCodeId?: string, extraKeys?: string[]) {
+export async function createDigitalProductCheckout(
+  orgSlug: string,
+  productId: string,
+  discountPromoCodeId?: string,
+  extraKeys?: string[],
+  couponCode?: string,
+) {
   if (invalidCheckout(orgSlug, productId, discountPromoCodeId)) return { error: await e("invalidProduct") };
   const result = await getActiveStripeOrg(orgSlug);
   if ("error" in result) return result;
@@ -197,7 +245,7 @@ export async function createDigitalProductCheckout(orgSlug: string, productId: s
     mode: product.payment_type === "recurring" || extras.some((x) => x.interval) ? "subscription" : "payment",
     ...storeReturnUrls(orgSlug, undefined, org.activeDomain),
     branding: org.branding,
-    ...(discountPromoCodeId ? { discountPromoCodeId } : {}),
+    ...(await resolveCheckoutDiscount(db, org.id, { kind: "product", id: product.id }, discountPromoCodeId, couponCode)),
   });
 
   if (!checkoutResult.ok) {
@@ -209,7 +257,13 @@ export async function createDigitalProductCheckout(orgSlug: string, productId: s
 }
 
 /** Creates a Stripe Checkout Session for a course enrollment. */
-export async function createCourseCheckout(orgSlug: string, courseId: string, discountPromoCodeId?: string, extraKeys?: string[]) {
+export async function createCourseCheckout(
+  orgSlug: string,
+  courseId: string,
+  discountPromoCodeId?: string,
+  extraKeys?: string[],
+  couponCode?: string,
+) {
   if (invalidCheckout(orgSlug, courseId, discountPromoCodeId)) return { error: await e("invalidCourse") };
   const result = await getActiveStripeOrg(orgSlug);
   if ("error" in result) return result;
@@ -242,7 +296,7 @@ export async function createCourseCheckout(orgSlug: string, courseId: string, di
     mode: course.payment_type === "recurring" || extras.some((x) => x.interval) ? "subscription" : "payment",
     ...storeReturnUrls(orgSlug, undefined, org.activeDomain),
     branding: org.branding,
-    ...(discountPromoCodeId ? { discountPromoCodeId } : {}),
+    ...(await resolveCheckoutDiscount(db, org.id, { kind: "course", id: course.id }, discountPromoCodeId, couponCode)),
   });
 
   if (!checkoutResult.ok) {

@@ -18,7 +18,7 @@ export class StripePaymentAdapter implements PaymentGateway {
   async createCheckoutSession(
     input: CheckoutInput,
   ): Promise<Result<CheckoutResult, PaymentError>> {
-    const { stripeAccountId, lineItems, metadata, discountPromoCodeId, allowPromoCodes } = input;
+    const { stripeAccountId, lineItems, metadata, discountPromoCodeId, discountCouponId, allowPromoCodes } = input;
     const hasRecurringItem = lineItems.some((i) => i.recurring);
     const mode = hasRecurringItem ? "subscription" : (input.mode ?? "payment");
 
@@ -95,6 +95,8 @@ export class StripePaymentAdapter implements PaymentGateway {
           : {}),
         ...(discountPromoCodeId
           ? { discounts: [{ promotion_code: discountPromoCodeId }] }
+          : discountCouponId
+            ? { discounts: [{ coupon: discountCouponId }] }
           : (allowPromoCodes ?? true)
             ? { allow_promotion_codes: true }
             : {}),

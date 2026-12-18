@@ -37,13 +37,15 @@ export function BuyButton({
 
   function buy() {
     setError(null);
+    // A coupon in the link (?cupom=CODE) is checked on the server against this item.
+    const couponCode = new URLSearchParams(window.location.search).get("cupom") ?? undefined;
     window.posthog?.capture("store_checkout_started", { orgSlug, kind: target.kind, id: target.id, extras: extraKeys.length });
     start(async () => {
       const r =
         target.kind === "product"
-          ? await createDigitalProductCheckout(orgSlug, target.id, promoCodeId, extraKeys)
+          ? await createDigitalProductCheckout(orgSlug, target.id, promoCodeId, extraKeys, couponCode)
           : target.kind === "course"
-            ? await createCourseCheckout(orgSlug, target.id, promoCodeId, extraKeys)
+            ? await createCourseCheckout(orgSlug, target.id, promoCodeId, extraKeys, couponCode)
             : await createDirectCheckout(orgSlug, target.id);
       if ("url" in r && r.url) window.location.href = r.url;
       else setError(("error" in r && r.error) || t("checkoutError"));

@@ -1,314 +1,378 @@
 "use client";
-import { useTranslations } from "next-intl";
 
 import { useState, useTransition } from "react";
-import { Percent, Trash2, PowerOff, Power, Plus, Tag, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { MaskedInput } from "@/components/ui/masked-input";
-import { parseBrl } from "@/lib/masks";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { createDiscount, deactivateDiscount, reactivateDiscount, deleteDiscount, listDiscounts } from "./actions";
+import { useTranslations } from "next-intl";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
+import Drawer from "@mui/material/Drawer";
+import IconButton from "@mui/material/IconButton";
+import InputAdornment from "@mui/material/InputAdornment";
+import MenuItem from "@mui/material/MenuItem";
+import Paper from "@mui/material/Paper";
+import Stack from "@mui/material/Stack";
+import Switch from "@mui/material/Switch";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import TextField from "@mui/material/TextField";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
+import Typography from "@mui/material/Typography";
+import { Copy, Plus, Trash2, X } from "lucide-react";
+import { maskBrl, parseBrl } from "@/lib/masks";
+import { discountStatus, formatDiscountValue, type DiscountTargetKind } from "@/lib/discounts";
+import { createDiscount, deactivateDiscount, deleteDiscount, listDiscounts, reactivateDiscount } from "./actions";
 
-interface Discount {
+export interface Discount {
   id: string;
   code: string;
   description: string | null;
   percent_off: number | null;
-  amount_off_brl: number | null;
+  amount_off_brl: number | string | null;
   max_uses: number | null;
   uses_count: number;
   expires_at: string | null;
   active: boolean;
+  applies_to_kind: DiscountTargetKind | null;
+  applies_to_id: string | null;
+}
+
+export interface CouponTarget {
+  kind: DiscountTargetKind;
+  id: string;
+  title: string;
 }
 
 interface Props {
   orgSlug: string;
   initialDiscounts: Discount[];
+  targets: CouponTarget[];
 }
 
-function formatDiscount(d: Discount) {
-  if (d.percent_off) return `${d.percent_off}% off`;
-  if (d.amount_off_brl)
-    return `R$ ${Number(d.amount_off_brl).toFixed(2).replace(".", ",")} off`;
-  return "—";
+interface Draft {
+  code: string;
+  description: string;
+  type: "percent" | "amount";
+  percent: string;
+  amount: string;
+  maxUses: string;
+  expiresAt: string;
+  appliesTo: string; // "" = all, else "kind:id"
 }
 
-export default function DiscountsClient({ orgSlug, initialDiscounts }: Props) {
+const EMPTY: Draft = { code: "", description: "", type: "percent", percent: "", amount: "", maxUses: "", expiresAt: "", appliesTo: "" };
+
+export default function DiscountsClient({ orgSlug, initialDiscounts, targets }: Props) {
   const t = useTranslations("discounts");
   const [discounts, setDiscounts] = useState<Discount[]>(initialDiscounts);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [deleting, setDeleting] = useState<Discount | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
 
-  const [code, setCode] = useState("");
-  const [description, setDescription] = useState("");
-  const [discountType, setDiscountType] = useState<"percent" | "amount">("percent");
-  const [percentOff, setPercentOff] = useState("");
-  const [amountOff, setAmountOff] = useState("");
-  const [maxUses, setMaxUses] = useState("");
-  const [expiresAt, setExpiresAt] = useState("");
+  const targetName = new Map(targets.map((x) => [`${x.kind}:${x.id}`, x.title]));
+  const now = new Date();
 
-  async function refreshList() {
+  async function refresh() {
     const list = await listDiscounts(orgSlug);
     if ("data" in list) setDiscounts(list.data as Discount[]);
   }
 
-  function resetForm() {
-    setCode(""); setDescription(""); setPercentOff(""); setAmountOff(""); setMaxUses(""); setExpiresAt("");
-    setShowForm(false); setError(null);
-  }
-
-  function handleCreate() {
-    setError(null);
+  function create(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+    const [kind, id] = draft.appliesTo ? (draft.appliesTo.split(":") as [DiscountTargetKind, string]) : [null, null];
     startTransition(async () => {
       const res = await createDiscount(orgSlug, {
-        code,
-        description: description || undefined,
-        percentOff: discountType === "percent" && percentOff ? Number(percentOff) : undefined,
-        amountOffBrl: discountType === "amount" && amountOff ? parseBrl(amountOff) : undefined,
-        maxUses: maxUses ? Number(maxUses) : undefined,
-        expiresAt: expiresAt || undefined,
+        code: draft.code,
+        description: draft.description || undefined,
+        percentOff: draft.type === "percent" && draft.percent ? Number(draft.percent) : undefined,
+        amountOffBrl: draft.type === "amount" && draft.amount ? parseBrl(draft.amount) : undefined,
+        maxUses: draft.maxUses ? Number(draft.maxUses) : undefined,
+        expiresAt: draft.expiresAt ? new Date(`${draft.expiresAt}T23:59:59`).toISOString() : undefined,
+        appliesTo: kind && id ? { kind, id } : null,
       });
-      if ("error" in res) { setError(res.error ?? t("unknownError")); return; }
-      await refreshList();
-      resetForm();
+      if ("error" in res && res.error) {
+        setFormError(res.error);
+        return;
+      }
+      await refresh();
+      setOpen(false);
+      setDraft(EMPTY);
     });
   }
 
-  function handleDeactivate(id: string) {
+  function toggle(d: Discount, on: boolean) {
+    setError(null);
+    setDiscounts((list) => list.map((x) => (x.id === d.id ? { ...x, active: on } : x)));
     startTransition(async () => {
-      const res = await deactivateDiscount(orgSlug, id);
-      if ("error" in res) { setError(res.error ?? t("unknownError")); return; }
-      setDiscounts((prev) => prev.map((d) => d.id === id ? { ...d, active: false } : d));
+      const res = on ? await reactivateDiscount(orgSlug, d.id) : await deactivateDiscount(orgSlug, d.id);
+      if ("error" in res && res.error) setError(res.error);
+      await refresh();
     });
   }
 
-  function handleReactivate(id: string) {
+  function confirmDelete() {
+    if (!deleting) return;
+    const d = deleting;
     startTransition(async () => {
-      const res = await reactivateDiscount(orgSlug, id);
-      if ("error" in res) { setError(res.error ?? t("unknownError")); return; }
-      setDiscounts((prev) => prev.map((d) => d.id === id ? { ...d, active: true } : d));
+      const res = await deleteDiscount(orgSlug, d.id);
+      setDeleting(null);
+      if ("error" in res && res.error) setError(res.error);
+      await refresh();
     });
   }
 
-  function handleDelete(id: string) {
-    const d = discounts.find((x) => x.id === id);
-    if (!window.confirm(t("confirmDelete", { code: d?.code ?? "" }))) return;
-    startTransition(async () => {
-      const res = await deleteDiscount(orgSlug, id);
-      if ("error" in res) { setError(res.error ?? t("unknownError")); return; }
-      setDiscounts((prev) => prev.filter((d) => d.id !== id));
-    });
+  async function copy(code: string) {
+    await navigator.clipboard?.writeText(code).catch(() => {});
+    setCopied(code);
+    setTimeout(() => setCopied((c) => (c === code ? null : c)), 1500);
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Tag className="size-5 text-muted-foreground" />
-          <h2 className="text-lg font-semibold">Descontos</h2>
+    <Stack spacing={3}>
+      <Stack direction="row" sx={{ alignItems: "flex-start", justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}>
+        <div>
+          <Typography variant="h5" component="h1">
+            {t("title")}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, maxWidth: 640 }}>
+            {t("subtitle")}
+          </Typography>
         </div>
-        <Button size="sm" onClick={() => setShowForm((v) => !v)}>
-          <Plus className="size-4 mr-1" /> {t("newDiscount")}
+        <Button variant="contained" startIcon={<Plus size={16} />} onClick={() => setOpen(true)}>
+          {t("newDiscount")}
         </Button>
-      </div>
+      </Stack>
 
-      {showForm && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("createDiscount")}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <Label>{t("code")}</Label>
-                <Input
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
-                  placeholder="VERAO20"
-                  maxLength={20}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>{t("description")}</Label>
-                <Input
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder={t("summerSale")}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label>{t("discountType")}</Label>
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={discountType === "percent" ? "default" : "outline"}
-                  onClick={() => setDiscountType("percent")}
-                >
-                  <Percent className="size-3 mr-1" /> Percentual
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={discountType === "amount" ? "default" : "outline"}
-                  onClick={() => setDiscountType("amount")}
-                >
-                  {t("rFixedAmount")}
-                </Button>
-              </div>
-            </div>
-
-            {discountType === "percent" ? (
-              <div className="space-y-1">
-                <Label>{t("discountPercentage")}</Label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={percentOff}
-                    onChange={(e) => setPercentOff(e.target.value)}
-                    placeholder="20"
-                    className="w-32"
-                  />
-                  <span className="text-sm text-muted-foreground">%</span>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-1">
-                <Label>{t("discountAmountR")}</Label>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-muted-foreground">R$</span>
-                  <MaskedInput
-                    mask="brl"
-                    value={amountOff}
-                    onValueChange={setAmountOff}
-                    placeholder="50,00"
-                    className="w-32"
-                  />
-                </div>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <Label>{t("usageLimit")}</Label>
-                <Input
-                  type="number"
-                  min={1}
-                  value={maxUses}
-                  onChange={(e) => setMaxUses(e.target.value)}
-                  placeholder={t("unlimited")}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>{t("expiresOn")}</Label>
-                <Input
-                  type="datetime-local"
-                  value={expiresAt}
-                  onChange={(e) => setExpiresAt(e.target.value)}
-                />
-              </div>
-            </div>
-
-            {error && <p className="text-sm text-destructive">{error}</p>}
-
-            <div className="flex gap-2">
-              <Button onClick={handleCreate} disabled={pending}>
-                {pending ? <Loader2 className="size-4 animate-spin mr-1" /> : null}
-                {t("createDiscount")}
-              </Button>
-              <Button variant="outline" onClick={resetForm}>{t("cancel")}</Button>
-            </div>
-          </CardContent>
-        </Card>
+      {error && (
+        <Alert severity="error" onClose={() => setError(null)}>
+          {error}
+        </Alert>
       )}
-
-      {error && !showForm && <p className="text-sm text-destructive">{error}</p>}
 
       {discounts.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-muted-foreground">
-            <Tag className="mx-auto size-10 opacity-30 mb-3" />
-            <p className="text-sm">{t("noDiscountsYet")}</p>
-            <p className="text-xs mt-1">{t("createACodeAnd")}</p>
-            <p className="text-xs mt-1">
-              {t("tipLinkTheDiscount")}
-            </p>
-          </CardContent>
-        </Card>
+        <Paper variant="outlined" sx={{ p: 5, textAlign: "center", borderStyle: "dashed" }}>
+          <Typography variant="body2" sx={{ fontWeight: 500 }}>
+            {t("noDiscountsYet")}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            {t("createACodeAnd")}
+          </Typography>
+        </Paper>
       ) : (
-        <div className="space-y-3">
-          {discounts.map((d) => (
-            <Card key={d.id} className={d.active ? "" : "opacity-60"}>
-              <CardContent className="py-3 flex items-center gap-4">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono font-bold text-sm">{d.code}</span>
-                    <Badge variant={d.active ? "default" : "secondary"}>
-                      {d.active ? t("active") : t("inactive")}
-                    </Badge>
-                    <span className="text-sm font-medium text-green-600">{formatDiscount(d)}</span>
-                  </div>
-                  <div className="flex gap-3 mt-1 text-xs text-muted-foreground flex-wrap">
-                    {d.description && <span>{d.description}</span>}
-                    <span>{d.uses_count}{d.max_uses ? `/${d.max_uses}` : ""} usos</span>
-                    {d.expires_at && (
-                      <span>
-                        {t("expiresOn")}{" "}
-                        {new Date(d.expires_at).toLocaleDateString("pt-BR", {
-                          day: "2-digit", month: "2-digit", year: "numeric",
-                        })}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div className="flex gap-1 shrink-0">
-                  {d.active ? (
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      title={t("deactivate")}
-                      disabled={pending}
-                      onClick={() => handleDeactivate(d.id)}
-                    >
-                      <PowerOff className="size-4" />
-                    </Button>
-                  ) : (
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      title="Reativar"
-                      disabled={pending}
-                      onClick={() => handleReactivate(d.id)}
-                    >
-                      <Power className="size-4 text-green-600" />
-                    </Button>
-                  )}
-                  {d.uses_count === 0 && (
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      title={t("delete")}
-                      disabled={pending}
-                      onClick={() => handleDelete(d.id)}
-                      className="text-destructive hover:text-destructive"
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <TableContainer component={Paper} variant="outlined">
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <TableCell>{t("colCode")}</TableCell>
+                <TableCell>{t("colDiscount")}</TableCell>
+                <TableCell>{t("colAppliesTo")}</TableCell>
+                <TableCell>{t("uses")}</TableCell>
+                <TableCell>{t("colValidity")}</TableCell>
+                <TableCell>{t("active")}</TableCell>
+                <TableCell align="right" />
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {discounts.map((d) => {
+                const status = discountStatus({ ...d, stripe_coupon_id: null, stripe_promo_code_id: null }, now);
+                const target = d.applies_to_kind ? targetName.get(`${d.applies_to_kind}:${d.applies_to_id}`) : null;
+                return (
+                  <TableRow key={d.id} hover>
+                    <TableCell>
+                      <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+                        <Typography variant="body2" sx={{ fontFamily: "monospace", fontWeight: 600 }}>
+                          {d.code}
+                        </Typography>
+                        <IconButton size="small" aria-label={t("copyCode", { code: d.code })} onClick={() => copy(d.code)}>
+                          <Copy size={14} />
+                        </IconButton>
+                        {copied === d.code && (
+                          <Typography variant="caption" color="success.main">
+                            {t("copied")}
+                          </Typography>
+                        )}
+                      </Stack>
+                      {d.description && (
+                        <Typography variant="caption" color="text.secondary">
+                          {d.description}
+                        </Typography>
+                      )}
+                    </TableCell>
+                    <TableCell>{formatDiscountValue(d)}</TableCell>
+                    <TableCell>
+                      {d.applies_to_kind ? (target ?? t("removedProduct")) : t("allProducts")}
+                    </TableCell>
+                    <TableCell>
+                      {d.uses_count ?? 0}
+                      {d.max_uses ? ` / ${d.max_uses}` : ""}
+                    </TableCell>
+                    <TableCell>
+                      {status === "expired" ? (
+                        <Chip size="small" label={t("expired")} />
+                      ) : status === "exhausted" ? (
+                        <Chip size="small" label={t("exhausted")} />
+                      ) : d.expires_at ? (
+                        t("until", { date: new Date(d.expires_at).toLocaleDateString("pt-BR") })
+                      ) : (
+                        t("noExpiry")
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Switch
+                        size="small"
+                        checked={d.active && status !== "expired" && status !== "exhausted"}
+                        disabled={pending || status === "expired" || status === "exhausted"}
+                        onChange={(e) => toggle(d, e.target.checked)}
+                        slotProps={{ input: { "aria-label": t("toggle", { code: d.code }) } }}
+                      />
+                    </TableCell>
+                    <TableCell align="right">
+                      {(d.uses_count ?? 0) === 0 && (
+                        <IconButton size="small" aria-label={t("deleteCode", { code: d.code })} onClick={() => setDeleting(d)}>
+                          <Trash2 size={16} />
+                        </IconButton>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
-    </div>
+
+      <Typography variant="caption" color="text.secondary">
+        {t("tipLinkTheDiscount")}
+      </Typography>
+
+      <Drawer anchor="right" open={open} onClose={() => setOpen(false)} slotProps={{ paper: { sx: { width: { xs: "100%", sm: 440 } } } }}>
+        <Box component="form" onSubmit={create} noValidate sx={{ p: 3, display: "flex", flexDirection: "column", gap: 2.5, height: "100%" }}>
+          <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
+            <Typography variant="h6">{t("newDiscount")}</Typography>
+            <IconButton aria-label={t("cancel")} onClick={() => setOpen(false)}>
+              <X size={18} />
+            </IconButton>
+          </Stack>
+          {formError && <Alert severity="error">{formError}</Alert>}
+          <TextField
+            label={t("codeLabel")}
+            placeholder="BLACK10"
+            value={draft.code}
+            onChange={(e) => setDraft((d) => ({ ...d, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "") }))}
+            helperText={t("codeHelp")}
+            required
+            autoFocus
+            slotProps={{ htmlInput: { maxLength: 30, style: { fontFamily: "monospace" } } }}
+          />
+          <Box>
+            <ToggleButtonGroup
+              exclusive
+              size="small"
+              value={draft.type}
+              onChange={(_, v: Draft["type"] | null) => v && setDraft((d) => ({ ...d, type: v }))}
+              sx={{ mb: 1.5 }}
+            >
+              <ToggleButton value="percent" sx={{ textTransform: "none" }}>
+                {t("percentage")}
+              </ToggleButton>
+              <ToggleButton value="amount" sx={{ textTransform: "none" }}>
+                {t("rFixedAmount")}
+              </ToggleButton>
+            </ToggleButtonGroup>
+            {draft.type === "percent" ? (
+              <TextField
+                fullWidth
+                label={t("discountPercentage")}
+                value={draft.percent}
+                onChange={(e) => setDraft((d) => ({ ...d, percent: e.target.value.replace(/\D/g, "").slice(0, 3) }))}
+                slotProps={{ input: { endAdornment: <InputAdornment position="end">%</InputAdornment> }, htmlInput: { inputMode: "numeric" } }}
+              />
+            ) : (
+              <TextField
+                fullWidth
+                label={t("discountAmountR")}
+                value={draft.amount}
+                onChange={(e) => setDraft((d) => ({ ...d, amount: maskBrl(e.target.value) }))}
+                slotProps={{ input: { startAdornment: <InputAdornment position="start">R$</InputAdornment> }, htmlInput: { inputMode: "decimal" } }}
+              />
+            )}
+          </Box>
+          <TextField
+            select
+            label={t("appliesTo")}
+            value={draft.appliesTo}
+            onChange={(e) => setDraft((d) => ({ ...d, appliesTo: e.target.value }))}
+            helperText={draft.appliesTo ? t("appliesToOneHelp") : t("appliesToAllHelp")}
+          >
+            <MenuItem value="">{t("allProducts")}</MenuItem>
+            {targets.map((x) => (
+              <MenuItem key={`${x.kind}:${x.id}`} value={`${x.kind}:${x.id}`}>
+                {x.title}
+              </MenuItem>
+            ))}
+          </TextField>
+          <Stack direction="row" spacing={2}>
+            <TextField
+              label={t("usageLimit")}
+              placeholder={t("unlimited")}
+              value={draft.maxUses}
+              onChange={(e) => setDraft((d) => ({ ...d, maxUses: e.target.value.replace(/\D/g, "") }))}
+              slotProps={{ htmlInput: { inputMode: "numeric" }, inputLabel: { shrink: true } }}
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              type="date"
+              label={t("expiresOn")}
+              value={draft.expiresAt}
+              onChange={(e) => setDraft((d) => ({ ...d, expiresAt: e.target.value }))}
+              slotProps={{ inputLabel: { shrink: true } }}
+              sx={{ flex: 1 }}
+            />
+          </Stack>
+          <TextField
+            label={t("description")}
+            placeholder={t("summerSale")}
+            value={draft.description}
+            onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
+            helperText={t("descriptionHelp")}
+            slotProps={{ htmlInput: { maxLength: 200 } }}
+          />
+          <Box sx={{ flex: 1 }} />
+          <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
+            <Button onClick={() => setOpen(false)}>{t("cancel")}</Button>
+            <Button type="submit" variant="contained" disabled={pending || !draft.code}>
+              {t("createDiscount")}
+            </Button>
+          </Stack>
+        </Box>
+      </Drawer>
+
+      <Dialog open={deleting !== null} onClose={() => setDeleting(null)}>
+        <DialogTitle>{t("delete")}</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">{t("confirmDelete", { code: deleting?.code ?? "" })}</Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleting(null)}>{t("cancel")}</Button>
+          <Button color="error" variant="contained" onClick={confirmDelete} disabled={pending}>
+            {t("delete")}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Stack>
   );
 }

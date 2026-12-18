@@ -1694,7 +1694,8 @@
     "usageLimitAlreadyReached": "Limite de usos já atingido.",
     "aDiscountThatWas": "Não é possível excluir um desconto que já foi utilizado.",
     "couldnTLoadDiscounts": "Erro ao buscar descontos.",
-    "codeExists": "Código \"{code}\" já existe."
+    "codeExists": "Código \"{code}\" já existe.",
+    "productNotFound": "Produto não encontrado."
   },
   "courseErrors": {
     "invalidData": "Dados inválidos.",
@@ -1974,7 +1975,28 @@
     "noExpiry": "Sem validade",
     "delete": "Excluir",
     "deactivate": "Desativar",
-    "activate": "Ativar"
+    "activate": "Ativar",
+    "title": "Cupons",
+    "subtitle": "Códigos de desconto para a sua loja. A IA conhece os cupons ativos e só oferece o que está aqui.",
+    "colCode": "Código",
+    "colDiscount": "Desconto",
+    "colAppliesTo": "Vale para",
+    "colValidity": "Validade",
+    "allProducts": "Todos os produtos",
+    "removedProduct": "Produto removido",
+    "expired": "Expirado",
+    "exhausted": "Esgotado",
+    "until": "Até {date}",
+    "toggle": "Ativar ou desativar {code}",
+    "deleteCode": "Excluir {code}",
+    "copyCode": "Copiar {code}",
+    "copied": "Copiado",
+    "codeLabel": "Código",
+    "codeHelp": "Letras, números, - e _. É o que o cliente digita.",
+    "appliesTo": "Vale para",
+    "appliesToAllHelp": "O cliente digita o código na tela de pagamento de qualquer produto.",
+    "appliesToOneHelp": "Só vale neste produto. Divulgue o link da página dele com ?cupom=CÓDIGO no fim (a IA já envia assim); o código não funciona em outros produtos.",
+    "descriptionHelp": "Só para você. Ex.: campanha de onde veio."
   },
   "lessonEditor": {
     "lessonDetails": "Informações da aula",

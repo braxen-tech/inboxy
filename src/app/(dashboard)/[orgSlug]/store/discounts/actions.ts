@@ -38,8 +38,13 @@ const createDiscountSchema = z
       .string()
       .optional()
       .refine((v) => !v || new Date(v).getTime() > Date.now(), "theExpiryDateMust"),
+    /** "Vale para": null = every product; otherwise one product or course of this company. */
+    appliesTo: z.object({ kind: z.enum(["product", "course"]), id: z.uuid() }).nullable().optional(),
   })
   .refine((v) => Boolean(v.percentOff) !== Boolean(v.amountOffBrl), "enterAPercentageOr");
+
+const DISCOUNT_COLUMNS =
+  "id, code, description, percent_off, amount_off_brl, max_uses, uses_count, expires_at, active, created_at, applies_to_kind, applies_to_id";
 
 type CreateDiscountInput = z.input<typeof createDiscountSchema>;
 
@@ -50,7 +55,21 @@ export async function createDiscount(orgSlug: string, input: CreateDiscountInput
   if (!org) return { error: await e("organizationNotFound") };
   if (!org.stripe_account_id) return { error: await e("stripeIsnTSet") };
 
-  const { code, description, percentOff, amountOffBrl, maxUses, expiresAt } = parsed.data;
+  const { code, description, percentOff, amountOffBrl, maxUses, expiresAt, appliesTo } = parsed.data;
+
+  const db = getAdminClient();
+  let targetName: string | null = null;
+  if (appliesTo) {
+    const { data: target } = await db
+      .from(appliesTo.kind === "product" ? "digital_products" : "courses")
+      .select("id, title")
+      .eq("id", appliesTo.id)
+      .eq("organization_id", org.id)
+      .is("archived_at", null)
+      .maybeSingle();
+    if (!target) return { error: await e("productNotFound") };
+    targetName = target.title as string;
+  }
 
   const stripe = getStripe();
 
@@ -59,21 +78,23 @@ export async function createDiscount(orgSlug: string, input: CreateDiscountInput
       ...(percentOff ? { percent_off: percentOff } : { amount_off: Math.round(amountOffBrl! * 100), currency: "brl" }),
       ...(maxUses ? { max_redemptions: maxUses } : {}),
       ...(expiresAt ? { redeem_by: Math.floor(new Date(expiresAt).getTime() / 1000) } : {}),
-      metadata: { orgSlug, code: code.toUpperCase() },
+      ...(targetName ? { name: `${code.toUpperCase()} · ${targetName}`.slice(0, 40) } : {}),
+      metadata: { orgSlug, code: code.toUpperCase(), ...(appliesTo ? { appliesTo: `${appliesTo.kind}:${appliesTo.id}` } : {}) },
     };
 
     // Checkout uses direct charges, so coupons and promotion codes live on the creator's account.
     const onCreator = { stripeAccount: org.stripe_account_id as string };
     const coupon = await stripe.coupons.create(couponParams, onCreator);
 
-    const promoCode = await stripe.promotionCodes.create({
+    // Store prices are created per checkout (no fixed Stripe product), so Stripe cannot limit a coupon to one
+    // item. A limited coupon therefore gets no typeable promotion code: checkout applies it only to its item.
+    const promoCode = appliesTo ? null : await stripe.promotionCodes.create({
       promotion: { coupon: coupon.id, type: "coupon" },
       code: code.toUpperCase(),
       ...(maxUses ? { max_redemptions: maxUses } : {}),
       ...(expiresAt ? { expires_at: Math.floor(new Date(expiresAt).getTime() / 1000) } : {}),
     }, onCreator);
 
-    const db = getAdminClient();
     const { error: dbErr } = await db.from("store_discounts").insert({
       organization_id: org.id,
       code: code.toUpperCase(),
@@ -83,7 +104,9 @@ export async function createDiscount(orgSlug: string, input: CreateDiscountInput
       max_uses: maxUses ?? null,
       expires_at: expiresAt ?? null,
       stripe_coupon_id: coupon.id,
-      stripe_promo_code_id: promoCode.id,
+      stripe_promo_code_id: promoCode?.id ?? null,
+      applies_to_kind: appliesTo?.kind ?? null,
+      applies_to_id: appliesTo?.id ?? null,
     });
 
     if (dbErr) {
@@ -203,7 +226,7 @@ export async function listDiscounts(orgSlug: string) {
   const db = getAdminClient();
   const { data, error } = await db
     .from("store_discounts")
-    .select("id, code, description, percent_off, amount_off_brl, max_uses, uses_count, expires_at, active, created_at")
+    .select(DISCOUNT_COLUMNS)
     .eq("organization_id", org.id)
     .order("created_at", { ascending: false });
 
