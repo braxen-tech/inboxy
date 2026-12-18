@@ -17,12 +17,13 @@ function SyncColorScheme() {
   return null;
 }
 
-export function MuiProvider({ children }: { children: React.ReactNode }) {
+/** `baseline={false}` for MUI pieces inside a page styled without MUI (the page editor): no global CSS reset. */
+export function MuiProvider({ children, baseline = true }: { children: React.ReactNode; baseline?: boolean }) {
   return (
     <AppRouterCacheProvider options={{ enableCssLayer: true }}>
       <ThemeProvider theme={muiTheme} storageManager={null} defaultMode="light">
         <SyncColorScheme />
-        <CssBaseline />
+        {baseline && <CssBaseline />}
         {children}
       </ThemeProvider>
     </AppRouterCacheProvider>

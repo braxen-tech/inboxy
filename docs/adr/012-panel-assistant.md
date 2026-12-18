@@ -1,6 +1,6 @@
 # ADR 012: Assistente do painel (independente de canal)
 
-**Status:** aceito (etapa 1: leitura) · dezembro de 2026
+**Status:** aceito (etapas 1 e 2: leitura e ações com confirmação) · dezembro de 2026
 
 ## Contexto
 
@@ -53,12 +53,45 @@ preços.
 - Sem pagamentos, credenciais, equipe, plano nem exclusões.
 - Cada pessoa vê só as próprias conversas (RLS e filtros no servidor).
 
+## Ações com confirmação (etapa 2)
+
+As escritas reaproveitam a mesma lógica das telas. O código saiu das server actions para serviços em
+`src/application/services/`, que devolvem `Outcome` (`src/lib/outcome.ts`) com a chave do erro. A tela traduz a chave
+e a skill também (`expectOk`), então os dois mostram a mesma mensagem.
+
+| Skill | Serviço | Permissão e recurso |
+|---|---|---|
+| `create_coupon`, `set_coupon_active` | `store-discounts.ts` | org.manage, creator_store |
+| `update_catalog_item` (produto digital ou curso) | `catalog-items.ts` | org.manage, digital_products ou courses |
+| `save_service` | `service-offerings.ts` | org.manage |
+| `edit_store_page`, `publish_store_page` | `store-page-draft.ts` + `src/lib/assistant-site.ts` | org.manage, creator_store |
+| `update_agent_instructions` | `agent-instructions.ts` | org.manage |
+| `move_lead` | `lead-stages.ts` | leads.write, leads |
+| `reply_to_conversation` | `inbox-reply.ts` | inbox.reply, inbox |
+| `send_email` (uma pessoa da base) | `person-email.ts` | org.manage, broadcasts |
+
+**Fluxo de uma ação:**
+1. O modelo chama a skill.
+2. O AI SDK para (`needsApproval`) e a chamada fica salva no histórico do servidor.
+3. O canal pede o resumo a `describePendingApprovals`, que monta o texto com `confirmation(ctx, input)` a partir da
+   entrada salva, consultando nomes no banco. O painel só libera "Confirmar" depois que o resumo chega.
+4. A resposta da pessoa volta. O servidor só aproveita o "sim ou não" e executa a entrada que ele mesmo guardou.
+
+**A página da loja:** as mudanças viram ações do redutor do editor (`applyPageAction`) aplicadas ao rascunho. Assim o
+resultado é igual a fazer a mudança à mão, e publicar é uma ação à parte. Nenhuma skill remove seções: esconder dá
+para desfazer.
+
+**Depois de uma ação:** o painel dispara `inboxy:assistant-changed` e chama `router.refresh()`. O editor, quando
+está aberto, recarrega o rascunho.
+
+**O assistente no editor:** o editor é tela cheia, fora do layout do painel. Por isso monta o assistente com
+`StandaloneAssistant` (MUI sem `CssBaseline`) e tem o botão "Assistente" no cabeçalho.
+
 ## Próximas etapas
 
-- **Escritas com confirmação:** produtos, serviços, cupons, instruções do agente, template e textos do site com
-  prévia, etapa do lead, e e-mail ou mensagem para um cliente. Cada uma reaproveita a função que a server action
-  usa, para ter a mesma validação.
 - **Memória do negócio:** fatos confirmados pela pessoa ("Lembrar disso?") e busca híbrida (pgvector com
   `tsvector`) nas conversas antigas.
-- **Canais externos:** vincular o WhatsApp ou o Telegram da pessoa e montar o webhook do assistente.
+- **Canais externos:** vincular o WhatsApp ou o Telegram da pessoa e montar o webhook do assistente. As confirmações
+  viram "Responda CONFIRMAR" com o mesmo resumo.
+- **Mais ações:** criar produto digital (precisa de arquivo), editar aulas, depoimentos e perguntas da página.
 - **MCP:** o servidor MCP pode passar a montar suas ferramentas a partir de `ASSISTANT_SKILLS`.

@@ -21,6 +21,7 @@ import {
   Redo2,
   ShoppingBag,
   Smartphone,
+  Sparkles,
   Trash2,
   Undo2,
   X,
@@ -42,7 +43,9 @@ import {
 } from "@/lib/store-page";
 import { historyReducer, type PageAction } from "@/lib/store-page-editor";
 import { PREVIEW_EDITOR, PREVIEW_FRAME, type FrameMessage } from "@/lib/store-preview-protocol";
-import { discardStorePageDraft, publishStorePage, saveStorePageDraft } from "./actions";
+import { discardStorePageDraft, loadStorePageDraftAction, publishStorePage, saveStorePageDraft } from "./actions";
+import { ASSISTANT_CHANGED_EVENT, openAssistant, type AssistantChangedDetail } from "@/components/assistant/assistant-panel";
+import { StandaloneAssistant } from "@/components/assistant/standalone-assistant";
 import { SalesPageForm, SectionForm, type FormCtx } from "./section-forms";
 import { StylePanel } from "./style-panel";
 import { AssistantPanel } from "./assistant-panel";
@@ -211,6 +214,29 @@ export function StoreEditor(props: Props) {
     return () => window.removeEventListener("message", onMessage);
   }, [dispatch]);
 
+  // ---------- the panel assistant changed the page ----------
+  // It writes the draft on the server (same reducer as here): load that draft so the next autosave builds on it.
+  useEffect(() => {
+    const onChanged = async (e: Event) => {
+      const tool = (e as CustomEvent<AssistantChangedDetail>).detail?.toolName;
+      if (tool !== "edit_store_page" && tool !== "publish_store_page") return;
+      const r = await loadStorePageDraftAction(orgSlug);
+      if (!r.ok) return;
+      baseUpdatedAt.current = r.updatedAt;
+      setSavedJson(JSON.stringify(r.page));
+      dispatchHistory({ type: "replace", page: r.page });
+      setSaveState("saved");
+      if (tool === "publish_store_page") {
+        setUnpublished(false);
+        setPublishedAt(r.updatedAt);
+      } else {
+        setUnpublished(true);
+      }
+    };
+    window.addEventListener(ASSISTANT_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(ASSISTANT_CHANGED_EVENT, onChanged);
+  }, [orgSlug]);
+
   // ---------- publish ----------
   function publish() {
     const check = storePageSchema.safeParse(page);
@@ -296,6 +322,10 @@ export function StoreEditor(props: Props) {
         </div>
 
         <div className="ml-auto flex items-center gap-1">
+          <Button variant="ghost" size="sm" aria-label={tr("assistant")} title={`${tr("assistant")} (⌘J)`} onClick={() => openAssistant()}>
+            <Sparkles /> <span className="hidden lg:inline">{tr("assistant")}</span>
+          </Button>
+          <div className="mx-1 hidden h-6 w-px bg-border md:block" />
           <Button variant="ghost" size="icon" aria-label={tr("undo")} title={tr("undoZ")} disabled={!history.past.length} onClick={() => dispatchHistory({ type: "undo" })}>
             <Undo2 />
           </Button>
@@ -463,6 +493,7 @@ export function StoreEditor(props: Props) {
           </button>
         </div>
       )}
+      <StandaloneAssistant orgSlug={orgSlug} />
     </div>
   );
 }

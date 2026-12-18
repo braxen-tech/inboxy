@@ -5,8 +5,6 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { notifyHandoff } from "@/application/services/handoff-notifications";
-import { AesSecretStore } from "@/infrastructure/crypto/aes-secret-store";
-import { createMessagingChannel } from "@/infrastructure/adapters/messaging-channel-factory";
 import { requireOrgPermission } from "@/lib/authz-server";
 import { can } from "@/lib/permissions";
 import {
@@ -21,14 +19,19 @@ import {
   type MessagePage,
 } from "@/application/services/inbox";
 import { parseCursor } from "@/lib/inbox-pagination";
-import { sendToConversation } from "@/application/services/conversation-sender";
+import { loadConversationForReply, replyToConversation } from "@/application/services/inbox-reply";
 import { cancelPendingFollowups } from "@/application/services/cancel-pending-followups";
 import { listTeamMembers } from "@/application/services/team";
-import { logger } from "@/lib/logger";
 
 async function e(key: string): Promise<string> {
   const t = await getTranslations("inboxErrors");
   return t.has(key) ? t(key) : t("invalidData");
+}
+
+/** Like `e`, but a channel's own message (already written for the person) passes through. */
+async function errorText(key: string): Promise<string> {
+  const t = await getTranslations("inboxErrors");
+  return t.has(key) ? t(key) : key;
 }
 
 /** Reading the Inbox: every role that has "inbox.read" (conversation-level rules in the inbox service). */
@@ -110,77 +113,27 @@ async function loadForAction(orgSlug: string, conversationId: string) {
   return { auth, db, conv } as const;
 }
 
-const replySchema = z.object({
+const replyRequestSchema = z.object({
   orgSlug: z.string().min(1),
   conversationId: z.uuid(),
-  content: z.string().trim().min(1, "writeMessage").max(4000),
+  content: z.string(),
   internalNote: z.boolean().default(false),
 });
 
-export async function sendReplyAction(raw: z.input<typeof replySchema>) {
-  const parsed = replySchema.safeParse(raw);
-  if (!parsed.success) return { error: await e(parsed.error.issues[0]?.message ?? "invalidData") };
+export async function sendReplyAction(raw: z.input<typeof replyRequestSchema>) {
+  const parsed = replyRequestSchema.safeParse(raw);
+  if (!parsed.success) return { error: await e("invalidData") };
   const { orgSlug, conversationId, content, internalNote } = parsed.data;
 
-  const ctx = await loadForAction(orgSlug, conversationId);
-  if ("error" in ctx) return { error: ctx.error };
-  const { auth, db, conv } = ctx;
-  const now = new Date().toISOString();
+  const auth = await requireOrgPermission(orgSlug, "inbox.reply");
+  if (!auth.ok) return { error: auth.error };
+  const db = getAdminClient();
+  const actor = { orgId: auth.org.id, userId: auth.user.id, role: auth.role };
+  const loaded = await loadConversationForReply(db, actor, conversationId);
+  if (!loaded.ok) return { error: await e(loaded.error) };
 
-  if (internalNote) {
-    const { error } = await db.from("messages").insert({
-      organization_id: auth.org.id,
-      conversation_id: conv.id,
-      direction: "outbound",
-      content,
-      status: "replied",
-      sender_type: "human",
-      sender_user_id: auth.user.id,
-      is_internal_note: true,
-    });
-    if (error) return { error: await e("noteFailed") };
-    return { success: true as const };
-  }
-
-  if (conv.status === "closed") return { error: await e("reopenFirst") };
-
-  const encryptionKey = process.env.ENCRYPTION_KEY?.trim();
-  if (!encryptionKey) return { error: await e("noEncryptionKey") };
-
-  const sent = await sendToConversation(
-    { db, secretStore: new AesSecretStore(encryptionKey), resolveChannel: createMessagingChannel },
-    conv,
-    content,
-    { enforceWhatsAppWindow: true },
-  );
-  if (!sent.ok) {
-    logger.warn("Inbox reply failed", { orgId: auth.org.id, conversationId, code: sent.code });
-    return { error: sent.message };
-  }
-
-  await db.from("messages").insert({
-    organization_id: auth.org.id,
-    conversation_id: conv.id,
-    direction: "outbound",
-    content,
-    external_message_id: sent.externalMessageId,
-    status: "replied",
-    sender_type: "human",
-    sender_user_id: auth.user.id,
-  });
-
-  // A human answering takes the conversation: it leaves the AI and lands in their "Minhas".
-  await db
-    .from("conversations")
-    .update({
-      status: "open",
-      assigned_to: conv.assigned_to ?? auth.user.id,
-      last_message_at: now,
-      updated_at: now,
-    })
-    .eq("id", conv.id);
-  if (conv.status === "pending") await cancelPendingFollowups(db, conv.id, "human_reply");
-
+  const r = await replyToConversation(db, actor, loaded.conv, { content, internalNote });
+  if (!r.ok) return { error: await errorText(r.error) };
   return { success: true as const };
 }
 

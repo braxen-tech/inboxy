@@ -3,10 +3,10 @@
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { revalidatePath } from "next/cache";
+import { updateCatalogItem } from "@/application/services/catalog-items";
 import { redirect } from "next/navigation";
 import { z } from "zod/v4";
 import { zBrl } from "@/lib/validation";
-import { courseDetailsSchema } from "@/lib/form-schemas";
 import { randomUUID } from "node:crypto";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requireOrgAdminWithFeature } from "@/lib/authz-server";
@@ -99,29 +99,14 @@ export async function updateCourse(
   data: { title?: string; description?: string; priceBrl?: number | string; active?: boolean; paymentType?: "one_time" | "recurring" },
 ) {
   scheduleTelemetryFlush();
-  const details = courseDetailsSchema.partial().safeParse({
-    title: data.title,
-    description: data.description,
-    priceBrl: data.priceBrl,
-    paymentType: data.paymentType,
-  });
-  if (!details.success) return { error: await e(details.error.issues[0]?.message ?? "invalidData") };
   if (data.active !== undefined && typeof data.active !== "boolean") return { error: await e("invalidData") };
 
   const result = await getAuthenticatedOrg(orgSlug);
   if ("error" in result) return result;
   const { org, db } = result;
 
-  const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  const d = details.data;
-  if (data.title !== undefined) update.title = d.title;
-  if (data.description !== undefined) update.description = d.description || null;
-  if (data.priceBrl !== undefined) update.price_brl = d.priceBrl;
-  if (data.active !== undefined) update.active = data.active;
-  if (data.paymentType !== undefined) update.payment_type = d.paymentType;
-
-  const { error } = await db.from("courses").update(update).eq("id", courseId).eq("organization_id", org.id);
-  if (error) return { error: await e("saveFailed", { message: error.message }) };
+  const r = await updateCatalogItem(db, org.id, "course", courseId, data);
+  if (!r.ok) return { error: await e(r.error, r.values) };
   revalidatePath(`/${orgSlug}/courses/${courseId}`);
   revalidatePath(`/${orgSlug}/courses`);
   revalidatePath(`/${orgSlug}/mentoring`);

@@ -4,7 +4,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from "ai";
 import { ArrowLeft, ArrowUp, Check, History, Loader2, Plus, Sparkles, Square, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -18,7 +18,12 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
-import { deleteAssistantThread, listAssistantThreads, loadAssistantThread } from "@/app/(dashboard)/[orgSlug]/assistant-actions";
+import {
+  deleteAssistantThread,
+  describeAssistantApprovals,
+  listAssistantThreads,
+  loadAssistantThread,
+} from "@/app/(dashboard)/[orgSlug]/assistant-actions";
 import { AssistantMarkdown } from "./assistant-markdown";
 
 /** Opens the assistant from anywhere in the dashboard (top bar button, ⌘K, a page), optionally with a question. */
@@ -27,7 +32,24 @@ export function openAssistant(question?: string) {
   window.dispatchEvent(new CustomEvent(ASSISTANT_OPEN_EVENT, { detail: { question } }));
 }
 
+/**
+ * Fired after the assistant changed data (a confirmed write succeeded), with the tool's name. Screens that keep local
+ * state listen to reload it (the page editor reloads its draft); the dashboard also refreshes server components.
+ */
+export const ASSISTANT_CHANGED_EVENT = "inboxy:assistant-changed";
+export type AssistantChangedDetail = { toolName: string };
+
 const PANEL_WIDTH = 420;
+
+type ActionSummary = { title: string; details: string[] };
+
+/** Tool calls that went through a confirmation and ran without error. */
+function completedWrites(m: UIMessage): { id: string; name: string }[] {
+  return m.parts
+    .filter(isToolPart)
+    .filter((p) => "approval" in p && p.approval?.approved === true && p.state === "output-available" && !(p.output as { error?: string } | null)?.error)
+    .map((p) => ({ id: p.toolCallId, name: p.type === "dynamic-tool" ? (p as { toolName: string }).toolName : p.type.slice(5) }));
+}
 
 /** Mutable bits the transport reads when sending (outside render): the server thread and the open screen. */
 class ChatSession {
@@ -66,6 +88,10 @@ export function AssistantPanel({ orgSlug }: { orgSlug: string }) {
   const theme = useTheme();
   const mobile = useMediaQuery(theme.breakpoints.down("md"));
   const pathname = usePathname();
+  const router = useRouter();
+  // Confirmation summaries by approval id: undefined = loading, null = could not build one.
+  const [summaries, setSummaries] = useState<Record<string, ActionSummary | null>>({});
+  const handledWrites = useRef(new Set<string>());
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"chat" | "history">("chat");
   const [chatKey, setChatKey] = useState(0);
@@ -113,9 +139,50 @@ export function AssistantPanel({ orgSlug }: { orgSlug: string }) {
       const meta = message.metadata as { threadId?: string } | undefined;
       if (meta?.threadId) session.setThread(meta.threadId);
       refreshThreads();
+      const fresh = completedWrites(message).filter((w) => !handledWrites.current.has(w.id));
+      if (fresh.length) {
+        for (const w of fresh) {
+          handledWrites.current.add(w.id);
+          window.dispatchEvent(new CustomEvent<AssistantChangedDetail>(ASSISTANT_CHANGED_EVENT, { detail: { toolName: w.name } }));
+        }
+        router.refresh();
+      }
     },
   });
   const busy = status === "submitted" || status === "streaming";
+
+  // Confirmations waiting: fetch their summaries from the server (built from the stored input that will run).
+  const waitingIds = useMemo(
+    () =>
+      messages
+        .flatMap((m) => m.parts)
+        .filter(isToolPart)
+        .filter((p) => p.state === "approval-requested")
+        .map((p) => (p as { approval: { id: string } }).approval.id),
+    [messages],
+  );
+  const missingKey = waitingIds.filter((id) => !(id in summaries)).join(",");
+  useEffect(() => {
+    if (status !== "ready" || !missingKey || !session.threadId) return;
+    const ids = missingKey.split(",");
+    const threadId = session.threadId;
+    let cancelled = false;
+    const load = async (attempt: number): Promise<void> => {
+      const res = await describeAssistantApprovals(orgSlug, threadId);
+      if (cancelled) return;
+      const found = "summaries" in res ? res.summaries : {};
+      // The turn is saved as the stream ends: one retry covers a summary asked a moment too early.
+      if (ids.some((id) => !found[id]) && attempt === 0) {
+        setTimeout(() => void load(1), 1000);
+        return;
+      }
+      setSummaries((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, found[id] ?? null])) }));
+    };
+    void load(0);
+    return () => {
+      cancelled = true;
+    };
+  }, [status, missingKey, orgSlug, session]);
 
   const ask = useCallback(
     (text: string) => {
@@ -125,7 +192,7 @@ export function AssistantPanel({ orgSlug }: { orgSlug: string }) {
       setInput("");
       void sendMessage({ text: q });
     },
-    [busy, clearError, sendMessage],
+    [busy, clearError, sendMessage, setInput],
   );
 
   // Open from anywhere (top bar, ⌘K, ⌘J); a question passed along is asked in a new chat.
@@ -190,6 +257,7 @@ export function AssistantPanel({ orgSlug }: { orgSlug: string }) {
         return;
       }
       session.setThread(id);
+      for (const m of res.messages) for (const w of completedWrites(m)) handledWrites.current.add(w.id);
       setChatKey((k) => k + 1);
       // After the remount of the chat state.
       setTimeout(() => setMessages(res.messages), 0);
@@ -298,16 +366,36 @@ export function AssistantPanel({ orgSlug }: { orgSlug: string }) {
     if (!isToolPart(p)) return null;
     const name = p.type === "dynamic-tool" ? (p as { toolName: string }).toolName : p.type.slice(5);
     if (p.state === "approval-requested") {
+      const summary = summaries[p.approval.id];
+      const loading = summary === undefined;
       return (
         <Paper key={i} variant="outlined" sx={{ p: 1.5, my: 1, borderColor: "primary.main" }}>
-          <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.5 }}>
             {t("confirmTitle")}
           </Typography>
-          <Typography variant="body2" sx={{ mb: 1.5, whiteSpace: "pre-wrap" }}>
-            {(p as { title?: string }).title ?? toolLabel(name)}
-          </Typography>
+          {loading ? (
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, color: "text.secondary", mb: 1.5 }}>
+              <Loader2 size={14} className="animate-spin" />
+              <Typography variant="body2">{t("confirmLoading")}</Typography>
+            </Box>
+          ) : (
+            <Box sx={{ mb: 1.5 }}>
+              <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
+                {summary?.title ?? toolLabel(name).replace(/^./, (c) => c.toUpperCase())}
+              </Typography>
+              {summary?.details.length ? (
+                <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+                  {summary.details.map((d, j) => (
+                    <Typography key={j} component="li" variant="body2" sx={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                      {d}
+                    </Typography>
+                  ))}
+                </Box>
+              ) : null}
+            </Box>
+          )}
           <Box sx={{ display: "flex", gap: 1 }}>
-            <Button size="small" variant="contained" onClick={() => addToolApprovalResponse({ id: p.approval.id, approved: true })}>
+            <Button size="small" variant="contained" disabled={loading} onClick={() => addToolApprovalResponse({ id: p.approval.id, approved: true })}>
               {t("confirm")}
             </Button>
             <Button size="small" onClick={() => addToolApprovalResponse({ id: p.approval.id, approved: false })}>
@@ -319,7 +407,15 @@ export function AssistantPanel({ orgSlug }: { orgSlug: string }) {
     }
     const failed = p.state === "output-error" || (p.state === "output-available" && !!(p.output as { error?: string } | null)?.error);
     const running = p.state === "input-streaming" || p.state === "input-available" || p.state === "approval-responded";
-    const label = p.state === "output-denied" ? t("cancelled") : running ? t("toolRunning", { name: toolLabel(name) }) : failed ? t("toolError", { name: toolLabel(name) }) : t("toolDone", { name: toolLabel(name) });
+    const write = "approval" in p && !!p.approval;
+    const label =
+      p.state === "output-denied"
+        ? t("cancelled")
+        : running
+          ? t(write ? "actionRunning" : "toolRunning", { name: toolLabel(name) })
+          : failed
+            ? t(write ? "actionError" : "toolError", { name: toolLabel(name) })
+            : t(write ? "actionDone" : "toolDone", { name: toolLabel(name) });
     return (
       <Box key={i} sx={{ display: "flex", alignItems: "center", gap: 0.75, color: "text.secondary", fontSize: 12, my: 0.5 }}>
         {running ? <Loader2 size={12} className="animate-spin" /> : failed || p.state === "output-denied" ? <X size={12} /> : <Check size={12} />}

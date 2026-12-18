@@ -1,7 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import pt from "../../../messages/pt.json";
+
+// Services return message keys; skills translate them in Portuguese like the screens do.
+vi.mock("next-intl/server", () => ({
+  getTranslations: async ({ namespace }: { namespace: string }) => {
+    const msgs = (pt as unknown as Record<string, Record<string, string>>)[namespace] ?? {};
+    const t = (key: string, values?: Record<string, string | number>) =>
+      (msgs[key] ?? key).replace(/\{(\w+)\}/g, (_, k: string) => String(values?.[k] ?? ""));
+    t.has = (key: string) => key in msgs;
+    return t;
+  },
+}));
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod/v4";
-import { ASSISTANT_SKILLS, buildAssistantTools, runSkill, SkillError, type AssistantContext } from "@/infrastructure/tools/assistant";
+import { ASSISTANT_SKILLS, buildAssistantTools, describeAction, runSkill, SkillError, type AssistantContext } from "@/infrastructure/tools/assistant";
+import { expectOk } from "@/infrastructure/tools/assistant/skill";
 import { defineSkill } from "@/infrastructure/tools/assistant/skill";
 import type { AssistantActor } from "@/lib/assistant";
 import type { OrgRole } from "@/lib/permissions";
@@ -40,7 +53,7 @@ function ctx(a: AssistantActor, db: SupabaseClient = fakeDb(() => ({ data: [] })
   return { db, actor: a, channel: "web", now: new Date("2026-12-18T12:00:00Z") };
 }
 
-const ALL: FeatureKey[] = ["leads", "inbox", "creator_store", "digital_products", "calendar", "store"];
+const ALL: FeatureKey[] = ["leads", "inbox", "creator_store", "digital_products", "courses", "calendar", "store", "broadcasts"];
 
 describe("assistant skills registry", () => {
   it("has unique names and every write needs confirmation", () => {
@@ -139,3 +152,71 @@ describe("skills stay inside the company", () => {
     expect(out).toEqual({ error: "Curso não encontrado." });
   });
 });
+
+describe("writes always wait for the person", () => {
+  const writes = ASSISTANT_SKILLS.filter((s) => s.kind === "write");
+
+  it("every write needs approval and has a confirmation summary", () => {
+    expect(writes.length).toBeGreaterThanOrEqual(10);
+    const tools = buildAssistantTools(ctx(actor("owner", ALL)), ASSISTANT_SKILLS);
+    for (const s of writes) {
+      expect(tools[s.name], s.name).toBeDefined();
+      expect(tools[s.name]!.needsApproval, s.name).toBe(true);
+      expect(s.confirmation, s.name).toBeTypeOf("function");
+    }
+    for (const s of ASSISTANT_SKILLS.filter((x) => x.kind === "read")) expect(tools[s.name]!.needsApproval, s.name).toBe(false);
+  });
+
+  it("agents get only the writes of their role", () => {
+    const tools = Object.keys(buildAssistantTools(ctx(actor("agent", ALL)), ASSISTANT_SKILLS));
+    expect(tools).toEqual(expect.arrayContaining(["move_lead", "reply_to_conversation"]));
+    for (const name of ["create_coupon", "edit_store_page", "publish_store_page", "update_agent_instructions", "send_email", "update_catalog_item"]) {
+      expect(tools).not.toContain(name);
+    }
+    expect(Object.keys(buildAssistantTools(ctx(actor("viewer", ALL)), ASSISTANT_SKILLS)).filter((n) => writes.some((w) => w.name === n))).toEqual([]);
+  });
+
+  it("describes a pending action with names looked up in the company, never for reads or other roles", async () => {
+    const { db, calls } = fakeDb(() => ({ data: { title: "Ebook de receitas" } }));
+    const input = { code: "black10", percentOff: 10, appliesTo: { kind: "product", id: "6f1c2b1e-5d2a-4b8e-9a51-1f2d3c4b5a69" } };
+    const summary = await describeAction(ctx(actor("owner", ALL), db), ASSISTANT_SKILLS, "create_coupon", input);
+    expect(summary).toEqual({
+      title: "Criar o cupom BLACK10",
+      details: ["Desconto de 10%", "Vale só para: Ebook de receitas", "Sem limite de usos", "Sem data para acabar"],
+    });
+    expect(calls).toContainEqual({ table: "digital_products", method: "eq", args: ["organization_id", "org-1"] });
+    expect(await describeAction(ctx(actor("owner", ALL)), ASSISTANT_SKILLS, "list_coupons", {})).toBeNull();
+    expect(await describeAction(ctx(actor("agent", ALL)), ASSISTANT_SKILLS, "create_coupon", input)).toBeNull();
+  });
+
+  it("turns a service error key into the screen's message", async () => {
+    await expect(expectOk({ ok: false, error: "codeExists", values: { code: "BLACK10" } }, "discountErrors")).rejects.toThrow(/BLACK10/);
+    await expect(expectOk({ ok: false, error: "Mensagem do canal." }, "inboxErrors")).rejects.toThrow("Mensagem do canal.");
+    await expect(expectOk({ ok: true, id: "x" }, "discountErrors")).resolves.toEqual({ ok: true, id: "x" });
+  });
+
+  it("update_catalog_item checks the plan for the item's kind", async () => {
+    const out = await runSkill(ctx(actor("owner", ["courses"])), skillByName("update_catalog_item"), {
+      kind: "digital_product",
+      id: "6f1c2b1e-5d2a-4b8e-9a51-1f2d3c4b5a69",
+      priceBrl: 10,
+    });
+    expect(out).toEqual({ error: "Seu plano não inclui este tipo de produto." });
+  });
+
+  it("edit_store_page refuses a section that is not on the page", async () => {
+    const { db } = fakeDb((table) =>
+      table === "organizations"
+        ? { data: { id: "org-1", slug: "acme", name: "Acme", store_page: null, store_page_draft: null, store_theme: null, store_sections: null } }
+        : { data: [] },
+    );
+    const out = await runSkill(ctx(actor("owner", ALL), db), skillByName("edit_store_page"), {
+      operations: [{ op: "set_section_text", sectionId: "nope", field: "title", value: "Oi" }],
+    });
+    expect(out).toMatchObject({ error: expect.stringContaining("Não achei a seção") });
+  });
+});
+
+function skillByName(name: string) {
+  return ASSISTANT_SKILLS.find((s) => s.name === name)!;
+}

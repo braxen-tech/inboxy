@@ -6,15 +6,14 @@ import { z } from "zod/v4";
 import { getAdminClient } from "@/infrastructure/repositories/supabase-clients";
 import { requireOrgAdminWithFeature } from "@/lib/authz-server";
 import { scheduleTelemetryFlush } from "@/lib/schedule-telemetry-flush";
-import { serviceSchema, type ServiceFormValues } from "@/lib/form-schemas";
-import { refreshOrgKnowledgeBase } from "../agent/knowledge-sync";
+import type { ServiceFormValues } from "@/lib/form-schemas";
+import { saveServiceFor } from "@/application/services/service-offerings";
+import { refreshOrgKnowledgeBase } from "@/application/services/knowledge-sync";
 
 async function e(key: string, values?: Record<string, string | number>): Promise<string> {
   const t = await getTranslations("serviceErrors");
   return t.has(key) ? t(key, values) : key;
 }
-
-const MAX_SERVICES = 100;
 
 function revalidate(orgSlug: string) {
   revalidatePath(`/${orgSlug}/products`);
@@ -26,46 +25,10 @@ export async function saveService(orgSlug: string, input: ServiceFormValues & { 
   scheduleTelemetryFlush();
   const auth = await requireOrgAdminWithFeature(orgSlug);
   if (!auth.ok) return { error: auth.error };
-  const parsed = serviceSchema.extend({ id: z.uuid().optional() }).safeParse(input);
-  if (!parsed.success) return { error: await e(parsed.error.issues[0]?.message ?? "invalidData") };
-  const v = parsed.data;
-  const orgId = auth.org.id;
-  const db = getAdminClient();
-
-  const row = {
-    name: v.name,
-    price_cents: v.priceCents,
-    duration_minutes: v.durationMinutes,
-    capacity: v.capacity,
-    description: v.description || null,
-    active: true,
-  };
-  if (v.id) {
-    const { error } = await db.from("services").update(row).eq("id", v.id).eq("organization_id", orgId).eq("active", true);
-    if (error) return { error: await e("saveFailed") };
-  } else {
-    const { count } = await db
-      .from("services")
-      .select("id", { count: "exact", head: true })
-      .eq("organization_id", orgId)
-      .eq("active", true);
-    if ((count ?? 0) >= MAX_SERVICES) return { error: await e("tooMany", { max: MAX_SERVICES }) };
-    const { data: last } = await db
-      .from("services")
-      .select("sort")
-      .eq("organization_id", orgId)
-      .order("sort", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const { error } = await db
-      .from("services")
-      .insert({ ...row, organization_id: orgId, sort: ((last?.sort as number | undefined) ?? -1) + 1 });
-    if (error) return { error: await e("saveFailed") };
-  }
-
-  const refreshed = await refreshOrgKnowledgeBase(db, orgId);
+  const r = await saveServiceFor(getAdminClient(), auth.org.id, input);
+  if (!r.ok) return { error: await e(r.error, r.values) };
   revalidate(orgSlug);
-  if (refreshed.error === "kbTooLong") return { success: true as const, warning: await e("kbTooLong") };
+  if (r.warning) return { success: true as const, warning: await e(r.warning) };
   return { success: true as const };
 }
 

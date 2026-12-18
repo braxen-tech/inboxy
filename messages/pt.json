@@ -3193,7 +3193,8 @@
     "redo": "Refazer",
     "on": "Ativa",
     "off": "Desligada",
-    "guarantee": "Garantia"
+    "guarantee": "Garantia",
+    "assistant": "Assistente"
   },
   "stylePanel": {
     "radius_square": "Retos",
@@ -4262,7 +4263,8 @@
     "tooMany": "Você chegou ao limite de {max} serviços.",
     "saveFailed": "Não foi possível salvar. Tente de novo.",
     "invalidData": "Confira os dados e tente de novo.",
-    "kbTooLong": "Serviço salvo, mas o texto da IA passou do limite. Encurte as instruções em Agente de IA para a IA ver a lista nova."
+    "kbTooLong": "Serviço salvo, mas o texto da IA passou do limite. Encurte as instruções em Agente de IA para a IA ver a lista nova.",
+    "notFound": "Serviço não encontrado."
   },
   "settingsTabs": {
     "title": "Configurações",
@@ -4316,6 +4318,28 @@
     "tool_list_conversations": "as conversas",
     "tool_get_conversation": "a conversa",
     "tool_list_appointments": "a agenda",
-    "tool_other": "seus dados"
+    "tool_other": "seus dados",
+    "confirmLoading": "Preparando o resumo…",
+    "tool_get_store_page": "a página da loja",
+    "tool_get_agent_instructions": "as instruções da IA",
+    "tool_create_coupon": "criar o cupom",
+    "tool_set_coupon_active": "ativar ou desativar o cupom",
+    "tool_update_catalog_item": "alterar o produto",
+    "tool_save_service": "salvar o serviço",
+    "tool_edit_store_page": "editar a página da loja",
+    "tool_publish_store_page": "publicar a página da loja",
+    "tool_update_agent_instructions": "alterar as instruções da IA",
+    "tool_move_lead": "mover o lead",
+    "tool_reply_to_conversation": "responder a conversa",
+    "tool_send_email": "enviar o e-mail",
+    "actionRunning": "Fazendo: {name}…",
+    "actionDone": "Feito: {name}",
+    "actionError": "Não deu certo: {name}"
+  },
+  "assistantErrors": {
+    "invalidData": "Confira os dados e tente de novo.",
+    "notInAudience": "Esse e-mail não é de um cliente nem de um inscrito da sua base.",
+    "unsubscribed": "Essa pessoa pediu para não receber e-mails da sua empresa.",
+    "sendFailed": "O e-mail não foi enviado. Tente de novo em instantes."
   }
 }

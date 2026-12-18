@@ -3193,7 +3193,8 @@
     "redo": "Redo",
     "on": "On",
     "off": "Off",
-    "guarantee": "Guarantee"
+    "guarantee": "Guarantee",
+    "assistant": "Assistant"
   },
   "stylePanel": {
     "radius_square": "Square",
@@ -4262,7 +4263,8 @@
     "tooMany": "You reached the limit of {max} services.",
     "saveFailed": "Could not save. Try again.",
     "invalidData": "Check the details and try again.",
-    "kbTooLong": "Service saved, but the AI text is over the limit. Shorten the instructions in AI agent so the AI sees the new list."
+    "kbTooLong": "Service saved, but the AI text is over the limit. Shorten the instructions in AI agent so the AI sees the new list.",
+    "notFound": "Service not found."
   },
   "settingsTabs": {
     "title": "Settings",
@@ -4316,6 +4318,28 @@
     "tool_list_conversations": "conversations",
     "tool_get_conversation": "the conversation",
     "tool_list_appointments": "the calendar",
-    "tool_other": "your data"
+    "tool_other": "your data",
+    "confirmLoading": "Preparing the summary…",
+    "tool_get_store_page": "the store page",
+    "tool_get_agent_instructions": "the AI instructions",
+    "tool_create_coupon": "create the coupon",
+    "tool_set_coupon_active": "turn the coupon on or off",
+    "tool_update_catalog_item": "edit the product",
+    "tool_save_service": "save the service",
+    "tool_edit_store_page": "edit the store page",
+    "tool_publish_store_page": "publish the store page",
+    "tool_update_agent_instructions": "edit the AI instructions",
+    "tool_move_lead": "move the lead",
+    "tool_reply_to_conversation": "reply to the conversation",
+    "tool_send_email": "send the e-mail",
+    "actionRunning": "Doing: {name}…",
+    "actionDone": "Done: {name}",
+    "actionError": "Didn't work: {name}"
+  },
+  "assistantErrors": {
+    "invalidData": "Check the details and try again.",
+    "notInAudience": "This e-mail is not a customer or subscriber of yours.",
+    "unsubscribed": "This person unsubscribed from your e-mails.",
+    "sendFailed": "The e-mail was not sent. Try again shortly."
   }
 }
