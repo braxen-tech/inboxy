@@ -72,7 +72,7 @@ regras (`calendar_connections`) e um registro dos agendamentos que fez (`appoint
 
 ### 5. Cobrança pelo chat (Asaas, Mercado Pago ou Stripe, com a chave da própria empresa)
 - **Conexão:** em Integrações → Pagamentos pelo chat, a empresa cola a chave de API da conta dela (Asaas, Access Token do Mercado Pago ou chave restrita do Stripe). O Inboxy verifica a chave, guarda criptografada (AES-256, nunca mais exibida) e registra o webhook. O dinheiro cai direto na conta da empresa; o Inboxy não intermedeia nem cobra taxa. Com mais de um provedor, a empresa escolhe qual a IA usa.
-- **Serviços e preços:** a empresa cadastra a **tabela de serviços** com preço fixo. A IA escolhe o item e o servidor calcula o total, então **a IA nunca inventa valor**.
+- **Serviços e preços:** a empresa cadastra a **tabela de serviços** com preço fixo em **Produtos → Serviço** (a mesma tela tem as abas Curso, Mentoria e Produto digital; `/courses` e `/mentoring` redirecionam para ela). A IA escolhe o item e o servidor calcula o total, então **a IA nunca inventa valor**.
 - **Regras de pagamento:** texto livre ("cobre antes de agendar") que entra no prompt com prioridade.
 - **Confirmação:** o webhook confirma o pagamento.
   - Se a conversa está com a IA, ela continua ("[PAGAMENTO CONFIRMADO]").

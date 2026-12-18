@@ -33,7 +33,8 @@ export function isPlatformAdminEmail(
 
 /**
  * Dashboard sections and the features that open them (any one is enough). Sections not listed (home, inbox,
- * agent, integrations, team, billing, usage, settings) are open to every plan: every plan has the AI.
+ * agent, products, integrations, team, billing, usage, settings) are open to every plan: every plan has the AI,
+ * and Produtos always has the Serviço tab (what the AI sells in the chat); its other tabs follow the plan.
  */
 export const SECTION_FEATURES: Record<string, readonly FeatureKey[]> = {
   leads: ["leads"],
@@ -41,7 +42,6 @@ export const SECTION_FEATURES: Record<string, readonly FeatureKey[]> = {
   kb: ["knowledge_base"],
   catalog: ["store"],
   store: ["creator_store"],
-  products: ["digital_products"],
   courses: ["courses"],
   mentoring: ["mentoring"],
   customers: ["digital_products", "courses", "mentoring", "broadcasts"],

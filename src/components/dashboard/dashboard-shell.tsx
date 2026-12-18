@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { BarChart3, Bot, Calendar, ChevronDown, ChevronUp, CreditCard, GraduationCap, LayoutGrid, Menu, MessagesSquare, Package, PanelLeftClose, PanelLeftOpen, Plug, Settings, ShieldCheck, Store, Tag, Users, UsersRound, Wallet, X, Contact, ListChecks, House, Gauge, TicketPercent, Globe } from "lucide-react";
+import { BarChart3, Bot, ChevronDown, ChevronUp, CreditCard, LayoutGrid, Menu, MessagesSquare, Package, PanelLeftClose, PanelLeftOpen, Plug, Settings, ShieldCheck, Store, Tag, Users, UsersRound, Wallet, X, Contact, ListChecks, House, Gauge, TicketPercent, Globe } from "lucide-react";
 import AppBar from "@mui/material/AppBar";
 import Badge from "@mui/material/Badge";
 import Box from "@mui/material/Box";
@@ -84,17 +84,6 @@ function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOp
   const channels = has("whatsapp", "telegram", "instagram");
   const sells = has("digital_products", "courses", "mentoring");
 
-  // Everything sold, in one place: the first available kind is the item's own page, the rest are sub-items.
-  type SubItem = { href: string; label: string; icon: Icon };
-  const productPages: SubItem[] = isAdmin
-    ? [
-        ...(has("digital_products") ? [{ href: "products", label: t("digitalProducts"), icon: Package }] : []),
-        ...(has("courses") ? [{ href: "courses", label: t("courses"), icon: GraduationCap }] : []),
-        ...(has("mentoring") ? [{ href: "mentoring", label: t("mentoring"), icon: Calendar }] : []),
-      ]
-    : [];
-  const [firstProduct, ...moreProducts] = productPages;
-
   const groups: { label: string; items: (NavItem | false | undefined)[] }[] = [
     {
       label: t("conversations"),
@@ -120,13 +109,8 @@ function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOp
     {
       label: t("sales"),
       items: [
-        firstProduct && {
-          href: firstProduct.href,
-          label: t("products"),
-          overviewLabel: firstProduct.label,
-          icon: Package,
-          subItems: moreProducts,
-        },
+        // Courses, mentoring, digital products and services: one page with a tab per type.
+        isAdmin && { href: "products", label: t("products"), icon: Package },
         isAdmin && sells && has("creator_store") && { href: "store/discounts", label: t("coupons"), icon: TicketPercent },
         isAdmin && (sells || has("chat_payments", "store")) && { href: "finances", label: t("finances"), icon: Wallet },
       ],

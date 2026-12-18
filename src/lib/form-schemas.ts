@@ -108,3 +108,13 @@ export const changePasswordSchema = z
     confirm: z.string(),
   })
   .refine((v) => v.password === v.confirm, { message: "As senhas não conferem.", path: ["confirm"] });
+
+/** A service the AI sells in the chat (Produtos → Serviço). Messages are keys of "serviceErrors". */
+export const serviceSchema = z.object({
+  name: z.string().trim().min(1, "nameRequired").max(120, "nameTooLong"),
+  priceCents: z.number().int().min(100, "priceMin").max(10_000_000, "priceMax"),
+  durationMinutes: z.number().int().min(5, "durationMin").max(720, "durationMax").nullable(),
+  capacity: z.number().int().min(1, "capacityMin").max(100, "capacityMax").nullable(),
+  description: z.string().trim().max(500, "descriptionTooLong"),
+});
+export type ServiceFormValues = z.infer<typeof serviceSchema>;

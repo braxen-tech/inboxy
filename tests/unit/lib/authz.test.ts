@@ -72,6 +72,10 @@ describe("decideDashboardAccess", () => {
     }
   });
 
+  it("Produtos opens on every plan (services are sold in the chat)", () => {
+    expect(decideDashboardAccess({ orgSlug: "acme", section: "products", role: "admin", features: atendimento })).toEqual({ kind: "allow" });
+  });
+
   it("home path: Inbox for channel plans and agents, the store for page-only plans", () => {
     expect(homePathFor("acme", "agent", atendimento)).toBe("/acme/inbox");
     expect(homePathFor("acme", "admin", atendimento)).toBe("/acme/inbox");
