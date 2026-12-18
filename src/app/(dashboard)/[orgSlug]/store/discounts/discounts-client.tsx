@@ -317,6 +317,7 @@ export default function DiscountsClient({ orgSlug, initialDiscounts, targets }: 
             value={draft.appliesTo}
             onChange={(e) => setDraft((d) => ({ ...d, appliesTo: e.target.value }))}
             helperText={draft.appliesTo ? t("appliesToOneHelp") : t("appliesToAllHelp")}
+            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
           >
             <MenuItem value="">{t("allProducts")}</MenuItem>
             {targets.map((x) => (
