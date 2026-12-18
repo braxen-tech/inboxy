@@ -4241,5 +4241,13 @@
     "saveFailed": "Could not save. Try again.",
     "invalidData": "Check the details and try again.",
     "kbTooLong": "Service saved, but the AI text is over the limit. Shorten the instructions in AI agent so the AI sees the new list."
+  },
+  "settingsTabs": {
+    "title": "Settings",
+    "tab_integracoes": "Integrations",
+    "tab_equipe": "Team",
+    "tab_assinatura": "Subscription",
+    "tab_uso": "Usage",
+    "tab_conta": "Account"
   }
 }

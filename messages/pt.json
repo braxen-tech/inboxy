@@ -4241,5 +4241,13 @@
     "saveFailed": "Não foi possível salvar. Tente de novo.",
     "invalidData": "Confira os dados e tente de novo.",
     "kbTooLong": "Serviço salvo, mas o texto da IA passou do limite. Encurte as instruções em Agente de IA para a IA ver a lista nova."
+  },
+  "settingsTabs": {
+    "title": "Configurações",
+    "tab_integracoes": "Integrações",
+    "tab_equipe": "Equipe",
+    "tab_assinatura": "Assinatura",
+    "tab_uso": "Uso",
+    "tab_conta": "Conta"
   }
 }

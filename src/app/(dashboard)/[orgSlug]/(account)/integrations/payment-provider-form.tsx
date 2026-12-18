@@ -12,7 +12,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { ExternalLink, ShieldCheck } from "lucide-react";
 import type { PaymentProviderKind } from "@/domain/ports";
-import { connectPaymentAction, disconnectPaymentsAction, setDefaultPaymentAction } from "../payments/actions";
+import { connectPaymentAction, disconnectPaymentsAction, setDefaultPaymentAction } from "../../payments/actions";
 
 export interface PaymentConnectionState {
   id: string;

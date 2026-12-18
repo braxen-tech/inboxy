@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { BarChart3, Bot, ChevronDown, ChevronUp, CreditCard, LayoutGrid, Menu, MessagesSquare, Package, PanelLeftClose, PanelLeftOpen, Plug, Settings, ShieldCheck, Store, Tag, Users, UsersRound, Wallet, X, Contact, ListChecks, House, Gauge, TicketPercent, Globe } from "lucide-react";
+import { BarChart3, Bot, ChevronDown, ChevronUp, LayoutGrid, Menu, MessagesSquare, Package, PanelLeftClose, PanelLeftOpen, Settings, ShieldCheck, Store, Tag, Users, Wallet, X, Contact, ListChecks, House, TicketPercent, Globe } from "lucide-react";
 import AppBar from "@mui/material/AppBar";
 import Badge from "@mui/material/Badge";
 import Box from "@mui/material/Box";
@@ -71,6 +71,8 @@ type NavItem = {
   /** Label of the parent's own page in its sub-list (defaults to the parent label). */
   overviewLabel?: string;
   badge?: number;
+  /** Other sections that light this item up (Configurações covers its tabs). */
+  alsoActive?: string[];
 };
 
 /**
@@ -135,11 +137,13 @@ function buildNavGroups(t: ReturnType<typeof useTranslations<"nav">>, nav: NavOp
     {
       label: t("account"),
       items: [
-        isAdmin && { href: "integrations", label: t("integrations"), icon: Plug },
-        isAdmin && { href: "team", label: t("team"), icon: UsersRound },
-        isAdmin && { href: "usage", label: t("usage"), icon: Gauge },
-        nav.isOwner && nav.billingEnabled && { href: "billing", label: t("billing"), icon: CreditCard },
-        { href: "settings", label: t("settings"), icon: Settings },
+        // Integrações, Equipe, Assinatura, Uso and Conta: one item; the page has a tab for each.
+        {
+          href: isAdmin ? "integrations" : "settings",
+          label: t("settings"),
+          icon: Settings,
+          alsoActive: ["integrations", "team", "billing", "usage", "settings"],
+        },
       ],
     },
   ];
@@ -318,12 +322,15 @@ function NavList({
               )}
               <Collapse in={groupOpen} timeout="auto" unmountOnExit>
                 <List disablePadding>
-                  {group.items.map(({ href, label, overviewLabel, icon: ItemIcon, subItems, badge }) => {
+                  {group.items.map(({ href, label, overviewLabel, icon: ItemIcon, subItems, badge, alsoActive }) => {
                     const path = `/${orgSlug}/${href}`;
                     const toPath = (h: string) => (h.startsWith("/") ? h.replace("{org}", orgSlug) : `/${orgSlug}/${h}`);
                     const subList = subItems?.length ? [{ href, label: overviewLabel ?? label, icon: ItemIcon }, ...subItems] : [];
                     // A parent counts as active when the page is its own or one of its children's.
-                    const active = isPathActive(pathname, path) || subList.some((s) => isPathActive(pathname, toPath(s.href)));
+                    const active =
+                      isPathActive(pathname, path) ||
+                      subList.some((s) => isPathActive(pathname, toPath(s.href))) ||
+                      (alsoActive ?? []).some((h) => isPathActive(pathname, toPath(h)));
                     const hasSub = !mini && subList.length > 0;
                     // Open by default on its own pages (the stored "!href" closes it there); elsewhere only when opened.
                     const toggleKey = active ? `!${href}` : href;

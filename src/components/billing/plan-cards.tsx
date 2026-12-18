@@ -13,7 +13,7 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { alpha, type Theme } from "@mui/material/styles";
 import { Check, Info, Minus } from "lucide-react";
-import { createCheckoutSessionAction } from "@/app/(dashboard)/[orgSlug]/billing/actions";
+import { createCheckoutSessionAction } from "@/app/(dashboard)/[orgSlug]/(account)/billing/actions";
 import {
   ANNUAL_MONTHS_CHARGED,
   PLAN_COMPARISON,
